@@ -5,6 +5,9 @@
 function chatVisualPreview(node, version, expanded = false) {
   const { lang, title, src, table, fields } = version;
   const lines = [];
+  // Keep the comparison limited to what the read-only preview actually shows.
+  const parts = expanded ? new Map() : null;
+  const record = (key, element, value) => parts?.set(key, { element, value });
   const text = value => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, expanded ? undefined : 160);
   const excerpt = items => expanded ? items : items.slice(0, 3);
   const line = (...parts) => {
@@ -13,6 +16,7 @@ function chatVisualPreview(node, version, expanded = false) {
     const span = document.createElement("span");
     span.textContent = value;
     node.append(span);
+    record("line:" + lines.length, span, value);
     lines.push(value);
   };
   const describe = () => {
@@ -27,17 +31,18 @@ function chatVisualPreview(node, version, expanded = false) {
     const sample = !expanded && rows.length > 4 ? [rows[0], rows[1], null, rows[rows.length - 1]] : Array.from(rows);
     const full = expanded && document.createElement("table");
     if (full) node.append(full);
-    for (const row of sample) {
+    for (const [r, row] of sample.entries()) {
       if (!row) { line("…"); continue; }
       const cells = table ? Array.from(row.cells, cell => cell.textContent) :
         row.split(lang === "csv" ? "," : "\t").map(cell => cell.replace(/^"(.*)"$/, "$1"));
       if (full) {
         const header = !full.tHead;
         const strip = (header ? full.createTHead() : full.tBodies[0] || full.createTBody()).insertRow();
-        for (const value of cells) {
+        for (const [c, value] of cells.entries()) {
           const cell = document.createElement(header ? "th" : "td");
           cell.textContent = value;
           strip.append(cell);
+          record("cell:" + r + ":" + c, cell, value);
         }
         continue;
       }
@@ -87,7 +92,16 @@ function chatVisualPreview(node, version, expanded = false) {
         const label = expanded && text(el.getAttribute("aria-label") || el.labels?.[0]?.textContent);
         return label ? label + " · " + display : display;
       });
-      output.textContent = values.filter(Boolean).join(expanded ? "\n" : " · ");
+      if (expanded) {
+        output.replaceChildren();
+        values.forEach((value, i) => {
+          if (!value) return;
+          const field = document.createElement("span");
+          field.textContent = value;
+          output.append(field);
+          record("field:" + i, field, value);
+        });
+      } else output.textContent = values.filter(Boolean).join(" · ");
       lines.length = count;
       if (output.textContent) lines.push(output.textContent);
       describe();
@@ -99,7 +113,7 @@ function chatVisualPreview(node, version, expanded = false) {
     if (table || lang === "csv" || lang === "tsv") grid();
     else if (lang === "widget") widget();
     else if (lang === "diagram") {
-      node.append(customElements.get("ds-diagram").thumbnail(src));
+      node.append(customElements.get("ds-diagram").thumbnail(src, expanded ? record : undefined));
     } else if (lang === "svg" || lang === "mermaid") {
       const svg = lang === "svg" ? src : CPV.mm.get(cpvKey(lang, src))?.svg;
       if (svg) {
@@ -108,6 +122,7 @@ function chatVisualPreview(node, version, expanded = false) {
         img.onerror = () => node.replaceChildren(title);
         img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
         node.append(img);
+        record("image", node, svg);
       } else {
         for (const row of src.trim().split("\n", expanded ? undefined : 3)) line(row);
       }
@@ -127,10 +142,31 @@ function chatVisualPreview(node, version, expanded = false) {
   } catch {
     // An unreadable saved revision must not block access to other branches.
     node.replaceChildren();
+    parts?.clear();
     lines.length = 0;
   }
   if (!node.childNodes.length) line(title || lang);
   describe();
+  return parts;
+}
+
+function chatVisualZoomChanges(note, previous, current, from) {
+  let changed = 0, removed = 0;
+  for (const [key, { element, value }] of current) {
+    const old = previous.get(key);
+    if (old?.value === value) continue;
+    changed++;
+    element.classList.add("visual-changed");
+    if (old && element instanceof HTMLElement && key !== "image") {
+      element.title = tr("変更前") + " · " + old.value;
+      element.setAttribute("aria-description", element.title);
+    }
+  }
+  for (const key of previous.keys()) if (!current.has(key)) removed++;
+  note.textContent = tr("第{0}版との差　{1}件", { 0: from + 1, 1: changed + removed });
+  if (removed) note.textContent += " · " + tr("うち削除 {0}件", { 0: removed });
+  note.classList.toggle("has-changes", changed > 0);
+  note.hidden = false;
 }
 
 // Inspect the selected revision without activating it or changing the comparison.
@@ -147,15 +183,17 @@ function chatVisualZoom(trigger, versions, index) {
     ${iconBtn(I.x, tr("閉じる"), "data-zoom-close autofocus")}</header>
     <div class="visual-zoom-scroll" tabindex="0">
       <p></p>
+      <div class="visual-zoom-diff" role="status" hidden></div>
     </div>`;
   const prev = dialog.querySelector("[data-zoom-prev]");
   const next = dialog.querySelector("[data-zoom-next]");
   const scroll = dialog.querySelector(".visual-zoom-scroll");
   const reason = scroll.querySelector("p");
+  const note = scroll.querySelector(".visual-zoom-diff");
+  let parts;
   function display(i) {
     const version = versions[i];
     if (!version) return;
-    index = i;
     dialog.setAttribute("aria-label", tr("プレビュー") + " · " + version.heading);
     dialog.querySelector("h2").textContent = version.heading;
     dialog.querySelector("[data-zoom-position]").textContent = (i + 1) + " / " + versions.length;
@@ -169,8 +207,12 @@ function chatVisualZoom(trigger, versions, index) {
     // Give each revision its own node so a late image error can't replace a newer preview.
     const content = document.createElement("div");
     content.className = "visual-zoom-content";
-    chatVisualPreview(content, version, true);
-    scroll.replaceChildren(reason, content);
+    const current = chatVisualPreview(content, version, true);
+    if (parts) chatVisualZoomChanges(note, parts, current, index);
+    parts = current;
+    index = i;
+    scroll.querySelector(".visual-zoom-content")?.remove();
+    scroll.append(content);
     scroll.scrollTo(0, 0);
   }
   display(index);

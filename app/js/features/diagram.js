@@ -785,8 +785,19 @@
       }
       return box;
     }
-    static thumbnail(src) {
-      return draw(parse(src), document.createElement("div")).svg;
+    static thumbnail(src, visit) {
+      const model = parse(src);
+      const { svg, items, paths } = draw(model, document.createElement("div"));
+      if (visit) {
+        // Match parts by identity even when a new component moves the others.
+        for (const [id, shape] of items) {
+          const { name, role, icon, detail } = model.nodes.get(id);
+          if (detail) shape.parentNode.querySelector("title").textContent += " · " + detail;
+          visit("node:" + id, shape, JSON.stringify([name, role, icon, detail]));
+        }
+        for (const [key, path] of paths) visit("edge:" + key, path, key);
+      }
+      return svg;
     }
   }
   customElements.define("ds-diagram", DayDiagram);

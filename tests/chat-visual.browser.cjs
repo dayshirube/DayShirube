@@ -197,6 +197,8 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     const prevZoom = zoom.getByRole("button",{name:L("前の版","Previous version")});
     const nextZoom = zoom.getByRole("button",{name:L("次の版","Next version")});
     const zoomPosition = zoom.locator("[data-zoom-position]");
+    const zoomDiff = zoom.locator(".visual-zoom-diff");
+    const highlights = zoomBody.locator(".visual-changed");
     async function closeZoom(key = false) {
       if (key) await page.keyboard.press("Escape");
       else await zoom.getByRole("button",{name:L("閉じる","Close")}).click();
@@ -225,6 +227,8 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal((await zoomBody.locator(".visual-sample-values").innerText()).trim(),"Users · 1");
     await prevZoom.click();
     assert.equal(await zoomBody.locator(".visual-sample-values").innerText(),"Users · 100");
+    assert.deepEqual(await highlights.allTextContents(),[L("1人あたり月額 800 円","¥800 per person per month"),"Users · 100"]);
+    assert((await highlights.last().getAttribute("title")).endsWith("Users · 1"));
     await nextZoom.click();
     assert.equal(await zoomBody.locator(".visual-sample-values").innerText(),"Users · 1");
     assert.equal(await zoomBody.locator("iframe,input,script").count(),0);
@@ -424,6 +428,8 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await zoom.locator("p").innerText(),reason);
     assert.equal(await zoomBody.locator("tbody tr").count(),2);
     assert.equal(await zoomBody.locator("td").last().innerText(),"¥36,000");
+    assert(await zoomDiff.isHidden());
+    assert.equal(await highlights.count(),0);
     assert(await nextZoom.isDisabled());
     await page.keyboard.press("ArrowRight");
     assert.equal(await zoomPosition.innerText(),"4 / 4");
@@ -433,6 +439,10 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await zoom.locator("p").innerText(),rateReason);
     assert.equal(await zoomBody.locator("td").last().innerText(),"¥27,000");
     assert.equal(await zoomPosition.innerText(),"3 / 4");
+    assert.equal(await zoomDiff.innerText(), L("第4版との差　2件","Differences from version 4: 2"));
+    assert.deepEqual(await highlights.allTextContents(),[L("30人","30"),"¥27,000"]);
+    assert((await highlights.last().getAttribute("aria-description")).endsWith("¥36,000"));
+    assert(await highlights.last().evaluate(el => getComputedStyle(el).boxShadow !== "none"));
     assert(await prevZoom.isEnabled() && await nextZoom.isEnabled());
     if (process.env.ZOOM_SHOT) {
       await page.mouse.move(360,730);
@@ -442,16 +452,22 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     // Version 3 branched from 1. The adjacent number is still 2.
     await page.keyboard.press("ArrowLeft");
     assert.equal(await zoomBody.locator("td").last().innerText(),"900");
+    assert.equal(await highlights.count(),8);
+    assert.equal(await zoomDiff.innerText(),L("第3版との差　11件 · うち削除 3件","Differences from version 3: 11 · Removed: 3"));
     assert(await zoom.locator("p").isHidden());
     await prevZoom.click();
     assert(await prevZoom.isDisabled());
     await page.keyboard.press("ArrowLeft");
     assert.equal(await zoomPosition.innerText(),"1 / 4");
+    assert.equal(await highlights.count(),9);
+    assert((await zoomDiff.innerText()).endsWith(L("うち削除 2件","Removed: 2")));
     await page.keyboard.press("ArrowRight");
     assert.equal(await zoomPosition.innerText(),"2 / 4");
     await nextZoom.click();
     assert(await dialogNode.evaluate(el=>el.open && el.isConnected));
     assert.equal(await zoomBody.locator("td").last().innerText(),"¥27,000");
+    assert.equal(await highlights.count(),9);
+    assert((await zoomDiff.innerText()).startsWith(L("第2版","Differences from version 2")));
     await closeZoom();
     assert(await preview(3).evaluate(el=>el === document.activeElement));
     assert((await currentView.locator(".visual-caption").innerText()).includes(planName));
@@ -465,9 +481,11 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await preview(0).click();
     await zoomBody.getByText("¥24,000").waitFor();
     assert((await zoom.locator("h2").innerText()).includes(baseName));
-    if (process.env.ZOOM_SHOT) await page.screenshot({path:process.env.ZOOM_SHOT+"-dark.png",animations:"disabled"});
+    assert(await zoomDiff.isHidden());
     await nextZoom.click();
     assert.equal(await zoomPosition.innerText(),"2 / 4");
+    assert.equal(await highlights.count(),8);
+    if (process.env.ZOOM_SHOT) await page.screenshot({path:process.env.ZOOM_SHOT+"-dark.png",animations:"disabled"});
     await page.mouse.click(4,4);
     await zoom.waitFor({state:"detached"});
     assert(Math.abs(await scroll() - position) < 2);
@@ -528,7 +546,32 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await preview(1).getByText("3").waitFor();
     await preview(0).click();
     assert.equal(await zoomBody.locator("td").last().innerText(),"2");
+    await nextZoom.click();
+    assert.equal(await highlights.innerText(),"3");
+    await prevZoom.click();
+    assert.equal(await highlights.innerText(),"2");
     await closeZoom();
+    const changes = await page.evaluate(() => {
+      function compareParts(lang, a, b) {
+        const note = document.createElement("div"), box = document.createElement("div");
+        const before = chatVisualPreview(document.createElement("div"), {lang,src:a}, true);
+        const after = chatVisualPreview(box, {lang,src:b}, true);
+        chatVisualZoomChanges(note, before, after, 0);
+        return [box.matches(".visual-changed"), ...Array.from(box.querySelectorAll(".visual-changed"),
+          el => el instanceof SVGElement ? el.tagName : el.textContent)];
+      }
+      return [
+        compareParts("diagram","A : Draft\nB : Review\nA -> B","A : Plan\nB : Review\nB -> A"),
+        compareParts("diagram",'A "Draft"\nB "Review"\nA -> B','A "Plan"\nB "Review"\nA -> B'),
+        compareParts("svg",'<svg xmlns="http://www.w3.org/2000/svg"/>','<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>'),
+        compareParts("tsv","A\tB\n1\t2","A\tB\n1\t2"),
+        compareParts("tsv","A\tB\n1\t2","A\tC\n1\t2\n3\t4"),
+        compareParts("stats",'[{"label":"A","value":1}]','[{"label":"A","value":2}]'),
+        compareParts("widget",'<b>Q</b><input type="number" value="4"><input type="checkbox">',
+          '<b>Q</b><input type="number" value="4"><input type="checkbox" checked>')
+      ];
+    });
+    assert.deepEqual(changes,[[false,"path","rect"],[false,"rect"],[true],[false],[false,"C","3","4"],[false,"A · 2"],[false,"☑"]]);
     const samples = await page.evaluate(() => {
       const sample = (lang,src,expanded = false) => {
         const box = document.createElement("div");

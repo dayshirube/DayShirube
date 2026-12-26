@@ -216,6 +216,8 @@ If the reply includes a suggested version name and reason, it appears above the 
 
 In **Version history**, click a preview to enlarge it. Use the arrows at the top or the **← / →** keys to browse by version number across all branches. **3 / 4** means version 3 of 4. Closing the preview returns you to the same spot without changing the current version or comparison.
 
+When you switch versions, a tint and underline mark cells and inputs that differ from the same position in **the version you just viewed**. Hover to see the previous value. In the example below, moving from version 4 to version 3 highlights the user count and monthly cost. The summary also counts removed items.
+
 Tables show the rows and columns omitted from the small preview. Estimates show numbers and selections, maps show places, and galleries show captions.
 
 ![Enlarged preview of version 3, New rate, with arrows to browse other versions](images/chat-visual-zoom.png)

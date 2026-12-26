@@ -26,6 +26,11 @@ for (const [key, [en, ...rest]] of Object.entries({
   "操作画面": ["Interactive view", "交互界面", "互動介面", "대화형 화면", "Màn hình tương tác", "Vista interactiva", "Vista interativa", "Interaktive Ansicht", "Vue interactive"],
   "変更履歴 · {0}": ["Version history · {0}", "版本历史 · {0}", "版本記錄 · {0}", "버전 기록 · {0}", "Lịch sử phiên bản · {0}", "Historial de versiones · {0}", "Histórico de versões · {0}", "Versionsverlauf · {0}", "Historique des versions · {0}"],
   "次の版": ["Next version", "下一个版本", "下一個版本", "다음 버전", "Phiên bản tiếp theo", "Versión siguiente", "Próxima versão", "Nächste Version", "Version suivante"],
+  "第{0}版との差　{1}件": [
+    "Differences from version {0}: {1}", "与第 {0} 版的差异：{1} 处", "與第 {0} 版的差異：{1} 處", "버전 {0}과의 차이 {1}건",
+    "Số điểm khác với phiên bản {0}: {1}", "Diferencias con la versión {0}: {1}", "Diferenças em relação à versão {0}: {1}",
+    "Unterschiede zu Version {0}: {1}", "Différences avec la version {0} : {1}"],
+  "うち削除 {0}件": ["Removed: {0}", "其中删除 {0} 处", "其中刪除 {0} 處", "삭제 {0}건", "Đã xóa: {0}", "Eliminaciones: {0}", "Remoções: {0}", "Entfernt: {0}", "Suppressions : {0}"],
   "版の名前": ["Version name", "版本名称", "版本名稱", "버전 이름", "Tên phiên bản", "Nombre de la versión", "Nome da versão", "Versionsname", "Nom de la version"],
   "AIの提案": ["AI suggestion", "AI 建议", "AI 建議", "AI 제안", "Đề xuất của AI", "Sugerencia de IA", "Sugestão da IA", "KI-Vorschlag", "Suggestion de l’IA"],
   "この案を採用": ["Accept suggestion", "采纳建议", "採用建議", "제안 채택", "Chấp nhận đề xuất", "Aceptar sugerencia", "Aceitar sugestão", "Vorschlag übernehmen", "Accepter la suggestion"],
