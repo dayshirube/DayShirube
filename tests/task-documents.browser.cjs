@@ -103,6 +103,51 @@ const launchChromium = require("./browser-launch.cjs");
     assert.match(await shared.first().innerText(), /固定済み/);
     assert.match(await shared.nth(1).innerText(), /成果物/);
     await other.close();
+    await page.evaluate(() => {
+      setUiLanguage("ja");
+      const t = {...BY_ID[testTask], id:"MISC-902", title:"在庫チェックの手配", links:[], resume_note:"", log:[], next_action:""};
+      BY_ID[testTask].title = "在庫チェックの実施";
+      TASKS.push(t); BY_ID[t.id] = t;
+      const doc = DOCS.list.find(d => d.rel === "docs/note-4.md");
+      doc.title = "在庫チェックの基準";
+      DOCS.list = [...DOCS.list, {...doc,project:"another",title:"在庫チェックの手配",path:"/another/a.md"}];
+      openTask(t.id);
+    });
+    const picks = slot.locator("[data-document-suggestions]");
+    await picks.waitFor();
+    assert.match(await picks.innerText(), /共通の言葉/);
+    assert.match(await picks.innerText(), /似たタスクで使用/);
+    assert.doesNotMatch(await picks.innerText(), /在庫チェックの手配/);
+    assert.ok(await picks.locator("[data-ref-path]").count() <= 3);
+    if (process.env.TASK_RECOMMENDATION_SHOTS) {
+      for (const lang of ["en","ja"]) {
+        await page.evaluate(lang => {
+          setUiLanguage(lang);
+          const labels = lang === "ja" ? ["棚卸し手順書","在庫チェックの基準","前回の集計結果","商品一覧"] : ["Counting instructions","Inventory checklist","Previous results","Product list"];
+          for (const doc of DOCS.list) {
+            const pos = ["docs/note-1.md","docs/note-4.md","docs/note-3.md","docs/note-2.md"].indexOf(doc.rel);
+            if (pos >= 0) doc.title = labels[pos];
+          }
+          BY_ID["MISC-902"].title = lang === "ja" ? "在庫チェックの手配" : "Inventory planning";
+          BY_ID[testTask].title = lang === "ja" ? "在庫チェックの実施" : "Inventory count";
+          DOCS.list = DOCS.list.slice();
+          openTask("MISC-902");
+        }, lang);
+        await picks.waitFor();
+        await picks.screenshot({path:"app/guide/"+lang+"/images/task-recommendations.png"});
+      }
+    }
+    const suggested = picks.locator('[data-ref-path$="/note-4.md"]');
+    await suggested.locator('[data-ref-state="hide"]').click();
+    await suggested.waitFor({state:"detached"});
+    await page.evaluate(() => openTask("MISC-902"));
+    await picks.waitFor();
+    assert.equal(await suggested.count(), 0);
+    await slot.locator("details summary").last().click();
+    await slot.locator('details [data-ref-state=""]').click();
+    await suggested.locator('[data-ref-state="pin"]').click();
+    await slot.locator('[data-ref-path$="/note-4.md"] [data-ref-state=""]').waitFor();
+    assert.equal(await suggested.count(), 0);
     await page.evaluate(() => { D.packs = []; openTask(testTask); });
     assert.equal(await slot.count(), 0);
     assert.deepEqual(errors, []);

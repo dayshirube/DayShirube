@@ -1,5 +1,6 @@
 /* PC task references. Only the document catalog can authorize a displayed path. */
 import "../locales/task-documents.js";
+import { recommendDocuments } from "./document-recommendations.js";
 
 export const taskDocuments = (() => {
   const enabled = () => SERVED && D?.packs?.some(p => p.enabled && p.routes?.includes("docs"));
@@ -134,13 +135,26 @@ export const taskDocuments = (() => {
       const rows = collect(t, db);
       const visible = rows.filter(r => r.state !== "hide");
       const hidden = rows.filter(r => r.state === "hide");
+      const suggestions = recommendDocuments(t, db.paths, TASKS, history, new Set(rows.map(r => r.doc.path)));
+      for (const [path, entry] of records(t.id)) {
+        const doc = db.paths.get(path);
+        if (entry.state === "hide" && doc && !hidden.some(r => r.doc.path === path))
+          hidden.push({doc, reasons:new Set(), state:"hide"});
+      }
       const button = (state, label) => `<button type="button" class="btn sm" data-ref-state="${state}">${esc(tr(label))}</button>`;
-      const row = ({ doc, reasons, state }) => `<div data-ref-path="${esc(doc.path)}" style="display:flex;gap:6px;align-items:center;margin:6px 0">
+      const row = ({ doc, reasons, state, hint }) => `<div data-ref-path="${esc(doc.path)}" style="display:flex;gap:6px;align-items:center;margin:6px 0">
         <button type="button" class="btn sm" style="flex:1;min-width:0;display:block;text-align:start;height:auto;white-space:normal;overflow-wrap:anywhere" data-doc="${esc(doc.path)}" title="${esc(doc.path)}">
-        <b>${esc(doc.title || doc.rel)}</b><small class="sub" style="display:block">${esc([...reasons].map(k => tr(k)).join(" · "))}</small></button>
+        <b>${esc(doc.title || doc.rel)}</b><small class="sub" style="display:block">${esc(hint || [...reasons].map(k => tr(k)).join(" · "))}</small></button>
         ${state === "hide" ? button("", "再表示") : state === "pin" ? button("", "固定を解除") : button("pin", "資料を固定") + button("hide", "資料を隠す")}</div>`;
       const extra = (list, label) => list.length ? `<details><summary>${esc(tr(label))} (${list.length})</summary>${list.map(row).join("")}</details>` : "";
-      container.innerHTML = rows.length ? `<section class="d-sec"><h4>${I.file}${tr("関連資料")}</h4>${visible.slice(0,3).map(row).join("")}${extra(visible.slice(3),"もっと見る")}${extra(hidden,"非表示")}</section>` : "";
+      container.innerHTML = rows.length || hidden.length ? `<section class="d-sec"><h4>${I.file}${tr("関連資料")}</h4>${visible.slice(0,3).map(row).join("")}${extra(visible.slice(3),"もっと見る")}${extra(hidden,"非表示")}</section>` : "";
+      if (suggestions.length) {
+        const cards = suggestions.map(({doc, words, used}) => row({doc, hint: [
+          words.length ? tr("共通の言葉　{words}", {words:words.slice(0,3).join(" · ")}) : "",
+          used ? tr("似たタスクで使用") : ""
+        ].filter(Boolean).join(" · ")}));
+        container.insertAdjacentHTML("beforeend", `<section class="d-sec" data-document-suggestions><h4>${I.file}${tr("おすすめの資料")}</h4>${cards.join("")}</section>`);
+      }
     };
     container.onclick = async e => {
       if (!e.target.closest("[data-doc]")) e.stopPropagation();
@@ -182,5 +196,5 @@ export const taskDocuments = (() => {
       };
     };
   }
-  return { show, change, attach };
+  return { show, change, attach, index, collect };
 })();

@@ -148,6 +148,10 @@ On desktop, the Document creation pack shows up to three **Related documents** i
 - Documents opened from the task or its chat appear in the history. Documents reported as created by its chat appear as outputs. Only documents listed in registered folders appear.
 - Pins, hidden items, history and output associations are saved in your workspace and available in other browsers using it. Viewing related documents or tasks in your previous browser transfers matching records. Entries for documents outside the current catalog stay in that browser. Original files stay in place.
 
+**Suggested documents** shows up to three items from the same project based on terms shared with the task title or next action and use in similar tasks. Open a suggestion or choose **Pin** to add it to related documents. **Hide** removes it for this task. The section only appears when there are suggestions.
+
+![Suggestions based on shared terms and previous use](images/task-recommendations.png)
+
 ## Make and present slides
 
 Tell the chat at the bottom right the topic, audience, purpose and length.
