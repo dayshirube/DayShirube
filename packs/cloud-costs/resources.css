@@ -20,9 +20,10 @@
 .rs-item summary,.rs-log summary{cursor:pointer}
 .rs-item summary::-webkit-details-marker{display:none}
 .rs-item summary:hover,.rs-item[open] summary{background:var(--accent-soft)}
-.rs-item summary b:before{content:"›";color:var(--accent);display:inline-block;margin-right:9px}
-.rs-item[open] summary b:before{transform:rotate(90deg)}
-.rs-item summary small{padding-left:14px}
+/* The app adds one chevron to every fold. It sits beside the name, outside the grid, so the cells stay under their headings. */
+.rs-item summary{position:relative}
+.rs-item summary::before{position:absolute;inset-inline-start:14px;top:calc(12px + .2em)}
+.rs-item summary span:first-child{padding-inline-start:20px}
 .rs-pill{justify-self:start;background:var(--surface-2);color:var(--ink-2);border-radius:16px;padding:4px 10px;font-size:.9em}
 .rs-info{padding:14px 22px}
 .rs-info dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:8px;margin:0 0 8px}

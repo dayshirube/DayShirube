@@ -80,6 +80,11 @@ async function availablePort() {
     const landing = (await ui.locator(".cc-big b").first().innerText()).trim();
     await tab("利用量・構成案");
     await ui.getByText("今月の見込み " + landing, { exact: false }).waitFor();
+    // The shared fold chevron turns once when a fold opens (the pack must not turn it again).
+    const fold = ui.locator(".cc-fold:not([open]) > summary").first();
+    await fold.click();
+    assert.deepEqual(await ui.locator(".cc-fold[open] > summary").first().evaluate((e) => { const c = getComputedStyle(e, "::before"); return [c.rotate, c.transform]; }), ["90deg", "none"]);
+    await shot("05-fold-open");
     // Map modes: traffic, impact, history and the causes from the saved AI answer.
     await tab("構成");
     for (const [mode, text] of [["影響範囲", "が使えない場合"], ["障害履歴", "稼働率"], ["原因候補", "候補 1"]]) {
@@ -97,12 +102,23 @@ async function availablePort() {
     await ui.getByText("配信中のアプリはすべて正常です").waitFor();
     // A resource opens its daily and yearly charts.
     await tab("リソース");
+    // Every cell stays under its heading, on one line, with the shared fold chevron beside the name.
+    const columns = await frame().evaluate(() => {
+      const left = (e) => Math.round(e.getBoundingClientRect().left), row = document.querySelector(".rs-item summary");
+      return { head: [...document.querySelectorAll(".rs-columns > span")].map(left), cells: [...row.children].map(left),
+        lines: new Set([...row.children].map((e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2 / 6); })).size };
+    });
+    assert.deepEqual(columns.cells, columns.head, "resource cells line up with their headings");
+    assert.equal(columns.lines, 1, "a resource stays on one line");
     await ui.locator(".rs-item summary").first().click();
     await ui.locator(".rt-body").first().waitFor();
     await shot("22-resource");
     // Narrow screens do not scroll sideways.
     await page.setViewportSize({ width: 390, height: 844 });
     for (const name of Object.keys(expected)) { await tab(name); assert.ok(await narrow() <= 0, "sideways scroll: " + name); }
+    await tab("リソース");
+    await ui.locator(".rs-item").nth(3).scrollIntoViewIfNeeded();
+    await shot("30-narrow-resource");
     await tab("運用概況");
     await shot("30-narrow");
     await page.setViewportSize({ width: 1280, height: 900 });
