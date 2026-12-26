@@ -53,6 +53,9 @@ def _save_launcher_private(groups: list[dict]) -> None:
 def launcher_private_action(req: dict) -> dict:
     import secrets
     act = req.get("action")
+    if act in ("work_read", "work_save"):
+        import launcher_work
+        return launcher_work.read(GEN) if act == "work_read" else launcher_work.save(GEN, req.get("work"))
     if act in ("hide_auto", "show_auto"):   # 自動で並べたアプリを隠す・戻す（.bridge に残す）
         import launcher_home
         launcher_home.set_auto_hidden(GEN, str(req.get("id") or ""), act == "hide_auto")

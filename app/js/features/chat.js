@@ -1110,7 +1110,7 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
     if (m._md && !html && !wl) return "<div hidden></div>";
     if (!complete) html = chatCaret(html);
   }
-  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing" role="status" aria-label="${esc(tr("返信を作成中…"))}">${aiOrb(true)}</span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
+  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing" role="status" aria-label="${esc(tr("返信を作成中…"))}">${aiOrb(true)}</span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full ? launchWork.proposal(full) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
 }
 // ---- 返事を1文字ずつ流して出す（届いた文は m.text に溜め、m.shown 文字目までを出す）。溜まった量が多いほど速く流し、遅れすぎない ----
 const chatTypeOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1577,7 +1577,7 @@ function chatPaneHtml(i, compact = false) {
               { h: tr("登録していない場所"), items: [...places.map((x) => ({ attrs: `data-chat-place-opt="${esc(x)}"`, name: chatBaseName(x), note: cwdShort(x), on: x === place })),
                 { attrs: `data-chat-place-pick`, name: tr("ほかのフォルダを選ぶ…"), note: tr("ホームの下ならどこでも") }] }] })}<span>${tr("で始める")}</span>`; })()}</div>
           <div class="chat-where-tools">
-            ${workTask ? `<span class="chat-work-btns">${iconBtn(I.check, tr("作業を終える"), `data-chat-endwork ${busy ? "disabled" : ""}`, { tip: `${tr("作業を終える")}|${tr("今日やったことをまとめて、タスクに記録する作業メモを出してもらう")}` })}${iconBtn(I.unlink, tr("この会話とタスクのひも付けを外す"), "data-chat-unwork")}</span>` : ""}
+            ${workTask ? `<span class="chat-work-btns">${launchWork.pause(workTask.id)}${iconBtn(I.check, tr("作業を終える"), `data-chat-endwork ${busy ? "disabled" : ""}`, { tip: `${tr("作業を終える")}|${tr("今日やったことをまとめて、タスクに記録する作業メモを出してもらう")}` })}${iconBtn(I.unlink, tr("この会話とタスクのひも付けを外す"), "data-chat-unwork")}</span>` : ""}
             ${typeof chatDocPickHtml === "function" ? chatDocPickHtml() : ""}
             ${!compact && typeof chatTools !== "undefined" ? chatTools.outline(CH.panes[i]) : ""}
             ${chatSessMenu(CH.cur && chatSess(CH.cur))}

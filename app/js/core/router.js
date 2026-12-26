@@ -9,6 +9,7 @@ VIEWS["ai-history"] = viewAiHistory;
 // 画面を描いた後に呼ぶ処理（拡張の画面の after）。route → 関数
 const VIEW_AFTER = { settings: ({ el }) => settingsSupportAfter(el), packs: packsAfter, guide: guideAfter };
 VIEW_AFTER["ai-history"] = aiHistoryAfter;
+VIEW_AFTER.today = opts => launchWork.today(opts);
 VIEW_AFTER.board = () => boardAi?.after();
 VIEW_AFTER.toolbox = skillEffectsAfter;
 // サイドバーの1項目の中に、切り替えで並ぶ画面（画面の上の「週 ／ 月 ／ 長期」など）。項目の route → [画面の route, 名前]

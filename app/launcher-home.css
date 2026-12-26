@@ -48,3 +48,17 @@ button.lh-note:hover { color: var(--ink); }
 .lh-unhide { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border: 1px dashed var(--line); border-radius: 99px; background: none; font: inherit; color: var(--ink-2); cursor: pointer; }
 .lh-unhide:hover { color: var(--accent); border-color: var(--accent); }
 .lh-unhide svg { width: 11px; height: 11px; }
+
+.lw-row, .lw-card { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.lw-row > :is(strong,h3), .lw-card > div { flex:1 1 180px; margin:0; overflow-wrap:anywhere; }
+.lw-card { border-top:1px solid var(--ring); margin-top:12px; padding-top:12px; }
+.lw-card .sub { margin:4px 0; }
+dialog.ask.lw-dialog { width:min(640px,94vw); max-height:90vh; overflow:auto; }
+.lw-dialog > * + * { margin-top:12px; }
+.lw-dialog .lw-list { overflow:auto; max-height:34vh; border-block:1px solid var(--ring); }
+.lw-dialog .lw-list .lw-row { padding:5px 0; }
+dialog.lw-dialog .lw-row label { flex:1 1 190px; margin:0; display:flex; align-items:center; gap:8px; overflow-wrap:anywhere; }
+dialog.lw-dialog input[type=checkbox] { width:auto; margin:0; flex:none; }
+.lw-dialog [role=alert] { color:var(--critical); overflow-wrap:anywhere; }
+.lw-dialog [role=alert]:empty { display:none; }
+.lw-switch { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:110; max-width:85vw; max-height:25vh; overflow:auto; border-radius:var(--r-lg); background:var(--surface); box-shadow:var(--shadow); padding:10px; }
