@@ -207,6 +207,55 @@
 .ds-empty-line :is(strong, small) { display: block; }
 .ds-empty-line { margin: 0; padding: 14px 4px; text-align: center; color: var(--ink-3); font-size: calc(13px * var(--fs, 1)); line-height: 1.6; }
 
+/* The first screen of a pack (DSUI.welcome): the words on the left, a picture of what will be here on the right.
+ * The size follows the place it is in, not the window (a split screen or an open chat can make it narrow). */
+.ds-welcome { container-type: inline-size; overflow: hidden; background: var(--surface); border-radius: var(--r-lg, 22px); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--ring); }
+.ds-welcome-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); min-height: 372px; }
+.ds-welcome-text { display: grid; align-content: center; justify-items: start; gap: 14px; padding: 36px 32px 36px 44px; }
+.ds-welcome-text h2 { margin: 0; font-size: calc(26px * var(--fs, 1)); font-weight: 750; line-height: 1.4; letter-spacing: -.01em; color: var(--ink); text-wrap: balance; word-break: auto-phrase; }
+.ds-welcome-text p { margin: 0; max-width: 32em; color: var(--ink-2); font-size: calc(14px * var(--fs, 1)); line-height: 1.8; text-wrap: pretty; word-break: auto-phrase; }
+.ds-welcome-text small { color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
+.ds-welcome-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ds-welcome-do .ds-btn { padding: 10px 18px; }
+.ds-welcome-art { position: relative; min-width: 0; margin: 10px; border-radius: calc(var(--r-lg, 22px) - 8px); overflow: hidden;
+  background: radial-gradient(90% 110% at 100% 0, color-mix(in srgb, var(--welcome-tint-2, #6250d6) 24%, transparent), transparent 70%),
+    linear-gradient(160deg, color-mix(in srgb, var(--welcome-tint, var(--accent)) 26%, var(--surface)), color-mix(in srgb, var(--welcome-tint, var(--accent)) 9%, var(--surface))); }
+.ds-welcome-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: none; }
+.ds-welcome-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 12px 20px 28px 44px; gap: 28px; list-style: none; }
+.ds-welcome-list li { display: flex; gap: 12px; align-items: flex-start; }
+.ds-welcome-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: calc(13px * var(--fs, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ds-welcome-mark svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
+.ds-welcome-list b { display: block; line-height: 28px; font-size: calc(13.5px * var(--fs, 1)); color: var(--ink); }
+.ds-welcome-list div > span { display: block; color: var(--ink-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.6; }
+.ds-welcome.stack { display: flex; flex-direction: column; }
+.ds-welcome.stack .ds-welcome-main { flex: 1; grid-template: minmax(190px, 1fr) auto / minmax(0, 1fr); min-height: 0; }
+.ds-welcome.stack .ds-welcome-art { order: -1; }
+.ds-welcome.stack .ds-welcome-text { padding: 14px 28px 28px; gap: 8px; }
+.ds-welcome.stack h2 { font-size: calc(19px * var(--fs, 1)); }
+@container (max-width: 720px) {
+  .ds-welcome-main { grid-template: 210px auto / minmax(0, 1fr); min-height: 0; }
+  .ds-welcome-art { order: -1; }
+  .ds-welcome-text { padding: 18px 24px 26px; gap: 10px; }
+  .ds-welcome-text h2 { font-size: calc(21px * var(--fs, 1)); }
+  .ds-welcome-list { grid-auto-flow: row; gap: 14px; padding: 0 24px 24px; }
+}
+/* What the pictures are drawn with. The colours follow the look and the brightness; no words, so nothing to translate. */
+.wa-paper { fill: var(--surface); stroke: var(--ring); stroke-width: 1; }
+.wa-ink { fill: var(--ink); opacity: .82; }
+.wa-line { fill: var(--ink); opacity: .13; }
+.wa-main { fill: var(--accent); }
+.wa-soft { fill: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.wa-good { fill: #1baf7a; } .wa-warm { fill: #eda100; } .wa-red { fill: #eb6834; } .wa-violet { fill: #6250d6; }
+.wa-white { fill: #fff; }
+.wa-stroke { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.wa-path { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, var(--surface)); stroke-width: 2.5; stroke-linecap: round; }
+.wa-1, .wa-2, .wa-3, .wa-4 { filter: drop-shadow(0 10px 16px rgb(20 20 40 / 13%)); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.wa-1, .wa-2, .wa-3, .wa-4) { animation: wa-in .7s var(--ease) backwards; }
+  .wa-2 { animation-delay: .08s; } .wa-3 { animation-delay: .16s; } .wa-4 { animation-delay: .3s; }
+  @keyframes wa-in { from { opacity: 0; transform: translateY(22px); } }
+}
+
 /* 札（絞り込み・状態を選ぶ。本体の .chip と同じ形） */
 .ds-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ds-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; white-space: nowrap; font-size: calc(12.5px * var(--fs, 1)); font-weight: 600;

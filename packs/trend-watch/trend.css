@@ -239,3 +239,5 @@ html:has(.tc-list) { background: var(--page); }
   .tw-themes { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .tm.enter .tm-link { stroke-dashoffset: 0; } .tm.enter [role="button"] { opacity: 1; } }
+/* The page is a sheet of its own, so the first screen needs no frame around it. */
+.ds-welcome { box-shadow: none; background: none; }

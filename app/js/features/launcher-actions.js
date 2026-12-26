@@ -59,7 +59,7 @@ const launcherActions = (() => {
     if (!data && !loading && !problem) load().then(sync);
     return `<section class="lh-tier la-home">
       <div class="lw-row"><strong>${tr("アクション")}</strong>${button("manage","マイアクション")}${button("history","履歴")}${button("new","＋ 作る")}</div>
-      <div class="la-drop"><textarea id="launcherMaterial" rows="2" aria-label="${tr("今回の資料")}" placeholder="${tr("文章・URLを貼り付けるか、ファイルをドロップ")}">${esc(text)}</textarea>
+      <div class="la-drop">${I.upload}<textarea id="launcherMaterial" rows="2" aria-label="${tr("今回の資料")}" placeholder="${tr("文章・URLを貼り付けるか、ファイルをドロップ")}">${esc(text)}</textarea>
       <label class="btn sm">${tr("ファイルを選ぶ")}<input type="file" multiple data-la-files></label></div>
       <div class="lw-row la-files">${files.map((f,i)=>button("remove",f.name+" ×",String(i))).join("")}</div>
       <div class="lw-row la-options">${problem?esc(problem)+button("retry","再試行"):choices()}</div>

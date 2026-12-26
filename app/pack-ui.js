@@ -387,6 +387,21 @@
       ${b ? `<button type="button" class="ds-btn sm${b.primary === false ? "" : " primary"}"${dataAttrs(b.data)}>${svg(b.icon)}${esc(b.label)}</button>` : ""}</div>`;
   }
 
+  // The first screen of a pack that has no data yet: what it is for, the one thing to press, and a picture of what will be here.
+  // o = { title, body, buttons: [{ label, icon, primary, data }], note, art: "<svg viewBox='0 0 480 320'>…" (shapes: .wa-* in ui-parts.css),
+  //       steps: [{ title, body }] (an order, numbered) or points: [{ icon, title, body }] (no order), stack: true to keep the picture on top }. Returns HTML.
+  // A list or a section that is empty inside a screen in use stays with empty().
+  function welcome(o = {}) {
+    const list = o.steps || o.points || [], tag = o.steps ? "ol" : "ul";
+    const button = (b) => `<button type="button" class="ds-btn${b.primary === false ? "" : " primary"}"${dataAttrs(b.data)}>${svg(b.icon)}${esc(b.label)}</button>`;
+    return `<section class="ds-welcome${o.stack ? " stack" : ""}"><div class="ds-welcome-main">
+      <div class="ds-welcome-text"><h2>${esc(o.title)}</h2>${o.body ? `<p>${esc(o.body)}</p>` : ""}
+        ${o.buttons?.length ? `<div class="ds-welcome-do">${o.buttons.map(button).join("")}</div>` : ""}${o.note ? `<small>${esc(o.note)}</small>` : ""}</div>
+      ${o.art ? `<div class="ds-welcome-art" aria-hidden="true">${o.art}</div>` : ""}</div>
+      ${list.length ? `<${tag} class="ds-welcome-list">${list.map((x, i) => `<li><span class="ds-welcome-mark" aria-hidden="true">${o.steps ? i + 1 : svg(x.icon || "check")}</span>
+        <div><b>${esc(x.title)}</b>${x.body ? `<span>${esc(x.body)}</span>` : ""}</div></li>`).join("")}</${tag}>` : ""}</section>`;
+  }
+
   // The one refresh button: an icon only, the name in its tooltip. Only for data that does not come by itself
   // (fetched from outside, measured again). o = { data: { act: "reload" }, busy, disabled }. Returns HTML.
   function refresh(label, o = {}) {
@@ -664,7 +679,7 @@
   const yen = (n) => (n < 0 ? "-¥" : "¥") + Math.abs(Math.round(n)).toLocaleString("ja-JP");
   window.DSUI = Object.freeze({
     version: VERSION, get host() { return host() ? "app" : "frame"; },
-    theme, pick, month, seg, tabs, chips, chip, empty, loading, refresh, iconButton, closeButton, removeButton, toast, confirm, dialog, ask, fields, values, stepper,
+    theme, pick, month, seg, tabs, chips, chip, empty, welcome, loading, refresh, iconButton, closeButton, removeButton, toast, confirm, dialog, ask, fields, values, stepper,
     copy, chat, openTask, openDoc,
     t, translate, esc, yen, date, today: localToday, locale, icon: Object.freeze({ ...ICON }),
   });

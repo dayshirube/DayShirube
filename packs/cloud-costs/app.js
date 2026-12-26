@@ -334,16 +334,19 @@
 
   // First visit: nothing is fetched until the person registers an environment.
   const REQUEST="クラウド運用室に環境を登録したい。Azure CLI でログイン済みの契約から候補を調べ、登録する環境・アプリ・監視先を表で見せて、確認してから保存して。";
+  // The picture of the first screen: one card per environment, and the cost of each day below
+  const WELCOME_ART=`<svg viewBox="0 0 480 320" preserveAspectRatio="xMidYMid meet">
+    <g class="wa-1"><g transform="translate(56 44)"><rect class="wa-paper" width="112" height="82" rx="12"/><circle class="wa-good" cx="20" cy="21" r="5.5"/><rect class="wa-ink" x="33" y="17" width="44" height="8" rx="4"/><path class="wa-stroke" stroke-width="2.6" d="M18 62l14-9 14 5 16-14 14 7 18-12"/></g></g><g class="wa-2"><g transform="translate(184 44)"><rect class="wa-paper" width="112" height="82" rx="12"/><circle class="wa-good" cx="20" cy="21" r="5.5"/><rect class="wa-ink" x="33" y="17" width="44" height="8" rx="4"/><path class="wa-stroke" stroke-width="2.6" d="M18 56l16 3 14-7 16 8 14-10 16 4"/></g></g><g class="wa-3"><g transform="translate(312 44)"><rect class="wa-paper" width="112" height="82" rx="12"/><circle class="wa-warm" cx="20" cy="21" r="5.5"/><rect class="wa-ink" x="33" y="17" width="44" height="8" rx="4"/><path class="wa-stroke" stroke-width="2.6" d="M18 62h20l12-4 12-22 12 24 20 2"/></g></g>
+    <g class="wa-4"><g transform="translate(56 146)"><rect class="wa-paper" width="368" height="136" rx="14"/><rect class="wa-ink" x="22" y="20" width="78" height="9" rx="4.5"/><rect class="wa-line" x="22" y="37" width="50" height="6" rx="3"/><rect class="wa-soft" x="26" y="92" width="17" height="22" rx="4"/><rect class="wa-soft" x="53" y="86" width="17" height="28" rx="4"/><rect class="wa-soft" x="80" y="89" width="17" height="25" rx="4"/><rect class="wa-soft" x="107" y="81" width="17" height="33" rx="4"/><rect class="wa-soft" x="134" y="84" width="17" height="30" rx="4"/><rect class="wa-soft" x="161" y="76" width="17" height="38" rx="4"/><rect class="wa-soft" x="188" y="80" width="17" height="34" rx="4"/><rect class="wa-soft" x="215" y="72" width="17" height="42" rx="4"/><rect class="wa-soft" x="242" y="77" width="17" height="37" rx="4"/><rect class="wa-soft" x="269" y="68" width="17" height="46" rx="4"/><rect class="wa-soft" x="296" y="62" width="17" height="52" rx="4"/><rect class="wa-main" x="323" y="50" width="17" height="64" rx="4"/><path d="M22 114h324" stroke="var(--line)"/></g></g></svg>`;
   function drawStart(){
     document.getElementById("scope").hidden=true;
     document.querySelector(".op-shell").hidden=true;
     const el=document.getElementById("start");
     el.hidden=false;
-    el.innerHTML=`<div class="ds-card cc-start"><h2>見たいクラウドの環境を登録します</h2>
-      <p>登録すると、費用・稼働・エラー・リソース・配備を環境ごとに確認できます。クラウドの設定は変更しません。</p>
-      <ol><li><b>Azure CLI</b> を入れて、この PC でログインしておきます。</li>
-        <li>チャットで環境を登録します。本番・開発など、いくつでも足せます。</li><li>費用は毎日、稼働は画面を開いている間に自動で更新します。</li></ol>
-      <div class="ds-bar"><button class="ds-btn primary" data-setup>チャットで登録する</button><button class="ds-btn" data-sample>見本を見る</button></div></div>`;
+    el.innerHTML=DSUI.welcome({title:"見たいクラウドの環境を登録します",art:WELCOME_ART,
+      body:"登録すると、費用・稼働・エラー・リソース・配備を環境ごとに確認できます。クラウドの設定は変更しません。",
+      buttons:[{label:"チャットで登録する",data:{setup:""}},{label:"見本を見る",icon:"eye",primary:false,data:{sample:""}}],
+      steps:[{title:"Azure CLI でログイン",body:"この PC に入れておきます。"},{title:"チャットで環境を登録",body:"本番・開発など、いくつでも足せます。"},{title:"あとは自動で更新",body:"費用は毎日、稼働は画面を開いている間。"}]});
     el.querySelector("[data-setup]").onclick=()=>DSUI.chat(REQUEST,{draft:true}).catch(()=>DSUI.toast("下書きを開けませんでした"));
     el.querySelector("[data-sample]").onclick=()=>show(CloudSample.data(),CloudSample.answer);
   }

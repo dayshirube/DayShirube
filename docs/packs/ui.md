@@ -32,6 +32,8 @@ const s = DSUI.seg(el, { items: [{ value, label, icon }], onChange });  // 2〜4
 const tb = DSUI.tabs(el, { items: [{ value, label, count, icon }], onChange });   // 画面の中の大きな区切り（矢印キーで移る。icon は DSUI.icon の名前か <svg>）
 const c = DSUI.chips(el, { items: [{ value, label, count }], multi: true, onChange });   // 絞り込みの札（1つ選ぶときは、もう一度押すと外れて null）
 el.innerHTML = DSUI.empty({ title: "まだ本がありません", body: "書名で探して足します", button: { label: "本を足す", data: { act: "add" } } });   // 空のとき
+el.innerHTML = DSUI.welcome({ title: "本棚を作る", body: "読んだ本を並べます。", buttons: [{ label: "本を足す", icon: "plus", data: { act: "add" } }], art: "<svg viewBox='0 0 480 320'>…</svg>",
+  steps: [{ title: "探す", body: "書名か ISBN で" }, …] });     // まだ何も無いパックの最初の画面。挿絵はパックが持ち、図形に .wa-paper（紙）・.wa-ink・.wa-line（文字の線）・.wa-main・.wa-soft（主の色）などを付けると明暗と着せ替えに合う。順番があれば steps（番号つき）、なければ points（icon つき）。フォームの隣に置くときは stack: true。使っている画面の中の空の一覧は empty のまま
 el.innerHTML = DSUI.iconButton("edit", "直す", { data: { act: "edit" } });   // 印だけで伝わる操作。名前は説明に出る（icon は DSUI.icon の名前か <svg>。id・tip・on（切り替え）・danger・disabled・cls も渡せる）。使い分けは docs/development/icon-actions.md
 el.innerHTML = DSUI.closeButton({ data: { close: "" } });      // 枠の右上の×（閉じる）
 el.innerHTML = DSUI.removeButton("東京を外す", { data: { del: "1" } });  // 札の中の小さな×（その1つを外す）

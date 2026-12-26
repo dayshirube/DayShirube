@@ -34,6 +34,12 @@
   const back = () => `<a class="sf-back" href="${url}" data-split-home>← ${text("グループ一覧")}</a>`;
   const submit = caption => `<button type="submit" class="btn primary" ${state.saving ? "disabled" : ""}>${text(caption)}</button>`;
 
+  // The picture of the first screen: one receipt, shared by three people
+  const WELCOME_ART = `<svg viewBox="0 0 480 320" preserveAspectRatio="xMidYMid meet">
+    <path class="wa-path" stroke-dasharray="2 9" d="M112 118C150 60 180 60 200 90M368 118C330 60 300 60 280 90M240 268v-20"/>
+    <g class="wa-1"><g transform="translate(168 44)"><path class="wa-paper" d="M12 0h120a12 12 0 0 1 12 12v176l-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10-12-10V12A12 12 0 0 1 12 0z"/><rect class="wa-ink" x="22" y="24" width="62" height="9" rx="4.5"/><rect class="wa-line" x="22" y="54" width="54" height="7" rx="3.5"/><rect class="wa-line" x="100" y="54" width="22" height="7" rx="3.5"/><rect class="wa-line" x="22" y="74" width="42" height="7" rx="3.5"/><rect class="wa-line" x="100" y="74" width="22" height="7" rx="3.5"/><rect class="wa-line" x="22" y="94" width="58" height="7" rx="3.5"/><rect class="wa-line" x="100" y="94" width="22" height="7" rx="3.5"/><path d="M22 118h100" stroke="var(--line)" stroke-width="2" stroke-dasharray="5 5"/><rect class="wa-main" x="78" y="134" width="44" height="12" rx="6"/></g></g>
+    <g class="wa-2"><g transform="translate(104 152)"><circle class="wa-paper" r="33"/><circle r="27" fill="#eb6834"/><circle class="wa-white" cy="-6" r="8.5"/><path class="wa-white" d="M-15 17a15 13 0 0 1 30 0z"/></g></g><g class="wa-3"><g transform="translate(376 152)"><circle class="wa-paper" r="33"/><circle r="27" fill="#1baf7a"/><circle class="wa-white" cy="-6" r="8.5"/><path class="wa-white" d="M-15 17a15 13 0 0 1 30 0z"/></g></g><g class="wa-4"><g transform="translate(240 268)"><circle class="wa-paper" r="33"/><circle r="27" fill="var(--accent)"/><circle class="wa-white" cy="-6" r="8.5"/><path class="wa-white" d="M-15 17a15 13 0 0 1 30 0z"/></g></g></svg>`;
+
   function home() {
     const groups = Object.entries(state.groups).filter(([, info]) => info)
       .sort((a, b) => String(b[1].updated || "").localeCompare(String(a[1].updated || "")));
@@ -42,8 +48,8 @@
       `<li><a href="${url}?group=${encodeURIComponent(key)}" data-split-open>
         <strong>${esc(info.title)}</strong><span>${text("{count}人", {count: count(info.memberCount)})} · ${info.expenseCount === 1 ? text("支出1件") : text("支出{count}件", {count: count(info.expenseCount)})}</span></a></li>`).join("");
     return `<div class="sf-grid">
-      <section class="panel"><h2>${text("グループ一覧")}</h2>
-        ${rows ? `<ul class="sf-groups">${rows}</ul>` : `<p class="sf-note">${text("グループを作ると、ここから記録を開けます。")}</p>`}</section>
+      ${rows ? `<section class="panel"><h2>${text("グループ一覧")}</h2><ul class="sf-groups">${rows}</ul></section>`
+        : DSUI.welcome({ stack: true, art: WELCOME_ART, title: t("誰が払っても、最後にまとめて精算"), body: t("支出を記録すると、一人あたりの額と、誰が誰にいくら渡すかを計算します。") })}
       <section class="panel"><h2>${text("新しいグループ")}</h2><form data-split-create><fieldset ${state.saving ? "disabled" : ""}>
         <label>${text("グループ名")}<input name="title" maxlength="100" required placeholder="${text("週末の食事会")}" value="${esc(state.draft.title || "")}"></label>
         <label>${text("メンバー（1行に1人）")}<textarea name="members" rows="4" required placeholder="${text("青木\n吉田")}">${esc(state.draft.members || "")}</textarea></label>

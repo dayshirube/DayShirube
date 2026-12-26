@@ -8,5 +8,5 @@
  "api_ctx": ["workspace", "data", "dir", "bridge", "api_version"],
  "css_variables": ["--page", "--surface", "--surface-2", "--ink", "--ink-2", "--ink-3", "--line", "--ring", "--accent", "--accent-soft", "--good", "--warning", "--serious", "--critical", "--r", "--r-sm", "--r-lg", "--shadow", "--shadow-sm", "--shadow-lg", "--font", "--fs"],
  "pack_frame": ["DayShirube.call"],
- "pack_ui": ["version", "host", "theme", "pick", "month", "seg", "tabs", "chips", "chip", "empty", "loading", "refresh", "iconButton", "closeButton", "removeButton", "toast", "confirm", "dialog", "ask", "fields", "values", "stepper", "copy", "chat", "openTask", "openDoc", "t", "translate", "esc", "yen", "date", "today", "locale", "icon"]
+ "pack_ui": ["version", "host", "theme", "pick", "month", "seg", "tabs", "chips", "chip", "empty", "welcome", "loading", "refresh", "iconButton", "closeButton", "removeButton", "toast", "confirm", "dialog", "ask", "fields", "values", "stepper", "copy", "chat", "openTask", "openDoc", "t", "translate", "esc", "yen", "date", "today", "locale", "icon"]
 }

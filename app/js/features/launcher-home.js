@@ -59,7 +59,7 @@ function launchSetTier(all, L) {
   const icons = (s) => s.items.slice(0, 5).map((x) => { const img = (LAUNCH.icons || D.launcher_icons || {})[x.id]; return `<span class="lh-set-ic">${img ? `<img src="icons/${esc(img)}" alt="">` : I[x.icon] || I.link}</span>`; }).join("");
   return `<section class="lh-tier reveal" style="--i:1">${launchTier(tr("セット"), `<span class="sub">${tr("押すと、まとめて開きます")}</span>`)}
     <div class="lh-sets">${LAUNCH.sets.map((s, i) => `<button class="lh-set ${s.now ? "on" : ""}" data-launch-set="${i}" ${SERVED ? "" : "disabled"} title="${esc(s.items.map((x) => x.title).join("・"))}">
-      <span class="lh-set-ics">${icons(s)}</span><span class="lh-set-t"><b>${I.play || ""}${esc(s.name)}</b><small>${s.now ? tr("いまの時間 · ") : ""}${tr("{0}件", { 0: s.items.length })}</small></span></button>`).join("")}</div></section>`;
+      <span class="lh-set-ics">${icons(s)}</span><span class="lh-set-t"><b>${esc(s.name)}</b><small>${s.now ? tr("いまの時間 · ") : ""}${tr("{0}件", { 0: s.items.length })}</small></span><span class="lh-set-go" aria-hidden="true">${I.play || ""}</span></button>`).join("")}</div></section>`;
 }
 async function launchSet(btn) {
   const s = LAUNCH.sets?.[+btn.dataset.launchSet]; if (!s || btn.disabled) return;
@@ -139,7 +139,7 @@ const launchWork = (() => {
     const sets = (data?.sets || []).map(s => `<div class="lw-card"><div><strong>${esc(s.name)}</strong>
       <div class="sub">${esc(s.items.map(k => targets.get(k)?.title || (k.startsWith("skill:") ? tr("スキル") : k.startsWith("chat:") ? tr("チャット") : tr("利用できません"))).join(" · "))}</div></div>
       ${btn("run","まとめて開く",s.id,true)}${btn("edit","編集",s.id)}${btn("copy","複製",s.id)}</div>`);
-    return `<section class="lh-tier lw"><div class="lw-row"><strong>${tr("仕事セット")}</strong>
+    return `<section class="lh-tier lw"><div class="lw-row"><strong>${tr("仕事セット")}${cards.length || sets.length || problem ? "" : `<small class="sub">${tr("一緒に使うアプリ・画面・会話をまとめて、1回で開けます")}</small>`}</strong>
       ${btn("new","セットを作る")}${btn("task","タスクを選ぶ")}${btn("ai","AIで提案・整理")}</div>
       ${problem ? esc(problem) : ""}${cards.slice(0,3).join("")}${cards.length > 3 ? `<details><summary>${tr("すべて")}</summary>${cards.slice(3).join("")}</details>` : ""}${sets.join("")}</section>`;
   }

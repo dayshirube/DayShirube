@@ -326,5 +326,5 @@ main > * + *, #body > * + * { margin-top: 14px; }
 .ds-track i.env-3 { background:color-mix(in srgb,var(--warning) 70%,var(--surface)); }
 .ds-track i.env-4 { background:color-mix(in srgb,var(--accent) 45%,var(--critical)); }
 .cc-sample { margin:0 0 12px; font-size:calc(13px * var(--fs,1)); }
-.cc-start h2 { font-size:calc(18px * var(--fs,1)); margin:0 0 8px; }
-.cc-start ol { padding-left:1.4em; margin:12px 0 18px; display:grid; gap:8px; }
+/* The page is a sheet of its own, so the first screen needs no frame around it. */
+.ds-welcome { box-shadow: none; background: none; }

@@ -9,7 +9,7 @@
 /* いま: 1枚なら大きく、数に合わせて均等に割る */
 .lh-now { background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--surface); }
 .lh-now-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.lh-now-grid[data-n="1"] { grid-template-columns: minmax(260px, 560px); }
+.lh-now-grid[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
 .lh-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 18px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
 .lh-meet { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .lh-why { display: flex; align-items: center; gap: 10px; color: var(--accent); }
@@ -21,22 +21,25 @@
 .lh-meet .launch { padding: 18px; }
 .lh-meet .launch-ic { width: 46px; height: 46px; }
 .lh-mini { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.lh-now-grid[data-n="1"] .lh-mini { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
 
 /* セット */
-.lh-sets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.lh-sets { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
 .lh-set { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: 16px; font: inherit; color: var(--ink); text-align: left; cursor: pointer;
   background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); transition: transform .15s, background .15s; }
 .lh-set:hover { transform: translateY(-2px); background: var(--accent-soft); }
 .lh-set:disabled { opacity: .55; cursor: default; transform: none; }
 .lh-set.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .lh-set-ics { display: flex; flex: none; }
-.lh-set-ic { display: grid; place-items: center; width: 30px; height: 30px; margin-left: -8px; border-radius: 10px; background: var(--surface); color: var(--accent); box-shadow: 0 0 0 2px var(--surface-2), var(--shadow-sm); }
+.lh-set-ic { display: grid; place-items: center; width: 32px; height: 32px; margin-left: -5px; border-radius: 10px; background: var(--surface); color: var(--accent); box-shadow: 0 0 0 2px var(--surface-2), var(--shadow-sm); }
 .lh-set-ic:first-child { margin-left: 0; }
 .lh-set-ic svg { width: 16px; height: 16px; }
 .lh-set-ic img { width: 20px; height: 20px; object-fit: contain; }
-.lh-set-t { min-width: 0; display: flex; flex-direction: column; }
+.lh-set-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lh-set-go { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--accent); background: var(--accent-soft); transition: background .15s, color .15s; }
+.lh-set-go svg { width: 15px; height: 15px; }
+.lh-set:not(:disabled):hover .lh-set-go { color: #fff; background: var(--accent); }
 .lh-set-t b { display: flex; align-items: center; gap: 4px; font-size: calc(13.5px * var(--fs, 1)); }
-.lh-set-t b svg { width: 13px; height: 13px; color: var(--accent); }
 .lh-set-t small { color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); }
 
 /* すべて: 画面幅いっぱいに均等 */
@@ -51,6 +54,8 @@ button.lh-note:hover { color: var(--ink); }
 
 .lw-row, .lw-card { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .lw-row > :is(strong,h3), .lw-card > div { flex:1 1 180px; margin:0; overflow-wrap:anywhere; }
+.lw-row > strong { font-size:calc(15px * var(--fs, 1)); }
+.lw-row > strong > small { display:block; margin-top:2px; font-size:calc(12.5px * var(--fs, 1)); font-weight:400; }
 .lw-card { border-top:1px solid var(--ring); margin-top:12px; padding-top:12px; }
 .lw-card .sub { margin:4px 0; }
 dialog.ask.lw-dialog { width:min(640px,94vw); max-height:90vh; overflow:auto; }

@@ -5,7 +5,7 @@ let savingUiLanguage = false;
 
 function languageSettings() {
   if (!SERVED) return "";
-  return `<section class="panel reveal"><div class="set-block">
+  return `<section class="panel reveal set-language"><div class="set-block">
     <div class="set-agent"><div><b>${tr("表示言語 / Language")}</b><small class="sub" id="ui-language-hint">${tr("チャットの返答と音声入力にも使います。")}</small></div>
       <span class="memo-spacer"></span>
       ${pickHtml({ icon: "globe", label: UI_LANGUAGES[uiLanguage] || uiLanguage, down: true, cls: "set-pick set-pick-end", title: tr("表示言語 / Language"),

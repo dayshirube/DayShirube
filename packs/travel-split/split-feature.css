@@ -26,3 +26,6 @@
 .sf-app tr th:first-child { text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .sf-app .sf-moves, .sf-scroll + .sf-note { margin-top: 12px; }
 @media (max-width: 760px) { .sf-grid { grid-template-columns: 1fr; } }
+/* No group yet: the picture is as tall as the form beside it. */
+.sf-grid:has(.ds-welcome) { align-items: stretch; }
+.sf-app .ds-welcome h2 { margin: 0; }

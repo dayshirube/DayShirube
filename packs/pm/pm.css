@@ -8,7 +8,7 @@
 .pm-kpi b { font-size: calc(26px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
 .pm-kpi.bad b { color: var(--critical); } .pm-kpi.good b { color: var(--good); }
 .pm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 1000px) { .pm-grid, .pm-kpis { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1000px) { .pm-grid { grid-template-columns: minmax(0, 1fr); } }
 @container primary-column (max-width: 620px) {
   .pm-grid { grid-template-columns: minmax(0, 1fr); }
   .pm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -17,7 +17,11 @@
 .pm-card { padding: 14px 16px; }
 .pm-card h3 { margin: 0 0 10px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); display: flex; gap: 8px; align-items: baseline; }
 .pm-card h3 small { font-weight: 500; color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
-.pm-deps { margin-bottom: 14px; }
+.pm-dash { display: grid; gap: 14px; }
+/* Nothing waits for another task: one quiet row under the figures and charts */
+.pm-deps.quiet { order: 1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.pm-deps.quiet :is(h3, p) { margin: 0; }
+.pm-deps.quiet .btn { margin-inline-start: auto; }
 .pm-dep-impact { padding: 10px 0; border-top: 1px solid var(--line); font-size: calc(13px * var(--fs, 1)); }
 .pm-dep-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-weight: 600; }
 .pm-dep-list { display: grid; gap: 4px; margin: 6px 0; padding-inline-start: 20px; font-size: calc(13px * var(--fs, 1)); }

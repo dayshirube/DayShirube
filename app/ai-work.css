@@ -82,6 +82,7 @@
 .ai-forecast { color:var(--ink-2); font-size:.94em; overflow-wrap:anywhere; }
 .ai-forecast b, .ai-readings b { white-space:nowrap; color:var(--ink); }
 .ai-options .seg { width:100%; }
+.ai-options > .btn { justify-self:start; }
 .ai-options .seg button { flex:1 1 auto; padding-inline:8px; min-height:34px; }
 .ai-tabs a, .ai-options button { justify-content:center; }
 .ai-details-head { margin:10px 0 16px; }
