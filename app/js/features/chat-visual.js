@@ -408,7 +408,7 @@ const chatVisual = (() => {
         <b>${esc(note.name)}</b><span>${esc(note.reason)}</span></div>
       <div class="visual-note-actions">
         <button type="button" class="btn sm primary" data-note-accept>${esc(tr("この案を採用"))}</button>
-        <button type="button" class="btn sm" data-note-edit>${esc(tr("編集"))}</button>
+        ${iconBtn(I.edit, tr("編集"), "data-note-edit")}
         <button type="button" class="btn sm" data-note-dismiss>${esc(tr("見送る"))}</button>
       </div>`;
     card.querySelector("[data-note-accept]").onclick = () => {

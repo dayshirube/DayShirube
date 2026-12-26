@@ -227,7 +227,7 @@ To **update the same tab**, choose **Revise in chat** on the right. This identif
 
 Keep the first line, add your request and send it. Include any settings you want to keep, since the chat doesn't automatically send control values. The tab updates when the reply contains one matching view. If there are several, the original stays in place. **Restore previous view** goes back one step and leaves the conversation intact.
 
-If the reply includes a suggested version name and reason, it appears above the new version. Choose **Accept suggestion** or choose **Edit** and then **Apply**. **Dismiss** leaves the revised view intact. **Save with history** excludes pending suggestions.
+If the reply includes a suggested version name and reason, it appears above the new version. Choose **Accept suggestion** or select the pencil icon (**Edit**) and then **Apply**. **Dismiss** leaves the revised view intact. **Save with history** excludes pending suggestions.
 
 In **Version history**, click a preview to enlarge it. Use the arrows at the top or the **← / →** keys to browse by version number across all branches. **3 / 4** means version 3 of 4. Closing the preview returns you to the same spot without changing the current version or comparison.
 
