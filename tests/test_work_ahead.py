@@ -372,3 +372,118 @@ class WorkAhead(TestCase):
         self.assertFalse(self.tick())
         self.assertFalse(self.edit()["results"])
         self.assertEqual(self.edit()["jobs"][0]["state"], "changed")
+
+    def enable_ideas(self):
+        key = self.discovery_draft()
+        self.edit("feedback", id=key, vote="accept")
+        self.edit("stop", id=self.edit()["jobs"][0]["grant"])
+        self.allow(kind="idea", workdays=False)
+        self.agent.reset_mock()
+        self.agent.return_value = self.pick(1, title="Prepare review criteria")
+        return key
+
+    def test_idea_needs_opt_in_and_current_positive_evidence(self):
+        self.allow(kind="idea", workdays=False)
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+        self.edit("stop", id=self.edit()["jobs"][0]["grant"])
+        key = self.discovery_draft()
+        self.edit("feedback", id=key, vote="reject")
+        self.allow(kind="idea")
+        self.assertFalse(self.tick())
+        self.agent.assert_called_once()
+        with self.assertRaises(ValueError):
+            self.allow(kind="idea", brief="outside instructions")
+
+    def test_idea_payload_and_history_do_not_autocreate_or_chain(self):
+        seed = self.enable_ideas()
+        self.agent.side_effect = work.generate
+        with patch.object(autonomy, "generate", return_value=self.agent.return_value) as model:
+            self.assertTrue(self.tick())
+            agent, payload, prompt = model.call_args.args
+            self.assertEqual(payload["preferences"], {"cues":{"doing":"prefer"}, "formats":{"questions":"prefer"}})
+            self.assertEqual(payload["task"]["title"], "New proposal")
+            for private in (seed, "Private previous draft", "Check inventory", "QA-2"):
+                self.assertNotIn(private, str(model.call_args))
+        idea, = self.edit()["results"]
+        self.assertEqual(idea["idea"], "Prepare review criteria")
+        self.assertTrue(idea["valid"])
+        history = self.edit("feedback", id=idea["id"], vote="accept")["history"]
+        self.assertTrue(history[0]["canAdd"])
+        self.assertEqual(len(self.projects[0]["tasks"]), 4)
+        self.now += timedelta(days=1)
+        self.assertFalse(self.tick())
+        self.projects[0]["tasks"].append(task("QA-5", title=idea["idea"]))
+        self.assertFalse(self.edit()["history"][0]["canAdd"])
+
+    def test_idea_duplicate_completed_and_stale(self):
+        self.enable_ideas()
+        self.done["title"] = "prepare REVIEW　criteria!"
+        self.assertFalse(self.tick())
+        self.assertFalse(self.edit()["results"])
+        self.assertEqual(self.edit()["jobs"][0]["state"], "skipped")
+        self.now += timedelta(days=1)
+        self.assertFalse(self.tick())
+        self.agent.assert_called_once()
+
+    def test_idea_rechecks_source_and_reset(self):
+        self.enable_ideas()
+        self.assertTrue(self.tick())
+        key = self.edit()["results"][0]["id"]
+        self.other["status"] = "done"
+        self.assertFalse(self.edit()["results"][0]["valid"])
+        self.other["status"] = "doing"
+        self.edit("reset_feedback", project=self.args["project"])
+        with self.assertRaises(ValueError):
+            self.edit("feedback", id=key, vote="accept")
+
+    def test_idea_ignores_duplicate_added_during_generation(self):
+        self.enable_ideas()
+        def register(job):
+            self.projects[0]["tasks"].append(task("QA-5", title="Prepare review criteria"))
+            return self.agent.return_value
+        self.agent.side_effect = register
+        self.assertFalse(self.tick())
+        self.assertEqual(self.edit()["jobs"][0]["state"], "changed")
+        self.assertFalse(self.edit()["results"])
+
+    def test_idea_strict_response_schema(self):
+        self.enable_ideas()
+        def validate(job):
+            import work_ideas
+            for fields in (dict(title=""), dict(title="a\nb"), dict(title="x"*101),
+                           dict(title="Example", run="now"), dict(title="Example", kind="command")):
+                with self.assertRaises(ValueError):
+                    work_ideas.parse(self.pick(1, **fields), job)
+            self.assertIsNone(work_ideas.parse('{"pick":null}', job))
+            return '{"pick":null}'
+        self.agent.side_effect = validate
+        self.assertFalse(self.tick())
+        self.assertEqual(self.edit()["jobs"][0]["state"], "skipped")
+
+    def test_reject_idea_suppresses_title_even_from_a_new_seed(self):
+        self.enable_ideas()
+        self.assertTrue(self.tick())
+        idea, = self.edit()["results"]
+        self.edit("feedback", id=idea["id"], vote="reject")
+        self.now += timedelta(days=1)
+        self.assertFalse(self.tick())
+        self.edit("stop", id=self.edit()["jobs"][0]["grant"])
+        self.agent.side_effect = None
+        fresh = self.discovery_draft(1)
+        self.edit("feedback", id=fresh, vote="accept")
+        self.allow(kind="idea", workdays=False)
+        self.agent.return_value = self.pick(1, title="Prepare REVIEW criteria!")
+        self.assertFalse(self.tick())
+        self.assertEqual(self.edit()["jobs"][-1]["state"], "skipped")
+        self.assertFalse(self.edit()["results"])
+
+    def test_reset_while_generating_idea_discards_reply(self):
+        self.enable_ideas()
+        def reset(job):
+            self.edit("reset_feedback", project=self.args["project"])
+            return self.agent.return_value
+        self.agent.side_effect = reset
+        self.assertFalse(self.tick())
+        self.assertEqual(self.edit()["jobs"][0]["state"], "changed")
+        self.assertFalse(self.edit()["results"])

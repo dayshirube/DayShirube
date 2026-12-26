@@ -119,16 +119,16 @@ async function undoChange(token, fallback) {
   catch (err) { toast(tr("元に戻せませんでした: {0}", { 0: err.message }), "err"); }
 }
 // タスクの追加（t なし）・編集（t あり）。期限・見積・優先度・次の一手を画面で変える（log に [画面] と残る）
-function taskDlg(t) {
+function taskDlg(t, suggestion) {
   const isNew = !t;
-  const defProj = localStorage.getItem("focus-add-proj") || (state.proj.size === 1 ? [...state.proj][0] : "") || "misc";
+  const defProj = suggestion?.project || localStorage.getItem("focus-add-proj") || (state.proj.size === 1 ? [...state.proj][0] : "") || "misc";
   const ps = PROJECTS.filter((p) => p.status !== "done");
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask tl-dlg";
     dlg.innerHTML = `<form method="dialog">
       <h3>${isNew ? tr("タスクを追加") : tr("{0} を編集", { 0: esc(t.id) })}</h3>
       <label>${tr("担当")}<input name="assignee" maxlength="100" value="${esc(t?.assignee || "")}"></label>
-      <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
+      <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || suggestion?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
       ${isNew ? `<label>${tr("大枠")}<select name="project">${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === defProj ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
       <div class="row2 task-terms"><div class="ask-field">${tr("期限")}<div class="task-due"><input type="date" aria-label="${tr("期限")}" name="due" value="${esc(t?.due ? String(t.due).slice(0, 10) : "")}"></div></div><div class="ask-field">${tr("見積（残り・時間）")}${DSUI.stepper({ name: "estimate_h", value: t?.estimate_h ?? "", min: 0, max: 999, step: 0.25, unit: tr("時間"), placeholder: "1.5", label: tr("見積（残り・時間）") })}</div></div>
       ${isNew || ["todo", "doing"].includes(t.status) ? '<button type="button" class="btn sm" data-estimate-suggestion hidden></button>' : ""}
@@ -159,9 +159,9 @@ function taskDlg(t) {
     dlg.showModal(); f.title.focus(); if (!isNew) f.next_action.focus();
   });
 }
-async function addTask() {
+async function addTask(suggestion) {
   if (!EDIT) { editOffToast(); return; }
-  const v = await taskDlg(null); if (!v) return;
+  const v = await taskDlg(null, suggestion); if (!v) return;
   localStorage.setItem("focus-add-proj", v.project);
   try {
     const j = await api("/api/task", { action: "add", ...v });

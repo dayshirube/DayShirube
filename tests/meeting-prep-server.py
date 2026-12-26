@@ -63,6 +63,13 @@ with tempfile.TemporaryDirectory() as directory:
     work_editor = tasks.work_ahead_editor
 
     def simulate_model(job):
+        if job.rule["kind"] == "idea":
+            return json.dumps(dict(pick=1, kind="checklist",
+                                   title="Collect feedback after the demo" if english else "実演後の感想を集める",
+                                   why="Early feedback can reveal what to improve in the next demo." if english else
+                                       "実演の直後に感想を聞くと、次回の実演で改善する点を見つけられます。",
+                                   draft="• Prepare two questions.\n• Choose how to collect answers." if english else
+                                         "・印象に残った点と分かりにくかった点を聞く。\n・回答を集める方法を決める。"))
         if job.rule["kind"] != "discover":
             return "Search and Sort are ready. <b>Check the filter</b>"
         return json.dumps(dict(pick=2, kind="checklist",

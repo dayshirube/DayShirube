@@ -8,6 +8,9 @@ import secrets
 
 import autonomy as core
 import work_discovery as discovery
+import work_ideas as ideas
+
+AUTOMATIC = ("discover", "idea")
 
 GOALS = {
     "due": "Propose a realistic recovery sequence for imminent or overdue commitments.",
@@ -32,10 +35,12 @@ def selected(rule, view, day, data=None):
         return []
     project = next(p for p in view["projects"] if p["id"] == group["id"])
     counts = Counter(t.get("id") for p in view["projects"] for t in p["tasks"])
-    if kind == "discover":
+    if kind in AUTOMATIC:
         pool = discovery.pool(project, counts, view, day)
         if data is None:  # Validating a saved choice, independent of the other candidates.
             return pool
+        if kind == "idea":
+            return list(ideas.seeds(data, group, pool))[:1]
         return discovery.shortlist(pool, data, rule.get("grant"), LIMIT, discovery.profile(data, group))
     rows = []
     for t in project["tasks"]:
@@ -68,8 +73,8 @@ def recipe(req, view):
     from secrets_vault import redact
     project = next((p for p in groups(view["projects"]) if p == req.get("project")), None)
     kind, agent, at, brief = (req.get(k) for k in ("kind", "agent", "at", "brief"))
-    if (not project or not isinstance(kind, str) or (kind not in GOALS and kind != "discover")
-            or (kind == "discover" and brief != "") or agent not in ("codex", "claude")
+    if (not project or not isinstance(kind, str) or (kind not in GOALS and kind not in AUTOMATIC)
+            or (kind in AUTOMATIC and brief != "") or agent not in ("codex", "claude")
             or type(req.get("workdays")) is not bool or not isinstance(at, str)
             or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", at) or not isinstance(brief, str)
             or len(brief) > 400 or redact(brief) != brief):
@@ -91,6 +96,10 @@ def editor(path, req, view, now, paused):
 
     def valid(d):
         current = selected(d["rule"], view, day)
+        if d["rule"]["kind"] == "idea":
+            group = d["rule"]["project"]
+            return (d["rows"][0] in ideas.seeds(data, group, current, pending=True)
+                    and ideas.title_key(d["idea"]) not in ideas.existing(view, group))
         if d["rule"]["kind"] == "discover":
             return len(d["rows"]) == 1 and d["rows"][0] in current
         return current == d["rows"]
@@ -116,7 +125,7 @@ def editor(path, req, view, now, paused):
         elif action == "feedback" and req.get("id") in drafts:
             key, vote = req["id"], req.get("vote")
             d = drafts[key]
-            if (d["rule"]["kind"] != "discover" or vote not in discovery.VOTES or key in history
+            if (d["rule"]["kind"] not in AUTOMATIC or vote not in discovery.VOTES or key in history
                     or d.get("format") not in discovery.KINDS or not valid(d)):
                 raise ValueError(core.STALE)
             history[key] = dict(drafts.pop(key), vote=vote, decided=now.isoformat(timespec="microseconds"))
@@ -167,12 +176,23 @@ def editor(path, req, view, now, paused):
     projects = {core.stamp(entry["rule"]["project"]):entry["rule"]["project"] for entry in history.values()}
     profiles = [dict(project=p, **discovery.profile(data, p)) for p in projects.values()]
     decisions = [dict(entry, id=key) for key, entry in reversed(list(history.items()))]
-    return dict(revision=core.stamp(data), groups=groups(view["projects"]), jobs=jobs, results=results,
+    active_groups = groups(view["projects"])
+    known_titles = {}
+    for entry in decisions:
+        if entry.get("idea") and entry["vote"] == "accept":
+            group = entry["rule"]["project"]
+            if group["id"] not in known_titles:
+                known_titles[group["id"]] = ideas.existing(view, group)
+            entry["canAdd"] = (group in active_groups
+                               and ideas.title_key(entry["idea"]) not in known_titles[group["id"]])
+    return dict(revision=core.stamp(data), groups=active_groups, jobs=jobs, results=results,
                 history=decisions, profiles=profiles,
                 paused=paused, full=len(drafts) >= MAX_PENDING)
 
 
 def generate(job):
+    if job.rule["kind"] == "idea":
+        return ideas.generate(job)
     if job.rule["kind"] == "discover":
         return discovery.generate(job)
     payload = {"day":job.day, "requested_draft":job.rule["brief"] or GOALS[job.rule["kind"]],
@@ -206,9 +226,14 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
             if not rows or rule.get("last") == core.stamp(rows):
                 continue
             source = dict(rows=rows, language=view["language"])
-            if rule["kind"] == "discover":
+            if rule["kind"] in AUTOMATIC:
                 stats = discovery.profile(data, rule["project"])
                 source.update(preferences=discovery.hints(stats, rows), feedback=core.stamp(stats))
+            if rule["kind"] == "idea":
+                group = rule["project"]
+                excluded = ideas.existing(view, group)
+                excluded.update(data.get("idea_titles", {}).get(core.stamp(group), {}))
+                source["excluded"] = sorted(excluded)
             yield core.Job(slot(rule, now.date()), str(now.date()), rule, source)
 
     def prepare(job):
@@ -219,11 +244,15 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
         if (not isinstance(reply, str) or not reply.strip() or len(reply) > 2000
                 or redact(reply) != reply or re.search(r"https?://|[\x00-\x08\x0b\x0c\x0e-\x1f]", reply, re.I)):
             raise ValueError("Invalid draft")
+        if job.rule["kind"] == "idea":
+            return {"choice": ideas.parse(reply, job)}
         if job.rule["kind"] == "discover":
             return {"choice": discovery.parse(reply, job.source["rows"])}
         return reply.strip()
 
     def publish(job, result, data, now):
+        if job.rule["kind"] == "idea":
+            return ideas.publish(job, result["choice"], data)
         if job.rule["kind"] == "discover":
             return discovery.publish(job, result["choice"], data)
         rows = job.source["rows"]

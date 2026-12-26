@@ -65,6 +65,16 @@ Open the task title on Today to see the assistant’s reasoning, draft and sourc
 
 Use **Open** in the history to copy an accepted draft. **Undo decision** returns it to pending drafts. **Reset preferences** keeps your history and drafts and starts learning again with your next decision.
 
+### Get new task suggestions based on your preferences
+
+In **Preferences and history**, choose **New task suggestions**. Pick an assistant and time, preview what will be shared and allow preparation. This uses your subscription allowance separately from existing settings.
+
+DayShirube looks at your last 20 decisions in this project. It finds an accepted discovery draft whose source task is still eligible and whose task category or draft format matches your preferences. Without a match, it skips the AI call. At most once a day after the chosen time, AI can propose one related task or skip.
+
+![A suggestion to gather feedback after a product demo](images/work-ideas.png)
+
+Each suggestion shows the source and preferences used. **Accept draft** saves it in history. **Add task** opens an editable form with the title and project filled in. Only **Add** registers the task. DayShirube checks matching titles in the project, including completed tasks. Reworded or edited titles can still lead to duplicates.
+
 ### Prepare for a meeting in advance
 
 On your computer, open Today in work mode and turn editing on. Open **Prepare a meeting** (or **List** if a draft is showing). Choose **Set up AI prep** for a meeting, then choose the project, assistant, lead time, minutes per demo and minimum Q&A time. Nothing runs until you select **Allow AI prep**. For a weekly meeting you can also choose to repeat it.
