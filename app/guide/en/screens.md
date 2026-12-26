@@ -150,6 +150,18 @@ When the disk is running low, open **Disk** in PC and press **Measure**. The lar
 
 ![Launcher, with buttons for often-used apps and sites](images/launcher.png)
 
+Paste text or a URL into **Actions**, or drop images and files. Choose an action and review the material and reusable instructions separately. **Create draft** saves attachments on this PC and prepares a chat request. You decide when to send it.
+
+Choose **Design with AI** in the editor to prepare a chat request. Select **Reuse next time** on the reply to review the proposed procedure before saving it.
+
+Use **Reuse next time** to name a procedure. The current material stays out of the template. Pin, edit, copy or remove it in **My actions**. **Preview** shows an example request. If you selected a follow-up, review the answer in **History** and choose what to pass to the next request.
+
+**More actions → Draft a weekly report** runs locally without AI. Choose a day and time under **Settings → Automatic**. Reports summarize seven days of work logs and remain in **History** for 30 days.
+
+Use **Work sets** to group apps, sites, registered files and folders, screens and chats. Select **Load skills** to include instructions you can read. Drag selected items or use the arrows to change their order.
+
+Choose a task and a set, add any extra materials and a note, then select **Pause and save**. Use **Resume work** to review what to open. Returning to a chat sends no message. **Suggest or organize with AI** drafts a request. Use **Review work set** in the reply to check the suggestion and save a new set.
+
 ![Load history on a Mac. An example of the graph and the processes when the alert came](images/pc-load-history.png)
 
 ## AI

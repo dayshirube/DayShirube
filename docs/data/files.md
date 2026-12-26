@@ -37,6 +37,7 @@
 | `.bridge/start.json` | この PC で保留した項目、直近の登録リクエスト ID、プロジェクト・タスク ID、フォルダと最初の作業先、登録日、初日の時間割を保存した日付（`first_day`）。資料の抜粋は保存しない。ワークスペースの同期対象外。 |
 | `data/folders.yaml` | 作業フォルダと資料庫の登録。`sync_tasks: false` は自動・手動とも TASKS.md の書き出し対象外。省略時は従来どおり同期。資料庫は `role: 資料` で、大枠は任意。別の名前で管理する資料の分類は `within: docs` などで所属する共通フォルダを指定する。`exclude: [名前]` で一覧から外し、`allow: [名前]` で固定パスを配置の確認から外せる。`read_only: [相対パス]` で登録先の一部を資料ビューアから編集できないようにする。`development: true` は、配布版のアプリから DayShirube 本体を開発するときの作業コピーの印（チャットの自動コミットの対象） |
 | `data/bookmarks.yaml` | 右パネルの Web のブックマーク（`bookmarks:` に url・title・added）。☆ で追加し、AI も編集できる。無ければ最初の追加で作る |
+| `data/chat_visuals/<ID>.json` | PC チャットで保存した表示。1件1ファイル、上限1 MiB。版・名前・種類・保存日時と元データ（表は文字列の行列）、任意の操作値や地図の表示位置。履歴保存時は `revision`（表示中の添字）と `versions`（古い順、`parent` は元の添字、初版は null）も含む。表示中の内容は最上位にのみ持つ。ローカル画面の `/api/chat-visuals` で保存・一覧・取得・削除する |
 | `data/launcher.yaml` | ランチャーの登録（Web サイトは Chrome、アプリは Windows のスタートメニューの ID で起動。Mac は名前の合う .app）。`sets` でまとめて開くセットを作れる。登録した項目だけが起動できる |
 | `data/recurring.yaml` | 定常タスク（繰り返し）のルール（下の「定常タスク」） |
 | `data/attendance.json` | 勤怠パック。日ごとの打刻 `days`（`in`・`out`・休憩 `breaks: [{start, end}]`・場所 `place`（office・home・out・trip）と行き先 `placeNote`・メモ `note`）、在席の状態 `presence`（`status`: auto か手で選んだ状態・選んだ日 `date`・ひと言 `note`）、有給の付与 `grants`（付与日・日数。2年で失効）、休暇 `leaves`（種類・期間・時間休の時間・理由・状態 draft／requested／approved／rejected／cancelled）、設定（1日の勤務時間 `dayHours`・申請文の宛名 `approver`）。最初の打刻で作成し、パックを外しても保持する。 |

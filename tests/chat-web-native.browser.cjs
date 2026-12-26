@@ -39,6 +39,21 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForFunction(() => { const r = window.__ds.filter(m => m.op === 'show').pop().rect; return r.y + r.h === 592; });
     await page.evaluate(() => document.getElementById('approvalTray').remove());
     await page.waitForFunction(() => { const r = window.__ds.filter(m => m.op === 'show').pop().rect; return r.y + r.h > 800; });
+    // Notices stay in the room beside the page, which draws above HTML
+    await page.evaluate(() => { toast('A reply arrived: ' + 'a long conversation title '.repeat(8));
+      srvUpShow('<div class="srv-head"><span class="srv-text">Waiting to switch to the new version after the chats end</span><button class="btn">Switch now</button></div>', 'k'); });
+    await page.waitForTimeout(600);
+    const beside = await page.evaluate(() => ({ page: window.__ds.filter(m => m.op === 'show').pop().rect.x,
+      boxes: ['#toast', '.srv-update'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right, r.height]; }) }));
+    for (const [left, right, height] of beside.boxes) assert.ok(left >= 0 && right <= beside.page && height > 20, JSON.stringify(beside));
+    // Without room beside the page, the page ends above the toast
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.waitForFunction(() => { const r = window.__ds.filter(m => m.op === 'show').pop()?.rect, t = document.getElementById('toast').getBoundingClientRect(); return r && (r.y + r.h <= t.top || r.x >= t.right); });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => { toastHide(); srvUpHide(); });
+    await page.waitForFunction(() => { const r = window.__ds.filter(m => m.op === 'show').pop().rect; return r.x > 500 && r.y + r.h > 800; });
+    // The docked panel slides by layout, so a stalled compositor cannot leave it painted off screen
+    assert.equal(await page.evaluate(() => getComputedStyle(drawer).transitionProperty), 'right');
     const show = await page.evaluate(() => window.__ds.filter(m => m.op === 'show').pop());
     assert.equal(show.url, 'https://login.microsoftonline.com/x/oauth2/authorize');
     assert.equal(await page.evaluate(() => window.__ds.find(m => m.op === 'show').nav), true);   // the first one asks the app to load

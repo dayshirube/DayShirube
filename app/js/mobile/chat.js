@@ -22,6 +22,9 @@ const IC_STOP = '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="1
 const scrollEnd = () => requestAnimationFrame(() => scrollTo(0, document.body.scrollHeight));
 const nearEnd = () => innerHeight + scrollY >= document.body.scrollHeight - 160;
 const saveChat = () => localStorage.setItem("m-chat", JSON.stringify(M.chat));
+// The pick belongs to the conversation: shared with the PC screen through js/core/chat-choice.js
+const saveChoice = () => { const { sid, model, effort, speed } = M.chat; saveChat(); chatChoices.keep(sid, { model, effort, speed }); };
+const loadChoice = (session, guess) => { const { model, effort, speed } = chatChoices.get(M.chat.sid, session, guess); Object.assign(M.chat, { model, effort, speed }); };
 const chatCwd = () => (M.sessions || []).find((s) => s.id === M.chat.sid)?.cwd || "";   // 返事の中の相対リンクの起点
 const curAgent = () => (M.agents || []).find((a) => a.ok && a.id === M.chat.agent);
 const mobileManagedCodex = (id) => /^codex-[0-9a-f]{32}$/.test(id || "");
@@ -65,7 +68,7 @@ whenLoaded(() => setInterval(() => { if (M.tab === "chat") paintMeta(); }, 15000
 // ================= 描く =================
 const md = (t) => window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.parse(typeof cwLooseFence === "function" ? cwLooseFence(t || "") : t || "")) : esc(t).replace(/\n/g, "<br>");
 // 流している最中は、最後の段落の末尾にカーソルを置く
-const caret = (html) => { const c = `<span class="m-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|td|th|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
+const caret = (html) => { const c = `<span class="m-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
 const typing = (m) => m.shown != null && m.shown < (m.text || "").length;
 function msgHtml(m, choices) {
   if (m.role === "user") {
@@ -79,7 +82,8 @@ function msgHtml(m, choices) {
   if (m.role === "meta") return `<div class="m-msg meta">${esc(m.text)}</div>`;
   if (m.role === "compaction") return `<div class="m-msg meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "skill_pick") return `<div class="m-msg meta"><b>${esc(m.name)}</b> <span>${esc(m.text)}</span></div>`;
-  const full = (m.text || "").replace(WL_RE, "").trimEnd(), flowing = typing(m), body = flowing ? full.slice(0, m.shown) : full;
+  const full = (m.text || "").replace(WL_RE, ""), flowing = typing(m);
+  const body = m.live || flowing ? chatReveal.source(flowing ? full.slice(0, m.shown) : full, m) : full.trimEnd();
   if (!body) return `<div class="m-msg ai"><span class="m-dots" aria-label="${tr("考えています")}"><i></i><i></i><i></i></span></div>`;
   const done = !m.live && !flowing;
   const cwd = chatCwd();
@@ -277,7 +281,8 @@ async function loadChat() {
     if (!mobileManagedCodex(M.chat.agent) && !ok.some((a) => a.id === M.chat.agent)) M.chat.agent = (ok.find((a) => a.id === "bridge-ai") || ok[0] || {}).id || null;
     const run = !M.run && M.chat.sid && M.running.find((x) => x.session === M.chat.sid);
     const session = M.sessions.find((s) => s.id === M.chat.sid);
-    if (session?.agent) { M.chat.agent = session.agent; saveChat(); }
+    if (session?.agent) M.chat.agent = session.agent;
+    if (session) { loadChoice(session, M.chat); saveChat(); }
     if (M.chat.sid && (M.histSid !== M.chat.sid || run)) await loadHistory(M.chat.sid, run);
     if (run && !M.run && M.chat.sid === run.session) resume(run);
   } catch (e) { M.msgs.push({ role: "err", text: tr("チャットを読み込めませんでした: {0}", { 0: e.message }) }); }
@@ -328,10 +333,12 @@ function mSwapChatDraft(sid) {
 async function openSession(sid) {
   detach();
   mSwapChatDraft(sid);
-  if (!sid || sid !== M.chat.sid) { M.chat.model = ""; M.chat.effort = ""; M.chat.speed = ""; }
+  const moved = sid !== M.chat.sid;
+  if (!sid || moved) { M.chat.model = ""; M.chat.effort = ""; M.chat.speed = ""; }
   M.chat.sid = sid; M.msgs = (sid && mcache.get("chat:" + sid)) || []; M.sheet = false; M.replyEdit = null;   // 控えをすぐ出し、下で取り直す
   const ss = (M.sessions || []).find((x) => x.id === sid);
   if (ss?.agent && (mobileManagedCodex(ss.agent) || (M.agents || []).some((a) => a.ok && a.id === ss.agent))) M.chat.agent = ss.agent;
+  if (sid && moved) loadChoice(ss);
   saveChat(); render();
   if (!sid) return;
   if (ss?.running) toast(tr("この会話はほかのアプリで動いています（読むだけ。続きはそちらで）"));
@@ -450,7 +457,7 @@ async function poll() {
     for (const e of j.events || []) {
       changed = true;
       if (e.k === "phase") { r.phase = e.s; r.pname = e.name || ""; }
-      else if (e.k === "init") { if (e.session && !M.chat.sid) { M.chat.sid = e.session; saveChat(); } if (r.phase === "start") r.phase = "think"; }
+      else if (e.k === "init") { if (e.session && !M.chat.sid) { M.chat.sid = e.session; saveChoice(); } if (r.phase === "start") r.phase = "think"; }
       else if (e.k === "handoff" && mobileQuotaSource(e.reason)) {
         const last = M.msgs.at(-1);
         if (last?.live && !last.text) M.msgs.pop();
@@ -458,7 +465,7 @@ async function poll() {
         M.msgs.push({ role: "meta", text: mobileQuotaHandoff(e) });
         if (r.replay && e.message != null) M.msgs.push({ role: "user", text: e.message });
         if (M.chat.agent !== e.agent) Object.assign(M.chat, { agent: e.agent, model: "", effort: "", speed: "" });
-        saveChat();
+        saveChoice();
       }
       else if (e.k === "delta") { r.phase = "write"; const m = liveMsg(); if (m.bid && m.bid !== e.id) { m.live = false; const n = liveMsg(); n.bid = e.id; n.text += e.text; } else { m.bid = e.id; m.text += e.text; } }
       else if (e.k === "text") { r.phase = "write"; const m = M.msgs.slice().reverse().find((x) => x.bid === e.id); if (m) m.text = e.text; else { const n = liveMsg(); n.bid = e.id; n.text = e.text; } }
@@ -490,7 +497,7 @@ async function poll() {
       }
     }
     M.next = j.next; r.replay = false;
-    if (j.session && !M.chat.sid) { M.chat.sid = j.session; saveChat(); }
+    if (j.session && !M.chat.sid) { M.chat.sid = j.session; saveChoice(); }
     done = !!j.done;
   } catch (e) { if (M.run !== r) return; M.msgs.forEach((x) => (x.live = false)); M.msgs.push({ role: "err", text: e.message }); done = true; }
   if (done) finish(r);
@@ -515,7 +522,7 @@ function finish(r) {
   }
 }
 
-// ---- 返事を1文字ずつ流して出す（届いた文は m.text に溜め、m.shown 文字目までを出す）。溜まった量が多いほど速く流し、遅れすぎない ----
+// Reveal text in reading order and catch up as the buffer grows (chat-stream.js).
 let typeT = 0;
 function typeKick() { if (!typeT) typeT = setTimeout(typeTick, 30); }
 function typeTick() {
@@ -524,9 +531,7 @@ function typeTick() {
     if (m.role !== "ai" || m.shown == null) continue;
     const n = (m.text || "").length;
     if (m.shown >= n) { if (!m.live) { m.shown = null; painted = true; } continue; }
-    let step = Math.max(1, Math.ceil((n - m.shown) / 14));
-    if (/[\uDC00-\uDFFF]/.test(m.text[m.shown + step] || "")) step++;   // 絵文字などを途中で切らない
-    m.shown = Math.min(n, m.shown + step); painted = more = true;
+    m.shown = chatReveal.next(m.text, m.shown); painted = more = true;
   }
   if (M.tab !== "chat") { M.msgs.forEach((m) => { if (m.shown != null) m.shown = (m.text || "").length; }); }   // ほかのタブにいる間は待たずに出し切る
   else if (painted) { const end = nearEnd(); paintLog(); if (end) scrollEnd(); }
@@ -633,9 +638,9 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "m-chat-in") { M.chatText = e.target.value; e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; }
 });
 document.addEventListener("change", (e) => {
-  if (e.target.id === "m-speed") { M.chat.speed = e.target.value; saveChat(); render(); return; }
-  if (e.target.id === "m-effort") { M.chat.effort = e.target.value; saveChat(); render(); return; }
-  if (e.target.id === "m-model") { M.chat.model = e.target.value; saveChat(); render(); return; }
+  if (e.target.id === "m-speed") { M.chat.speed = e.target.value; saveChoice(); render(); return; }
+  if (e.target.id === "m-effort") { M.chat.effort = e.target.value; saveChoice(); render(); return; }
+  if (e.target.id === "m-model") { M.chat.model = e.target.value; saveChoice(); render(); return; }
   if (e.target.id === "m-agent") { detach(); Object.assign(M.chat, { agent: e.target.value, model: "", effort: "", speed: "", sid: null }); M.msgs = []; M.imgs = []; M.files = []; saveChat(); render(); }
 });
 

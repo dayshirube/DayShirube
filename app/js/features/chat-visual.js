@@ -59,7 +59,7 @@ const chatVisual = (() => {
     return blocks.get(wrap);
   }
   function findSource(tab) {
-    if (!tab || chpOwner !== chatPanelKey() || !CHP.tabs.includes(tab)) return null;
+    if (!tab || tab.message === null || chpOwner !== chatPanelKey() || !CHP.tabs.includes(tab)) return null;
     const msg = document.querySelector(`.chat-log[data-pane="${CH.ap}"] .chat-msg.ai:not(.live)[data-ct-msg="${tab.message}"]`);
     const button = msg?.querySelectorAll("[data-visual-open]")[tab.position];
     const info = button && blockInfo(button);
@@ -67,7 +67,12 @@ const chatVisual = (() => {
   }
   function sourceMessage(node) {
     if (!drawer.classList.contains("open") || !chatVisible()) return null;
-    return findSource(tabFor(node))?.closest(".chat-msg.ai");
+    const tab = tabFor(node);
+    if (tab?.message === null && CHP.tabs.includes(tab) && chpOwner === chatPanelKey()) {
+      // A saved copy has no originating message. Its draft belongs to the active pane.
+      return chatTa()?.closest(".chat-main[data-pane]");
+    }
+    return findSource(tab)?.closest(".chat-msg.ai");
   }
   function label(lang) {
     if (lang === "widget") return tr("操作画面");
@@ -79,18 +84,22 @@ const chatVisual = (() => {
   // A request is scoped to the exact outgoing message. Switching panels while
   // the model is working must never retarget a reply.
   const requests = new WeakMap();
-  function revise(tab) {
-    const source = findSource(tab), ta = chatTa();
-    if (!source || !ta) return toast(tr("元の返事が見つかりません"), "warn");
-    if (chatBusy()) return toast(tr("処理中です。終わってから選んでください"));
+  function requestText(tab, source) {
+    if (tab.message === null) return chatVisualLibrary.prompt(tab);
     const format = tab.lang === "table" ? "Markdown table" : tab.lang;
     const turn = 1 + CH.msgs.slice(tab.message + 1).filter(m => m.role === "user").length;
     const peers = [...source.closest(".chat-msg").querySelectorAll("[data-visual-open]")].filter(b => blockInfo(b)?.lang === tab.lang);
-    const prefix = turn === 1 && peers.length === 1
+    return turn === 1 && peers.length === 1
       ? tr("直前の回答の{0}を変更して。完成版を同じ形式で1つ返して。", { 0: label(tab.lang) + " (" + format + ")" })
       : tr("直近から{0}番目の回答の{1}（{2}個目）を修正し、同じ形式で完成版を1つ返して。", {
         0: turn, 1: format, 2: peers.indexOf(source) + 1
       });
+  }
+  function revise(tab) {
+    const source = findSource(tab), ta = chatTa();
+    if ((!source && tab.message !== null) || !ta) return toast(tr("元の返事が見つかりません"), "warn");
+    if (chatBusy()) return toast(tr("処理中です。終わってから選んでください"));
+    const prefix = requestText(tab, source);
     const draft = CHP.visualDraft;
     const text = draft && ta.value.startsWith(draft.prefix) ? ta.value.slice(draft.prefix.length).trimStart() : ta.value;
     const fullPrefix = prefix + "\n" +
@@ -265,6 +274,13 @@ const chatVisual = (() => {
     chpOpen(tab, button);
   }
 
+  function openSaved(data, from) {
+    if (!chatDockFits() || chpOwner !== chatPanelKey()) return;
+    const tab = { ...data, kind: "visual", id: String(++serial) };
+    chpNote(tab);
+    chpOpen(tab, from);
+  }
+
   function show(tab, from) {
     const back = iconBtn(I.left, tr("元の返事に戻る"), "data-visual-back", { cls: "sm" });
     chpShow(chpShell("visual", tab.title, '<div class="visual-body md-body chat-md"></div>',
@@ -272,7 +288,9 @@ const chatVisual = (() => {
     const root = drawer.querySelector(".visual-body");
     views.set(root, tab);
     root.insertAdjacentHTML("afterbegin", `<div class="visual-actions">
-      <button type="button" class="btn sm" data-visual-revise>${I.edit}${esc(tr("チャットで変更"))}</button>
+      <button type="button" class="btn sm" data-visual-revise>${I.edit}${esc(tr(tab.message === null ? "内容を添えて変更" : "チャットで変更"))}</button>
+      <button type="button" class="btn sm" data-visual-save>${I.star}${esc(tr("保存"))}</button>
+      ${iconBtn(I.archive, tr("保存した表示"), 'data-chp-open="visuals"')}
       ${tab.previous ? `<button type="button" class="btn sm" data-visual-undo>${I.undo}${esc(tr("前の表示に戻す"))}</button>` : ""}
       ${tab.previous ? `<button type="button" class="btn sm" data-visual-compare aria-pressed="false">${I.split}<span>${esc(tr("変更前と比較"))}</span></button>` : ""}
     </div>`);
@@ -290,13 +308,13 @@ const chatVisual = (() => {
   function renderCurrent(root, tab, back) {
     const header = drawer.querySelector(".mdoc-bar");
     const close = header.querySelector(".mdoc-close");
-    header.insertAdjacentHTML("afterbegin", back);
+    if (tab.message !== null) header.insertAdjacentHTML("afterbegin", back);
     if (tab.table) root.append(tab.table.cloneNode(true));
     else {
       const bar = renderBlock(root, tab);
       if (bar && !tab.previous) {
         bar.querySelector(".cpv-lang")?.remove();
-        bar.prepend(header.querySelector("[data-visual-back]"));
+        if (tab.message !== null) bar.prepend(header.querySelector("[data-visual-back]"));
         bar.append(close);
         header.remove();
       }
@@ -601,6 +619,14 @@ const chatVisual = (() => {
   }
 
   document.addEventListener("click", e => {
+    const save = e.target.closest?.("#drawer .visual-actions [data-visual-save]");
+    if (save && visibleTab()) {
+      if (typeof chatVisualLibrary === "undefined") {
+        chpLoadVisual();
+        return toast(tr("保存した表示を扱えませんでした。もう一度お試しください"), "err");
+      }
+      return chatVisualLibrary.save(visibleTab(), save);
+    }
     if (e.target.closest?.(".visual-actions [data-visual-revise]")) return revise(visibleTab());
     if (e.target.closest?.(".visual-actions [data-visual-undo]")) return undo(visibleTab());
     const pick = e.target.closest?.(".visual-body .cw-pick");
@@ -645,5 +671,5 @@ const chatVisual = (() => {
     return tab?.fields ?? inputs.get(node);
   }
 
-  return { sent, finished, show, mapReady, sourceMessage, remember, saved };
+  return { sent, finished, show, mapReady, sourceMessage, remember, saved, label, openSaved };
 })();

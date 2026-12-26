@@ -222,6 +222,23 @@ def _chat_bind_session(job: dict, sid: str, model: str | None) -> None:
         if seg:
             job["events"].append(_chat_handoff_event(job, sid, seg))
             job["seg"] = None
+        _chat_keep_choice(job)
+
+
+def _chat_keep_choice(job: dict) -> None:
+    """Keep what the person picked (model, effort, speed) with the conversation, so every window and device shows it again."""
+    choice, sid = job.get("choice"), job.get("session")
+    if not choice or not sid:
+        return
+    try:
+        with _CHAT_LOCK:
+            rows = _chat_session_rows()
+            row = next((x for x in rows if x["id"] == sid), None)
+            if row is not None and row.get("choice") != choice:
+                row["choice"] = choice
+                _chat_save_session_rows(rows)
+    except OSError as exc:   # the reply itself must go on
+        sys.stderr.write(f"Could not keep the picked model and effort: {type(exc).__name__}\n")
 
 
 def _chat_join_sessions(catalog: dict[str, dict], rows: list[dict]) -> list[dict]:

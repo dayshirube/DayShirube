@@ -1080,7 +1080,7 @@ async function availablePort() {
     await root.locator("[data-act=settings]").click();
     await page.getByRole("dialog").getByRole("button", { name: "このスライドを消す" }).click();
     await page.getByRole("button", { name: /消す|OK|削除/ }).last().click();
-    await root.getByText("まだスライドがありません").waitFor();
+    await root.getByText("伝えたいことを、スライドに").waitFor();
     await shot("empty");
     await root.locator("[data-act=draft]").click();
     const draft = page.locator("#screenChat textarea").last();

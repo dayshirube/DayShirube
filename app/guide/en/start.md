@@ -39,7 +39,7 @@ To launch DayShirube when you sign in to Windows, select **Set up later** on the
 
 ### Let AI prepare drafts when tasks match your rules
 
-On your computer, open Today in work mode and turn on editing. Choose **Prepare work ahead** and **Add**. Select a project and tasks. For example, draft a polite follow-up when a reply is due, or turn recent accomplishments into a release note. Leave the request blank to use the suggested draft.
+On your computer, open Today in work mode and turn on editing. From **…** beside the current block, choose **Prepare work ahead** and then **Add**. Select a project and tasks. For example, draft a polite follow-up when a reply is due, or turn recent accomplishments into a release note. Leave the request blank to use the suggested draft.
 
 Choose an assistant and a start time, then select **Preview tasks**. **Allow AI prep** also covers future matches. While DayShirube is running on this computer, it can use your subscription allowance once a day after the chosen time. The assistant receives today’s date, your request and up to six task titles, statuses and committed deadlines.
 
@@ -77,7 +77,7 @@ Each suggestion shows the source and preferences used. **Accept draft** saves it
 
 ### Prepare for a meeting in advance
 
-On your computer, open Today in work mode and turn editing on. Open **Prepare a meeting** (or **List** if a draft is showing). Choose **Set up AI prep** for a meeting, then choose the project, assistant, lead time, minutes per demo and minimum Q&A time. Nothing runs until you select **Allow AI prep**. For a weekly meeting you can also choose to repeat it.
+On your computer, open Today in work mode and turn editing on. From **…** beside the current block, open **Prepare a meeting**. Choose **Set up AI prep** for a meeting, then choose the project, assistant, lead time, minutes per demo and minimum Q&A time. Nothing runs until you select **Allow AI prep**. For a weekly meeting you can also choose to repeat it.
 
 ![Choosing the project, assistant, lead time and demo and Q&A durations](images/meeting-ahead.png)
 

@@ -134,13 +134,14 @@ function openTask(id, keep = false) {
     ${crumb(t) ? `<div style="margin-top:6px">${crumb(t)}</div>` : ""}
     <h2 class="d-title">${esc(t.title)}</h2>
     <div class="task-top" style="margin-top:10px">${statusBadge(t)}${dueBadge(t)}${unplannedBadge(t)}${isStale(t) ? `<span class="badge">${I.zz}${tr("放置気味")}</span>` : ""}${t.inbox ? `<span class="badge st-waiting">${tr("未整理")}</span>` : ""}${waitBadge(t)}</div>
-    ${(SERVED && !["done", "dropped"].includes(t.status)) || EDIT ? `<div class="d-acts" style="margin-top:12px">${SERVED && !["done", "dropped"].includes(t.status) ? `<button class="btn sm primary" data-start-work="${esc(t.id)}" title="${tr("このタスクの作業フォルダでチャットを開き、次の一手・再開メモ・リンクを渡して始める")}">${I.target}${tr("作業開始")}</button>` : ""}${EDIT ? `<button class="btn sm ${t.inbox ? "primary" : ""}" data-edit-task="${esc(t.id)}">${I.edit}${tr("編集（期限・見積・次の一手）")}</button>` : ""}</div>` : ""}
+    ${(SERVED && !["done", "dropped"].includes(t.status)) || EDIT ? `<div class="d-acts" style="margin-top:12px">${SERVED && !["done", "dropped"].includes(t.status) ? `<button class="btn sm primary" data-start-work="${esc(t.id)}" title="${tr("このタスクの作業フォルダでチャットを開き、次の一手・再開メモ・リンクを渡して始める")}">${I.target}${tr("作業開始")}</button>${launchWork.entry(t.id)}` : ""}${EDIT ? `<button class="btn sm ${t.inbox ? "primary" : ""}" data-edit-task="${esc(t.id)}">${I.edit}${tr("編集（期限・見積・次の一手）")}</button>` : ""}</div>` : ""}
     ${VIEWS.browser?.workButton?.(t) || ""}
     ${stSeg}
     ${t.kids.length ? `<div class="d-sec"><h4>${tr("{0}子タスク（{1}/{2} 完了）", { 0: I.list, 1: kidsDone(t), 2: t.kids.length })}</h4><div class="t-kids-head">${kidsBar(t)}</div>${kidsList(t)}</div>` : ""}
     ${t.resume_note ? `<div class="d-sec"><h4>${tr("{0}再開メモ（前回どこまで・次に何を考えるか）", { 0: I.note })}</h4><div class="d-resume">${md(String(t.resume_note).trim()).replace(/\n/g, "<br>")}</div></div>` : ""}
     ${(t.milestones || []).length ? `<div class="d-sec"><h4>${I.cal}${tr("マイルストーン")}</h4><ul class="d-ms">${[...t.milestones].sort((a, b) => String(a.date).localeCompare(String(b.date))).map((m) => { const d = pd(m.date); const late = !m.done && d < TODAY; return `<li class="${m.done ? "done" : late ? "late" : ""}"><time>${d ? mdw(d) : "—"}</time><span>${m.done ? I.check : ""}${esc(m.title)}</span>${!m.done && d ? `<small>${late ? tr("{0}営業日超過", { 0: -bizDays(TODAY, d) }) : same(d, TODAY) ? tr("今日") : tr("あと{0}営業日", { 0: bizDays(TODAY, d) })}</small>` : ""}</li>`; }).join("")}</ul></div>` : ""}
     ${taskAdvice.card(t)}
+    ${lookAhead.card(t)}
     ${t.next_action ?`<div class="d-sec"><h4>${I.arrow}${tr("次の一手")}</h4><div class="d-next">${I.target}<span>${esc(t.next_action)}</span></div></div>` : ""}
     ${t.status === "waiting" && t.waiting_for ? `<div class="d-sec"><h4>${I.pause}${tr("待っているもの")}</h4><div class="d-wait">${esc(t.waiting_for)}</div></div>` : ""}
     ${t.status === "waiting" ? (() => { const w = waitInfo(t), txt = nudgeText(t);

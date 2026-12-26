@@ -15,7 +15,18 @@ const launch = require("./browser-launch.cjs");
       localStorage.setItem("focus-first-steps-hide","1");
     });
     const panel=page.locator(".ahead-dialog");
-    const tap=id=>page.locator(`[data-ahead="${id}"]`).first().click();
+    // With nothing to check, the list opens from the "…" menu of the current block.
+    const tap=async id=>{
+      if(id==="list" && !await page.locator(".prep-dialog[open]").count()) {
+        const list=page.locator("work-ahead [data-ahead=list]");
+        await list.waitFor({state:"attached"});
+        if(!await list.isVisible()) {
+          await page.locator("[popovertarget=now-more]").click();
+          return page.locator("[data-prep-open=work-ahead]").click();
+        }
+      }
+      return page.locator(`[data-ahead="${id}"]`).first().click();
+    };
     await page.goto((process.argv[4]||"http://127.0.0.1:8976")+"/#/today");
     await tap("list");
     await tap("add");

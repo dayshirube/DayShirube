@@ -31,6 +31,7 @@ const launchChromium = require('./browser-launch.cjs');
     };
 
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    await page.addInitScript(() => localStorage.setItem('focus-chat-tune', '1'));   // the AI pickers start folded without conversations
     await mock(page);
     await page.route(url => url.pathname === '/api/settings', async route => {
       if (route.request().method() !== 'GET') return route.continue();

@@ -314,13 +314,21 @@
       let other = all.filter((id) => !groups.some((g) => g.ids.includes(id)));
       if (other.length) rows.push({ name: tr("その他"), ids: other });
     } else {
-      let left = new Set(all);
+      // Isolated nodes are usually waiting for the next edge. In a draft flow
+      // reserve sequential slots without inventing connections or moving the log.
+      const pending = new Set();
+      if (model.draft && (layout === "flow" || layout === "auto") && !groups.length) {
+        const linked = new Set([...edges.values()].flatMap(e => [e.a, e.b]));
+        for (const id of all) if (!linked.has(id)) pending.add(id);
+      }
+      let left = new Set(all.filter(id => !pending.has(id)));
       while (left.size) {
         let ids = [...left].filter((id) => ![...edges.values()].some((e) => e.b === id && left.has(e.a)));
         if (!ids.length) ids = [[...left][0]];
         ids.forEach((id) => left.delete(id));
         rows.push({ ids, name: String(rows.length + 1).padStart(2, "0") });
       }
+      for (const id of pending) rows.push({ ids: [id] });
     }
     const plan = DiagramLayouts.arrange(model, rows);
     const pos = plan?.pos || new Map();
@@ -603,6 +611,21 @@
   }
   // Mount after insertion: mobile templates make a round trip through HTML.
   class DayDiagram extends HTMLElement {
+    // Use the normal validator. A scene or forward reference can span several
+    // lines, so keep the last drawable prefix while its dependencies arrive.
+    static draft(rows, last) {
+      if (rows.length > 32000) return "";
+      let src = rows.trimEnd();
+      for (let i = 0; src && i < 12; ++i) {
+        try { parse(src); return src; }
+        catch {
+          if (last) return last;
+          src = src.slice(0, src.lastIndexOf("\n") + 1).trimEnd();
+        }
+      }
+      return "";
+    }
+
     disconnectedCallback() {
       this.observer?.disconnect();
     }
@@ -613,6 +636,7 @@
       }
       try {
         this.model = parse(this.dataset.source || "");
+        this.model.draft = this.hasAttribute("data-draft");
         this.mount();
       } catch (e) {
         this.replaceChildren();

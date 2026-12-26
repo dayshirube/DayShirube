@@ -175,6 +175,10 @@ On desktop, the Document creation pack shows up to three **Related documents** i
 
 ![Suggestions based on shared terms and previous use](images/task-recommendations.png)
 
+When there are fewer than three suggestions, DayShirube also looks for words from the task title in documents from the same project. Extra suggestions appear below the original ones with a **Text match** excerpt. The search runs on your device.
+
+![A suggestion with a matching excerpt](images/task-body-match.png)
+
 ## Make and present slides
 
 Tell the chat at the bottom right the topic, audience, purpose and length.

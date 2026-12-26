@@ -8,6 +8,35 @@ for (const [key, [en, ...rest]] of Object.entries({
     "직전 답변의 {0}을 수정하고 같은 형식의 완성본 하나를 보내 주세요.", "Sửa {0} trong câu trả lời trước. Trả về một bản hoàn chỉnh cùng định dạng.",
     "Modifica {0} en la última respuesta. Devuelve una versión completa en el mismo formato.", "Edite {0} na última resposta. Retorne uma versão completa no mesmo formato.",
     "Überarbeite {0} aus der letzten Antwort. Gib eine vollständige Version im selben Format zurück.", "Modifie {0} dans la dernière réponse. Renvoie une version complète au même format."],
+  "保存した表示": ["Saved views", "已保存的视图", "已儲存的檢視", "저장한 보기", "Chế độ xem đã lưu", "Vistas guardadas", "Visualizações salvas", "Gespeicherte Ansichten", "Vues enregistrées"],
+  "表や試算をもう一度開く": ["Reopen tables and estimates", "重新打开表格和估算", "重新開啟表格和試算", "표와 계산 다시 열기", "Mở lại bảng và dự toán", "Volver a abrir tablas y cálculos", "Reabrir tabelas e estimativas", "Tabellen und Berechnungen öffnen", "Rouvrir les tableaux et les estimations"],
+  "表示を保存": ["Save view", "保存视图", "儲存檢視", "보기 저장", "Lưu chế độ xem", "Guardar vista", "Salvar visualização", "Ansicht speichern", "Enregistrer la vue"],
+  "このワークスペースにコピーを保存します。別の会話からも開けます。": [
+    "Save a copy in this workspace. You can open it in other chats.", "副本会保存在此工作区，可从其他对话打开。", "副本會儲存在此工作區，也能從其他對話開啟。",
+    "이 작업 공간에 복사본을 저장합니다. 다른 대화에서도 열 수 있습니다.", "Lưu bản sao trong không gian này để mở trong cuộc trò chuyện khác.",
+    "Se guardará una copia en este espacio para abrirla en otros chats.", "Uma cópia será salva neste espaço para abrir em outras conversas.",
+    "Die Kopie in diesem Arbeitsbereich lässt sich in anderen Chats öffnen.", "Une copie sera enregistrée dans cet espace et accessible dans les autres conversations."],
+  "右に開いた表や試算を保存すると、ここから開けます。": [
+    "Save a table or estimate from the right panel to reopen it here.", "保存右侧面板的表格或估算后，可在此打开。", "儲存右側的表格或試算後，就能在這裡開啟。",
+    "오른쪽에서 표나 계산을 저장하면 여기서 열 수 있습니다.", "Lưu bảng hoặc dự toán ở bên phải để mở lại tại đây.",
+    "Guarda una tabla o un cálculo del panel derecho para abrirlo aquí.", "Salve tabelas ou estimativas no painel direito para reabri-las aqui.",
+    "Rechts gespeicherte Tabellen und Berechnungen können Sie hier öffnen.", "Enregistrez un tableau ou une estimation à droite pour le retrouver ici."],
+  "保存版「{0}」を削除しますか？": ["Delete the saved copy of “{0}”?", "删除已保存的“{0}”吗？", "刪除已儲存的「{0}」嗎？", "저장한 ‘{0}’ 사본을 삭제할까요?", "Xóa bản đã lưu “{0}”?", "¿Eliminar la copia guardada de «{0}»?", "Excluir a cópia salva de “{0}”?", "Gespeicherte Kopie „{0}“ löschen?", "Supprimer la copie enregistrée de « {0} » ?"],
+  "内容を添えて変更": ["Revise with source", "附上内容并修改", "附上內容並修改", "내용을 첨부해 변경", "Sửa kèm nội dung", "Editar con el contenido", "Editar com o conteúdo", "Mit Inhalt bearbeiten", "Modifier avec le contenu"],
+  "次の保存版を修正して、{0}で完成版を1つ返して。": [
+    "Revise this saved view and return one complete version as {0}.", "修改以下保存的视图，返回一个完整的 {0} 版本。", "修改以下儲存的檢視，傳回一個完整的 {0} 版本。",
+    "저장한 다음 보기를 수정하고 {0} 형식의 완성본 하나를 보내 주세요.", "Sửa bản lưu sau rồi trả về một bản hoàn chỉnh dưới dạng {0}.",
+    "Modifica esta vista guardada y devuelve una versión completa en {0}.", "Edite esta visualização salva e retorne uma versão completa em {0}.",
+    "Überarbeite diese gespeicherte Ansicht und gib eine vollständige Version als {0} zurück.", "Modifie cette vue enregistrée et renvoie une version complète au format {0}."],
+  "秘密の値らしき文字があるため保存できません": [
+    "This view may contain a secret and cannot be saved.", "可能含有机密信息，无法保存。", "可能含有機密資訊，無法儲存。", "비밀 정보가 포함된 것 같아 저장할 수 없습니다.",
+    "Không thể lưu vì có thể chứa thông tin bí mật.", "No se puede guardar porque puede contener datos secretos.", "Não é possível salvar porque pode conter dados secretos.",
+    "Die Ansicht enthält möglicherweise Geheimnisse und kann nicht gespeichert werden.", "Cette vue semble contenir un secret et ne peut pas être enregistrée."],
+  "1 MBを超える表示は保存できません": ["Views over 1 MB cannot be saved.", "无法保存超过 1 MB 的视图。", "無法儲存超過 1 MB 的檢視。", "1 MB를 초과하는 보기는 저장할 수 없습니다.", "Không thể lưu chế độ xem quá 1 MB.", "No se pueden guardar vistas de más de 1 MB.", "Não é possível salvar visualizações com mais de 1 MB.", "Ansichten über 1 MB können nicht gespeichert werden.", "Les vues de plus de 1 Mo ne peuvent pas être enregistrées."],
+  "保存した表示を扱えませんでした。もう一度お試しください": [
+    "Could not access saved views. Try again.", "无法访问已保存的视图，请重试。", "無法存取已儲存的檢視，請再試一次。", "저장한 보기에 접근할 수 없습니다. 다시 시도해 주세요.",
+    "Không thể truy cập chế độ xem đã lưu. Hãy thử lại.", "No se pudo acceder a las vistas guardadas. Inténtalo de nuevo.", "Não foi possível acessar as visualizações salvas. Tente novamente.",
+    "Zugriff auf gespeicherte Ansichten fehlgeschlagen. Bitte erneut versuchen.", "Impossible d’accéder aux vues enregistrées. Réessayez."],
   "チャットで変更": ["Revise in chat", "在聊天中修改", "在聊天中修改", "채팅으로 수정", "Sửa trong trò chuyện", "Editar en el chat", "Editar na conversa", "Im Chat ändern", "Modifier dans le chat"],
   "前の表示に戻す": ["Restore previous view", "恢复上个视图", "還原上個檢視", "이전 보기 복원", "Khôi phục chế độ xem trước", "Restaurar vista anterior", "Restaurar visualização anterior", "Zur vorherigen Ansicht", "Rétablir la vue précédente"],
   "直近から{0}番目の回答の{1}（{2}個目）を修正し、同じ形式で完成版を1つ返して。": [

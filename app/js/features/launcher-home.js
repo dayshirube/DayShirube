@@ -166,7 +166,7 @@ const launchWork = (() => {
   function dialog(title,html) {
     const d = document.createElement("dialog");
     d.className = "ask wide lw-dialog";
-    d.innerHTML = `<div class="lw-row"><h3>${esc(title)}</h3><button type="button" class="btn sm" data-close>${tr("閉じる")}</button></div>${html}<div role="alert"></div>`;
+    d.innerHTML = `<div class="lw-row"><h3>${esc(title)}</h3>${closeBtn("data-close", { cls: "", escKey: true })}</div>${html}<div role="alert"></div>`;
     d.querySelector("[data-close]").onclick = () => d.close();
     d.onclose = () => d.remove();
     document.body.append(d); d.showModal();

@@ -97,8 +97,8 @@ details.motion-opening > :not(summary) { animation: motion-reveal .3s var(--ease
 .m-chat-loading { padding: 8px 2px; }
 
 /* Streaming reply: characters that just appeared (motionTextTail) */
-.motion-ch { animation: motion-ch .42s var(--ease) both; }
-@keyframes motion-ch { from { opacity: 0; filter: blur(4px); } }
+.motion-ch { animation: motion-ch .22s var(--ease) both; }
+@keyframes motion-ch { from { opacity: .32; filter: blur(1px); } }
 
 /* Rolling digits (motionRoll). Child selectors outrank host rules such as `.m-chat-status span`. */
 .motion-roll { position: relative; display: inline-block; overflow: hidden; vertical-align: bottom; }

@@ -30,10 +30,11 @@ function mchatChoices(text) {
 // 返事の HTML（marked → DOMPurify の後）を整える。done = 返事を出し終えた（流している途中は図にせず、選択肢も押せない）
 function mchatHtml(html, cwd, done, writing = false) {
   html = minlineHtml(html, cwd, done, true, writing);   // 生成 UI・注記・タスクの札・パス（inline.js）。比較の「これにする」も
-  if (!/<(?:a|img|video|pre|input)[\s>]/.test(html) && !(done && /<\/(?:ul|ol)>\s*$/.test(html))) return html;
+  if (!/<(?:a|img|video|pre|input|table)[\s>]/.test(html) && !(done && /<\/(?:ul|ol)>\s*$/.test(html))) return html;
   const t = document.createElement("template"); t.innerHTML = html;
   if (done) chatPlainChoices(t.content);
   chatChecklists(t.content);
+  chatOffersDom(t.content, done, true);
   mCards.decorate(t.content, done);   // delegate, taskreview, map … (chat-cards.js)
   chatMediaLinks(t.content, (src) => mdocLocal(src, cwd), done);
   t.content.querySelectorAll("img[src]").forEach((im) => {
@@ -46,7 +47,13 @@ function mchatHtml(html, cwd, done, writing = false) {
   t.content.querySelectorAll("pre > code").forEach((code) => {
     const lang = ((code.className.match(/language-([\w-]+)/) || [])[1] || "").toLowerCase(), src = code.textContent.replace(/\n$/, ""), pre = code.parentElement;
     const box = document.createElement("div");
-    if (lang === "choices") {
+    if (lang === "html" && !done) {
+      box.className = "m-pv";
+      box.textContent = tr("返事が終わったら表示します");
+    } else if (pre.hasAttribute("data-writing") && (["svg", "mermaid"].includes(lang) || (["csv", "tsv"].includes(lang) && !src.trim()))) {
+      box.className = "m-pv";
+      box.textContent = tr("返信を作成中…");
+    } else if (lang === "choices") {
       const { ask, opts } = mchatChoices(src); if (!opts.length) return;
       box.className = "m-choices";
       box.innerHTML = `${ask ? `<p>${esc(ask)}</p>` : ""}${opts.map((o) => `<button type="button" class="m-choice" data-hint="${esc(o)}" ${done ? "" : "disabled"}>${esc(o)}</button>`).join("")}`;
@@ -62,12 +69,17 @@ function mchatHtml(html, cwd, done, writing = false) {
       box.className = "m-pv"; box.innerHTML = `<iframe class="m-pv-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${esc(src)}" title="${tr("HTML のプレビュー")}"></iframe>`;
     } else if (lang === "mermaid" && (done || !pre.hasAttribute("data-writing"))) {
       const r = MCH.mm.get(src);
-      if (!r) { MCH.mm.set(src, null); mchatMermaid(); return; }   // 描けたら描き直す
-      if (r.err) return;   // 書き方の誤りはコードのまま
-      box.className = "m-pv m-pv-mm"; box.innerHTML = r.svg;
+      if (r?.err) return;   // Keep the original code available on error.
+      box.className = "m-pv m-pv-mm";
+      if (!r) {
+        box.textContent = tr("図を描いています…");
+        MCH.mm.set(src, null);
+        mchatMermaid();
+      } else box.innerHTML = r.svg;
     } else return;
     pre.replaceWith(box);
   });
+  chatReveal.tables(t.content);
   return mdocLinks(t.innerHTML, cwd);
 }
 // まだ描いていない Mermaid を順に描き、描けたら返事を描き直す

@@ -46,6 +46,7 @@
   <link rel="stylesheet" href="chat-map.css">
   <link rel="stylesheet" href="chat-panel.css">
   <link rel="stylesheet" href="chat-markdown.css">
+  <link rel="stylesheet" href="chat-offers.css">
   <link rel="stylesheet" href="math.css">
   <link rel="stylesheet" href="code-highlight.css">
   <link rel="stylesheet" href="chat-dictation.css">
@@ -62,6 +63,7 @@
   <link rel="stylesheet" href="today-narrow.css">
   <link rel="stylesheet" href="launcher-actions.css">
   <link rel="stylesheet" href="launcher-home.css"><!-- ランチャーのホーム（launcher-home.js） -->
+  <link rel="stylesheet" href="number-origin.css">
   <link rel="stylesheet" href="ui-parts.css"><!-- 部品（DSUI）の見た目。パックと同じもの -->
   <link rel="stylesheet" href="chat-widgets.css">
   <link rel="stylesheet" href="chat-visual-preview.css">
@@ -215,10 +217,13 @@
   <script defer src="js/locales/translations.js"></script>
   <script defer src="js/locales/spare.js"></script>
   <script defer src="js/locales/look-ahead.js"></script>
+  <script defer src="js/locales/loose-ends.js"></script>
   <script defer src="js/locales/work-panel.js"></script>
   <script defer src="js/locales/guide-scenes.js"></script>
   <script defer src="js/locales/act-show.js"></script>
   <script defer src="js/locales/dev-parts.js"></script>
+  <script defer src="js/locales/number-origin.js"></script>
+  <script defer src="js/locales/slide-proof.js"></script>
   <script defer src="js/locales/key-actions.js"></script>
   <script defer src="js/locales/cli-updates.js"></script>
   <script defer src="js/locales/claude-billing.js"></script>
@@ -267,6 +272,9 @@
   <script defer src="js/features/code-view.js"></script>
   <script defer src="js/features/code-branch.js"></script><!-- the whole branch in the code screen's changes tab -->
   <script defer src="js/features/office-view.js"></script>
+  <script defer src="js/features/sheet-view.js"></script>
+  <script defer src="js/features/number-origin.js"></script>
+  <script defer src="js/features/doc-proof.js"></script>
   <script defer src="js/features/release-notes.js"></script><!-- release note articles (Settings → About) -->
   <script defer src="js/features/app-update.js"></script><!-- the app update card -->
   <script defer src="js/features/server-update.js"></script>
@@ -275,6 +283,7 @@
   <script defer src="js/features/docs-export.js"></script>
   <script defer src="js/features/docs-word.js"></script>
   <script defer src="js/features/docs-word-math.js"></script>
+  <script defer src="js/features/docs-word-finish.js"></script>
   <script defer src="js/features/doc-shot.js"></script>
   <script defer src="js/features/ai-edits.js"></script>
   <script defer src="js/features/code-notes.js"></script>
@@ -339,12 +348,16 @@
   <script defer src="js/core/md-mark.js"></script>
   <script defer src="js/core/code-highlight.js"></script>
   <script defer src="js/core/chat-markdown.js"></script>
+  <script defer src="js/core/chat-stream.js"></script>
   <script defer src="js/core/command-words.js"></script>
   <script defer src="js/core/chat-browser.js"></script>
   <script defer src="js/core/chat-options.js"></script>
+  <script defer src="js/core/chat-choice.js"></script>
   <script defer src="js/core/chat-recap-turns.js"></script>
   <script defer src="js/core/chat-title-suggestion.js"></script>
   <script defer src="js/features/chat-content.js"></script>
+  <script defer src="js/core/chat-offers.js"></script>
+  <script defer src="js/features/chat-tune.js"></script>
   <script defer src="js/features/chat-choices.js"></script>
   <script defer src="js/features/chat-approve.js"></script>
   <script defer src="js/features/approval-tray.js"></script>
@@ -390,6 +403,7 @@
   <script defer src="js/features/chat-side.js"></script>
   <script defer src="js/features/chat-panel.js"></script>
   <script defer src="js/locales/chat-pictures.js"></script>
+  <script defer src="js/locales/welcome.js"></script><!-- first screens of the packs (DSUI.welcome) -->
   <script defer src="js/features/chat-pictures.js"></script>
   <script defer src="js/features/chat-terminal.js"></script>
   <script defer src="js/features/chat-web.js"></script>
@@ -459,6 +473,7 @@
   <script defer src="js/features/ai-dashboard.js"></script>
   <script defer src="js/features/spare-plans.js"></script>
   <script defer src="js/features/look-ahead.js"></script>
+  <script defer src="js/features/loose-ends.js"></script>
   <script defer src="js/features/spare.js"></script><!-- work for spare quota (needs packs.js) -->
   <script defer src="js/features/pack-code-fork.js"></script>
   <script defer src="js/features/pack-remix.js"></script><!-- copy a framed pack into your own -->
@@ -517,6 +532,7 @@
   <script defer src="js/features/narrow-search.js"></script>
   <script defer src="js/features/notify-presence.js"></script>
   <script defer src="js/locales/chat-attention.js"></script>
+  <script defer src="js/locales/chat-offers.js"></script>
   <script defer src="js/features/chat-attention.js"></script><!-- seconds spent in each chat; off unless turned on -->
   <script defer src="js/locales/usage-metrics.js"></script>
   <script defer src="js/locales/pc-disk.js"></script>

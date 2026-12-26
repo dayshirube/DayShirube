@@ -5,6 +5,7 @@ const launch = require("./browser-launch.cjs");
   const browser = await launch();
   try {
     const page = await browser.newPage({ reducedMotion:"reduce" });
+    await page.addInitScript(() => localStorage.setItem('focus-chat-tune', '1'));   // the AI pickers start folded without conversations
     const errors = [], sent = [];
     page.on("pageerror", e => { errors.push(e.message); console.error(e.message); });
     page.setDefaultTimeout(8000);

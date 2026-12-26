@@ -58,7 +58,7 @@ button.lh-note:hover { color: var(--ink); }
 .lw-row > strong > small { display:block; margin-top:2px; font-size:calc(13px * var(--fs, 1)); font-weight:400; }
 .lw-card { border-top:1px solid var(--ring); margin-top:12px; padding-top:12px; }
 .lw-card .sub { margin:4px 0; }
-dialog.ask.lw-dialog { width:min(640px,94vw); max-height:90vh; overflow:auto; }
+dialog.ask.lw-dialog { padding:22px; width:min(640px,94vw); max-height:90vh; overflow:auto; }
 .lw-dialog > * + * { margin-top:12px; }
 .lw-dialog .lw-list { overflow:auto; max-height:34vh; border-block:1px solid var(--ring); }
 .lw-dialog .lw-list .lw-row { padding:5px 0; }

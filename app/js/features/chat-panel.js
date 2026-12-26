@@ -10,17 +10,23 @@ const chatPanels = new Map();
 
 // Only the desktop chat needs visual tabs. Defer these scripts until its
 // first log is drawn, in locale-before-renderer order.
-let visualLoading = false;
+let visualLoading;
 function chpLoadVisual() {
-  if (visualLoading || typeof chatVisual !== "undefined") return;
-  visualLoading = true;
-  for (const src of ["js/locales/chat-visual.js", "js/features/chat-visual.js"]) {
+  if (visualLoading) return visualLoading;
+  if (typeof chatVisual !== "undefined" && typeof chatVisualLibrary !== "undefined") return;
+  const sources = [];
+  if (typeof chatVisual === "undefined") sources.push("js/locales/chat-visual.js");
+  if (typeof chatVisualLibrary === "undefined") sources.push("js/features/chat-visual-library.js");
+  if (typeof chatVisual === "undefined") sources.push("js/features/chat-visual.js");
+  // Retry missing scripts on the next visit without reinstalling the observer.
+  visualLoading = Promise.all(sources.map(src => new Promise(done => {
     const script = document.createElement("script");
     script.async = false;
     script.src = src;
-    script.onerror = () => { visualLoading = false; };
+    script.onload = script.onerror = () => done();
     document.head.append(script);
-  }
+  }))).finally(() => { visualLoading = null; });
+  return visualLoading;
 }
 let CHP = { tabs: [], cur: "", q: "", open: false };
 let chpOwner = chatPanelKey();
@@ -90,6 +96,7 @@ function chpLabel(t) {
   if (t.kind === "changes") return tr("変更");
   if (t.kind === "follow") return tr("この応答の変更");
   if (t.kind === "weblib") return tr("ブックマークと履歴");
+  if (t.kind === "visuals") return tr("保存した表示");
   if (t.kind === "visual") return t.title;
   if (t.kind === "pictures") return tr("画像の比較");
   if (t.kind === "watch") return tr("AI の画面");
@@ -98,7 +105,7 @@ function chpLabel(t) {
   if (t.kind === "web") { if (t.title) return t.title; try { return new URL(t.url).host; } catch { return "Web"; } }
   return chpBase(t.path);
 }
-const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star", watch: "eye", pictures: "image", visual: "split" };
+const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star", watch: "eye", pictures: "image", visual: "split", visuals: "archive" };
 // サイドバーの項目（今日・カレンダーなど）を1つずつ。週／月のような中の切り替えは、開いた画面の上で選ぶ。
 // id はサイドバーの項目。開くのはその中で最後に見た画面（サイドバーと同じ）。会話の画面そのものは入れない
 function chpScreens() {
@@ -177,6 +184,7 @@ function chpHomeHtml() {
     <div class="chp-cards">
       ${card("data-chat-split", "chat", tr("会話を追加"), tr("もう1つ会話を並べます（最大{0}つ）", { 0: CHAT_MAX_PANES }), CH.panes.length >= CHAT_MAX_PANES)}
       ${card("data-screen-columns-open", "split", tr("画面を並べる"), tr("サイドバーの画面を2列・3列に表示"), false)}
+      ${card('data-chp-open="visuals"', "archive", tr("保存した表示"), tr("表や試算をもう一度開く"))}
       ${card(`data-chp-open="folder"`, "folder", tr("フォルダ"), cwd ? chpBase(cwd) : tr("会話のフォルダがありません"), !cwd)}
       ${card(`data-chp-open="recent"`, "clock", tr("新しい順"), tr("最近変わった資料"), !cwd)}
       ${card(`data-chp-open="changes"`, "swap", tr("変更"), sid ? tr("この会話で AI が直したファイル") : tr("会話を始めると見られます"), !sid)}
@@ -230,6 +238,13 @@ async function chpOpen(t, from, restoring = false) {
   if (t.kind === "follow") { if (!chatFollowShow(t.changes || chatFollowChanges.get(CH.msgs), true)) chpOpen({ kind: "changes" }, from); return; }
   if (t.kind === "web") { const W = t.id && WEBS.get(t.id); if (W?.info) { webRender(t.id, W.mode || "page", from); return; } const u = chatWebUrl(t.url); if (u) chatOpenWeb(u, "", from, t.id); return; }
   if (t.kind === "weblib") { webLibShow(from); return; }
+  if (t.kind === "visuals") {
+    await chpLoadVisual();
+    if (visit !== chpVisit || !chatVisible()) return;
+    if (typeof chatVisualLibrary === "undefined" || typeof chatVisual === "undefined")
+      return toast(tr("保存した表示を扱えませんでした。もう一度お試しください"), "err");
+    return chatVisualLibrary.show(from);
+  }
   if (t.kind === "visual") { chatVisual.show(t, from); return; }
   if (t.kind === "pictures") { chatPictures.show(t, from); return; }
   if (t.kind === "watch") { chatWatch.show(from); return; }

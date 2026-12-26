@@ -64,9 +64,14 @@ async function cpvEnhance(root = document, again = false) {
     // A finished block is drawn while the rest of the reply is still arriving. Frames and maps would restart on every
     // streamed chunk, so those wait for the end of the reply.
     const writing = live && pre.hasAttribute("data-writing"), wait = writing || (live && (lang === "widget" || lang === "map"));
-    const steady = live && (!writing || lang === "mermaid" || lang === "map" || !!CW_KINDS[lang]);   // no need to wait for a pause
-    if (again && ((live && lang === "html") || (!steady && !CPV.seen.has(cpvKey(lang, src))))) continue;
-    CPV.seen.add(cpvKey(lang, src));
+    if (live && lang === "html") {
+      pre.dataset.cpv = "1";
+      pre.textContent = tr("返事が終わったら表示します");
+      continue;
+    }
+    const steady = (live && !writing) || (CPV_KINDS[lang] && (live || root.matches?.(".chat-msg.ai")));
+    if (again && !steady && !CPV.seen.has(cpvKey(lang, src))) continue;
+    if (!writing) CPV.seen.add(cpvKey(lang, src));
     pre.dataset.cpv = "1";
     // 図は「画像コピー」と「コードコピー」を並べる（貼り付け先によって欲しいほうが違う）
     let copy = `${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-img aria-label="${tr("画像をコピー")}" title="${tr("画像としてコピー（Teams・メール・Confluence などに貼り付け）")}">${I.image}</button>` : ""}${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" title="${tr("コードをコピー")}">${I.copy}</button>` : `<button type="button" class="cpv-btn cpv-copy" data-copy="${esc(src)}" data-copy-msg="${tr("コードをコピーしました")}" aria-label="${tr("コードをコピー")}" data-tip="${tr("コードをコピー")}">${I.copy}</button>`}`;
@@ -82,9 +87,11 @@ async function cpvEnhance(root = document, again = false) {
       continue;
     }
     wrap.dataset.cpvKey = key;
+    const pending = writing && (lang === "svg" || (["csv", "tsv"].includes(lang) && !src.trim()));
     pre.insertAdjacentHTML("beforebegin", `<div class="cpv-bar"><span class="cpv-lang">${esc(kind)}</span>${segBar("data-cpv-tab", [["preview", tr("プレビュー")], ["code", tr("コード")]], tab, { label: tr("表示"), cls: "cpv-seg" })}<span class="memo-spacer"></span>${lang === "mermaid" ? `<button type="button" class="cpv-btn" data-cpv-zoom title="${tr("図を拡大")}" aria-label="${tr("図を拡大")}">${I.expand}</button>` : ""}${lang === "map" ? `<button type="button" class="cpv-btn" data-cmap-big aria-label="${tr("大きく")}" title="${tr("大きく")}">${I.expand}</button>` : ""}${copy}</div>
-      <div class="cpv-view" ${tab === "code" ? "hidden" : ""}>${lang === "mermaid" ? `<div class="cpv-mm"><span class="sub">${tr("図を描いています…")}</span></div>` : cpvPreview(lang, src)}</div>`);
+      <div class="cpv-view" ${tab === "code" ? "hidden" : ""}>${lang === "mermaid" ? `<div class="cpv-mm"><span class="sub">${tr("図を描いています…")}</span></div>` : pending ? tr("返信を作成中…") : cpvPreview(lang, src)}</div>`);
     pre.hidden = tab !== "code";
+    if (lang === "csv" || lang === "tsv") chatReveal.tables(wrap);
     if (lang === "map") { const box = wrap.querySelector(".cmap-box"); if (box) { if (live) box.innerHTML = `<span class="sub">${tr("返事が終わったら地図にします")}</span>`; else if (tab !== "code") cmapDraw(box); } }
     if (typeof cwMount === "function" && CW_KINDS[lang]) cwMount(wrap, lang, src, wait);
     if (lang === "mermaid") {

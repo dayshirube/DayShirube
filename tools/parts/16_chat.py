@@ -48,7 +48,12 @@ CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
                "パスワードの入力など画面では答えられない対話が要るときだけ案内する。"
                "コマンドを実行するツールの description は、作業中の行と許可カードで本人が読む。"
                "返答と同じ言語で、何のために何をするかをコードの言葉を使わない短い一文で書き、秘密の値は入れない。")
-CHAT_CHOICES = ("【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
+CHAT_CHOICES = ("【続きの提案】本人の質問や相談に答えたあと、その続きとして今のツールで実際にできる作業（予定に入れる・下書きを作る・やることに足すなど）があるときだけ、"
+                "返事の末尾に `offers` のコードブロックを1つ書く。1〜3行で、各行は「- 頼むこと | 何がどう変わるか」。返事と同じ言語の普段の言葉で書き、専門用語やコードの言葉は使わない。"
+                "右側には日時・件数など、変わる内容を具体的に書く。本人が確認して［お願いする］を押すと依頼として届くので、先に実行しない。"
+                "雑談・できるか確かめていないこと・頼まれた作業の報告では書かない。ただし、終えた作業を元に戻せるときは「- 元に戻す | 戻る内容」の1行だけを書いてよい。"
+                "選択肢カードとは同時に使わない。\n"
+                "【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
                 "作業報告の後に、本人が取りそうな次の一手が2つ以上あるときも同じ形式にする。"
                 "質問と選択肢は返事と同じ言語で書き、各選択肢は押したときにそのまま送れる短い発言にする。"
                 "自由回答・雑談・次の判断や作業が残らないときや、同じ候補を比較カードに出すときは省く。\n"
@@ -1017,6 +1022,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                                      "text": job.get("blocked") or (err or "")[-800:], "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model)
+            _chat_keep_choice(job)
             if plan:   # Codex おまかせ: keep the depth so later turns do not move to a lighter model
                 import chat_plan
                 chat_plan.remember(ROOT, job["native"], plan)
@@ -1307,6 +1313,10 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
             opened_on = req.get("from_screen")   # the screen whose small chat started this conversation
             if isinstance(opened_on, str) and re.fullmatch(r"[\w.:/-]{1,80}", opened_on):
                 CHAT_JOBS[jid]["from_screen"] = opened_on
+            CHAT_JOBS[jid]["choice"] = {
+                **{k: str(req.get(name) or "")[:80] for k, name in (("model", "model"), ("effort", "effort"), ("speed", "service_tier"))},
+                "agent": CHAT_JOBS[jid]["agent"], "at": int(dt.datetime.now().timestamp() * 1000)}
+            _chat_keep_choice(CHAT_JOBS[jid])
     if phone_delivery is not None and jid in CHAT_JOBS:
         CHAT_JOBS[jid]["phone_watched"] = True   # tools/phone_ai.py reports this one to the phone that sent it
     return jid
@@ -1878,6 +1888,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             final = {"k": "done", "ok": False, "text": msg, "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model, job["cwd"])
+            _chat_keep_choice(job)
         if chat_quota.reached(final, err, rejected=rejected_limit is not None, api_error=quota_error) and not job.get("stopped"):
             final.update(ok=False, text=final.get("text") or "Claude の利用上限に達しました。")
             if rejected_limit is not None:
@@ -1960,6 +1971,8 @@ def chat_all_sessions(claude_rows: list[dict] | None = None) -> list[dict]:
             row["parent"] = child_refs[row["id"]]
         if (mine.get(row["id"]) or {}).get("from_screen"):
             row["from_screen"] = mine[row["id"]]["from_screen"]
+        if (mine.get(row["id"]) or {}).get("choice"):
+            row["choice"] = mine[row["id"]]["choice"]
     return sorted((x for x in joined if x["id"] in live or x["running"] or not _chat_stale(x.get("updated"), days)),
                   key=_chat_updated_key, reverse=True)
 

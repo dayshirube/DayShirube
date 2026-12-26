@@ -39,7 +39,7 @@ const CHAT_PHASE = {
   // The reply is done, but Claude Code keeps the turn open until background commands end
   bg: (r) => tr("裏の作業 {count}件の終了待ち", { count: r.pcount || 1 }),
   prep: (r) => isShellTool(r.pname) ? tr("ターミナル操作を準備中…") : tr("{tool} を準備中…", { tool: r.pname || tr("ツール") }),
-  tool: (r) => { const n = chatAgentsBusy(r); return n ? tr("サブエージェント {count}件が作業中", { count: n }) : isShellTool(r.pname) ? tr("ターミナルで作業中") : r.papp ? tr("{0} を操作中", { 0: r.papp }) : chatToolDoing(r.pname); },
+  tool: (r) => { const n = chatAgentsBusy(r); return n ? tr("手分けして作業中（{count}件）", { count: n }) : isShellTool(r.pname) ? tr("ターミナルで作業中") : r.papp ? tr("{0} を操作中", { 0: r.papp }) : chatToolDoing(r.pname); },
 };
 // What a running tool is doing, in the user's words rather than the tool's internal name.
 const CHAT_TOOL_DOING = {

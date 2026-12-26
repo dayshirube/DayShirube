@@ -316,7 +316,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/network", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/loose-ends", "/api/network", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -687,6 +687,11 @@ def serve(port: int = 8765) -> None:
                         self._json(403, {"error": "forbidden"})
                     else:
                         self._json(200, routines_status())
+                elif u.path == "/api/loose-ends":   # conversations that stopped halfway (parts/52_loose_ends.py)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        self._json(200, loose_ends_status())
                 elif u.path == "/api/spare":   # work for spare quota (parts/38_spare_queue.py)
                     self._json(200, spare_status())
                 elif u.path == "/api/work":   # what is running now and what finished today (tools/work_now.py)
@@ -1299,6 +1304,22 @@ def serve(port: int = 8765) -> None:
                     result = phone_requests.handle(device, data)
                 except (ValueError, TypeError, RecursionError):
                     return self._json(400, {"error": "invalid_request"})
+                return self._json(200, result)
+            if self.path == "/api/chat-visuals":
+                if not self._term_ok() or self.headers.get("X-Screen-AI"):
+                    return self._json(403, {"error": "forbidden"})
+                import chat_visuals
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    if size > chat_visuals.MAX_BYTES:
+                        return self._json(413, {"error": "too_large"})
+                    req = json.loads(self.rfile.read(size)) if size > 0 else None
+                    result = chat_visuals.manage(DATA, req)
+                except (ValueError, RecursionError) as exc:
+                    code = str(exc) if str(exc) in ("sensitive", "too_large") else "invalid"
+                    return self._json(400, {"error": code})
+                except OSError:
+                    return self._json(500, {"error": "unavailable"})
                 return self._json(200, result)
             if self.path == "/api/web-library":
                 if not self._term_ok():
@@ -2323,6 +2344,14 @@ def serve(port: int = 8765) -> None:
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     return self._json(200, routines_action(req))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
+            if self.path == "/api/loose-ends":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, loose_ends_action(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
             if self.path == "/api/spare":

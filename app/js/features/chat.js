@@ -15,25 +15,21 @@ const chatPane = (o = {}) => ({ cur: null, msgs: [], draft: "", task: null, imgs
   model: "", effort: "", speed: "", mode: "", agent: localStorage.getItem("focus-chat-agent") || "claude", ...o });
 ["cur", "msgs", "draft", "proj", "place", "model", "effort", "speed", "mode", "task", "agent"].forEach((k) => Object.defineProperty(CH, k, { get: () => CH.panes[CH.ap][k], set: (v) => { CH.panes[CH.ap][k] = v; } }));
 try { CH.firstOpen = !localStorage.getItem("focus-chat-panes"); } catch {}   // this browser has not remembered any window yet
-try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, job: x.cur ? undefined : x.job, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur ? (x.model ?? "") : "", effort: x.cur ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur || x.autoChoice ? (x.mode || "") : "", task: x.task || null, title: x.title, autoChoice:x.cur?undefined:x.autoChoice, agent: x.agent || "claude" })); } catch {}
+try { CH.panes = (JSON.parse(localStorage.getItem("focus-chat-panes") || "[]") || []).slice(0, CHAT_MAX_PANES).map((x) => chatPane({ cur: x.cur || null, job: x.cur ? undefined : x.job, draftSlot: x.draftSlot, proj: x.proj, place: x.place || "", model: x.cur || x.job ? (x.model ?? "") : "", effort: x.cur || x.job ? (x.effort || "") : "", speed: x.speed || "", mode: x.cur || x.job || x.autoChoice ? (x.mode || "") : "", task: x.task || null, title: x.title, autoChoice:x.cur?undefined:x.autoChoice, agent: x.agent || "claude" })); } catch {}
 if (!CH.panes.length) CH.panes = [chatPane()];
 CH.ap = Math.min(+localStorage.getItem("focus-chat-ap") || 0, CH.panes.length - 1);
 // 会話ごとのモデル・許可（窓ではなく会話に付ける。別の会話へ移って戻っても、その会話で選んだものを使い続ける）
-let CHAT_SET = {}; try { CHAT_SET = JSON.parse(localStorage.getItem("focus-chat-sess-set") || "{}") || {}; } catch {}
+// The pick belongs to the conversation, not the window: js/core/chat-choice.js
+CH.panes.forEach((P) => { if (P.cur) Object.assign(P, chatChoices.seed(P.cur, P)); });
 function chatSetOf(sid) {
-  if (CHAT_SET[sid]) return CHAT_SET[sid];
-  // 覚えていない会話（デスクトップで始めた会話など）は、会話の記録のモデル名（claude-opus-… など）から選択肢を推す
+  // A conversation never picked for (one started in the desktop app, for example): guess the option from the logged model name (claude-opus-…)
   const ss = chatSess(sid), m = String(ss?.model || "");
   const opt = m && chatAgent(ss?.agent || "claude").models.find(([id]) => id && m.includes(id));
-  return { model: opt ? opt[0] : "", effort: "", speed: "", mode: "" };
+  return chatChoices.get(sid, ss, { model: opt ? opt[0] : "" });
 }
 function chatSavePanes() {
   chatPanelSwitch();
-  let changed = false;
-  CH.panes.forEach((P) => { if (!P.cur) return; const o = CHAT_SET[P.cur];
-    if (!o || o.model !== P.model || (o.effort || "") !== (P.effort || "") || (o.speed || "") !== P.speed || o.mode !== P.mode) { delete CHAT_SET[P.cur]; CHAT_SET[P.cur] = { model: P.model, effort: P.effort || "", speed: P.speed, mode: P.mode }; changed = true; } });
-  if (changed) { const ks = Object.keys(CHAT_SET); ks.slice(0, Math.max(0, ks.length - 300)).forEach((k) => delete CHAT_SET[k]);
-    try { localStorage.setItem("focus-chat-sess-set", JSON.stringify(CHAT_SET)); } catch {} }
+  CH.panes.forEach((P) => chatChoices.keep(P.cur, P));
   try { localStorage.setItem("focus-chat-panes", JSON.stringify(CH.panes.map((x) => ({ cur: x.cur, job: x.cur ? undefined : x.job, draftSlot: x.cur ? undefined : x.draftSlot, proj: x.proj, place: x.place || undefined, model: x.model, effort: x.effort, speed: x.speed, mode: x.mode, task: x.task, title: x.cur ? undefined : x.title, autoChoice:x.cur?undefined:x.autoChoice, agent: x.agent })))); localStorage.setItem("focus-chat-ap", CH.ap); } catch {} }
 const chatTa = (i = CH.ap) => $(`.chat-input[data-pane="${i}"]`);
 const paneOfMsgs = (msgs) => CH.panes.findIndex((x) => x.msgs === msgs);
@@ -260,12 +256,13 @@ async function chatLoadList() {
       if (pi >= 0) CH.panes[pi].msgs = msgs;
       else if (!CH.restored && run.session) {
         const P = chatRecoverPane(run.job);
-        if (P) Object.assign(P, { cur: run.session, msgs, job: undefined });
+        if (P) Object.assign(P, P.job === run.job ? {} : chatSetOf(run.session), { cur: run.session, msgs, job: undefined });
       }
       chatPoll(rr);
     }
     chatNavBadge();
     if (!CH.restored) { CH.restored = true;  // 前回並べていた会話の履歴を読み直す
+      CH.panes.forEach((P) => { if (P.cur && !P.next) Object.assign(P, chatSetOf(P.cur)); });   // picked on another device or window since
       await Promise.all(CH.panes.map(async (P) => {
         if (!P.cur || P.msgs.length || runOfSid(P.cur) || chatHistoryLoading(P)) return;
         const sid = P.cur, msgs = P.msgs;
@@ -351,6 +348,7 @@ async function chatOpen(sid, inNew = false, refreshHistory = false) {
   const already = CH.panes.findIndex((x) => x.cur === sid);
   if (already >= 0) {
     chatActivate(already);
+    if (!CH.panes[already].next) Object.assign(CH.panes[already], chatSetOf(sid));
     if (refreshHistory && !runOfSid(sid)) await chatReadHistory(CH.panes[already], sid);
     if (chatVisible()) render(false);
     return;
@@ -361,7 +359,7 @@ async function chatOpen(sid, inNew = false, refreshHistory = false) {
     else toast(tr("窓は{0}つまでです。選んでいる窓で開きました", { 0: CHAT_MAX_PANES }), "warn");
   }
   const P = CH.panes[CH.ap]; chatStash(P); aiAutoSwitch.reset(P); delete P.allowAllConfirmation; P.cur = sid; P.msgs = []; chatUnstash(P);
-  if (sid) { const st = chatSetOf(sid); P.model = st.model; P.effort = st.effort || ""; P.speed = st.speed || ""; P.mode = st.mode; }
+  if (sid) Object.assign(P, chatSetOf(sid));
   chatSavePanes();
   const run = runOfSid(sid); if (run) { P.msgs = run.msgs; if (chatVisible()) { render(false); chatScroll(); } return; }
   const ss = sid && chatSess(sid); if (ss && ss.running) toast(tr("この会話はデスクトップアプリなどで開いたまま動いています（読むだけ。続きはそちらで）"), "warn");
@@ -414,8 +412,7 @@ async function chatFlushQueue(run) {
   const pi = CH.panes.findIndex(p => run.sid && p.cur === run.sid);
   if (!run.sid || runOfSid(run.sid) || (pi < 0 && !history)) chatQueueDraft(run, q);
   else if (pi < 0) {
-    const st = chatSetOf(run.sid);
-    const away = chatPane({ cur: run.sid, msgs: history, model: st.model, effort: st.effort || "", speed: st.speed || "", mode: st.mode,
+    const away = chatPane({ cur: run.sid, msgs: history, ...chatSetOf(run.sid),
       agent: chatSess(run.sid)?.agent || run.agent || "claude" });
     const result = await chatSend(text, undefined, imgs, true, null, away);
     if (!result) chatQueueDraft(run, q);
@@ -518,7 +515,8 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   if (typeof chatVisual !== "undefined") chatVisual.sent(sid || msgs, outbound);
   msgs.push({ role: "assistant", text: "", live: true, shown: chatTypeOn() ? 0 : null });
   if (override == null) { P.draft = ""; chatStash(P); }
-  const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, draftSlot: P.draftSlot, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome };
+  const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, draftSlot: P.draftSlot, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome,
+    choice: { model: P.model, effort: P.effort, speed: P.speed, mode: P.mode } };
   if (!welcome && !away && typeof chatTools !== "undefined") chatTools.startSpeech?.(pending);
   CH.runs[pending.job] = pending; chatNavBadge();
   if (away) chatPaintSoft(); else { render(false); chatScroll(CH.ap); }
@@ -659,6 +657,7 @@ function chatApply(run, r) {
         if (run.queue?.length) chatQueueSave(run);
         const pi = paneOfMsgs(msgs);
         if (pi >= 0) { chatPanelStarted(msgs, e.session); if (typeof chatTools !== "undefined") chatTools.started(CH.panes[pi], e.session); CH.panes[pi].cur = e.session; chatSavePanes(); }
+        else if (run.choice) chatChoices.keep(run.sid, run.choice);   // its pane moved on before the conversation had an ID
         if (run.welcome) packWelcomeOpened(run.welcome, e.session);
         chatListSoon();
       }
@@ -720,7 +719,7 @@ function chatApply(run, r) {
     else if (e.k === "screen-web" || e.k === "screen" || e.k === "screen-inspect") { if (typeof chatScreenAct !== "undefined") chatScreenAct.event(run, e); }
     else if (e.k === "limit") setClaudeLimits(e.info);
     else if (e.k === "development") {
-      if (e.commit) msgs.push({ role: "meta", text: tr("コミットしました（{0}）", { 0: e.commit }) });
+      if (e.commit) msgs.push({ role: "meta", text: tr("変更を保存しました（{0}）", { 0: e.commit }) });
       if (e.error) msgs.push({ role: "toolerr", text: tr("自動コミットを保留しました。{0}", { 0: e.error }) });
     }
     else if (e.k === "skill_feedback") msgs.push({ role:"skill_feedback", job:run.job, items:e.items });
@@ -1101,7 +1100,8 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
   const typing = chatTyping(m), words = (text) => keepPlan ? text : chatSteps.strip(text, m.live || typing);
   const full = words(m.text || "");
   const wl = !m.live && !typing && full && full.match(WL_RE);
-  const body = typing ? words(m.text.slice(0, m.shown)) : wl ? full.replace(WL_RE, "").trim() : full;
+  const body = m.live || typing ? chatReveal.source(typing ? words(m.text.slice(0, m.shown)) : full, m)
+    : wl ? full.replace(WL_RE, "").trim() : full;
   let html = "";
   if (body) {   // 出し終えた返事は、整えた HTML を覚えておく（流している返事の描き直しのたびに、全部を整え直さないように）
     const complete = !m.live && !typing;
@@ -1117,11 +1117,11 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
   }
   return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing" role="status" aria-label="${esc(tr("返信を作成中…"))}">${aiOrb(true)}</span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full ? launchWork.proposal(full) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
 }
-// ---- 返事を1文字ずつ流して出す（届いた文は m.text に溜め、m.shown 文字目までを出す）。溜まった量が多いほど速く流し、遅れすぎない ----
+// Reveal text in reading order and catch up as the buffer grows (chat-stream.js).
 const chatTypeOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const chatTyping = (m) => m.role === "assistant" && m.shown != null && m.shown < (m.text || "").length;
 // 流している最中は、最後の段落の末尾にカーソル（点滅する縦棒）を置く
-const chatCaret = (html) => { const c = `<span class="chat-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|td|th|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
+const chatCaret = (html) => { const c = `<span class="chat-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
 let chatTypeT = 0;
 function chatTypeKick() { if (!chatTypeT) chatTypeT = setTimeout(chatTypeTick, 30); }
 function chatTypeTick() {
@@ -1132,9 +1132,7 @@ function chatTypeTick() {
       if (m.role !== "assistant" || m.shown == null) continue;
       const n = (m.text || "").length;
       if (m.shown >= n) { if (!m.live) { m.shown = null; painted = true; } continue; }   // 出し終えて、返事も終わった → 普通の表示に戻す（作業メモのカードなど）
-      const back = n - m.shown; let step = Math.max(1, Math.ceil(back / 14));
-      if (/[\uDC00-\uDFFF]/.test(m.text[m.shown + step] || "")) step++;   // 絵文字などを途中で切らない
-      m.shown = Math.min(n, m.shown + step); painted = true; more = true;
+      m.shown = chatReveal.next(m.text, m.shown); painted = true; more = true;
     }
     if (!painted || !chatVisible(i)) return;
     chatPaintLog(i);   // 位置は chat-scroll.js が保つ
@@ -1288,7 +1286,7 @@ function chatPaintLog(i) {
     }
     const orb = old?.querySelector(".chat-typing .ai-orb");
     if (orb && !node.querySelector(".chat-typing")) chatOrbFlash(orb, b);   // the reply has arrived
-    if (old) chatReplaceRow(old, node); else { b.appendChild(node); if (live) chatEnter(node); }
+    if (old) chatReplaceRow(old, node); else { b.appendChild(node); cpvRestore(node); if (live) chatEnter(node); }
     if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
   b._items = items;
@@ -1300,10 +1298,10 @@ const CHAT_EMPTY_NOTE = {
   antigravity: "Antigravity では画像を添付できません。",
 };
 const CHAT_SUGGESTIONS = [
-  "今日の予定と優先順位を教えて",
-  "進行中のタスクの次の一手を整理して",
-  "期限に間に合わなさそうなタスクはある？",
-  "今日の仕事を振り返りたい",
+  "今日の予定を見て、何から始めるか教えて",
+  "メールの返事を一緒に考えて",
+  "貼り付けた文章を短くまとめて",
+  "やることを書き出すのを手伝って",
 ];
 function chatEmpty() {
   const note = CHAT_EMPTY_NOTE[chatAgent().id];
@@ -1610,7 +1608,7 @@ function chatPaneHtml(i, compact = false) {
               const speeds = chatSpeedOptions(ag, models.some(([id]) => id === CH.model) ? CH.model : "");
               const speedNotes = { ...CHAT_PICK.speed.note, fast: ag.fast_models ? "Opus の高速モード。追加の利用クレジットを消費します" : ag.id === "bridge-ai" ? "高速時のモデル単価は標準の2倍です" : CHAT_PICK.speed.note.fast };
               if (ag.chat_defaults?.speed === "fast" && speeds.some(([id]) => id === "default")) speedNotes[""] = speedNotes.fast;
-              return chatAgentPicker(ag) + chatModelEffortHtml(ag, chatVisibleModels(ag, models, CH.model), CH.model, CH.effort)
+              return chatTuneHtml(ag) + chatAgentPicker(ag) + chatModelEffortHtml(ag, chatVisibleModels(ag, models, CH.model), CH.model, CH.effort)
                 + (speeds.length ? chatPickHtml("speed", speeds.some(([id]) => id === CH.speed) ? CH.speed : "", speeds, { notes: speedNotes }) : "")
                 + chatPickHtml("mode", chatMode(ag, CH.mode), chatModeOptions(ag), { notes: chatModeNotes(ag) }); })()}
             <span class="memo-spacer"></span>${typeof chatCacheHtml === "function" ? chatCacheHtml() : ""}${CH.cur && clIsClaude(chatSess(CH.cur)?.agent || curRun()?.agent || "claude") ? `${iconBtn(I.file + '<span class="chat-ctl-diff">±</span>', tr("この会話の変更"), `data-aied-session="${esc(chatSess(CH.cur)?.active_session || CH.cur)}"`, { cls: "chat-ctl-icon", tip: tr("この会話の変更|Claude が直したファイルと差分（Edit・Write の記録から）") })}` : ""}
@@ -1631,7 +1629,7 @@ const CHAT_PICK = {
   effort: { cap: "深さ", icon: "flame", note: { low: "軽い用事に。速く、使用量が少ない", medium: "ふだん使い", high: "込み入った作業に", xhigh: "設計・難しい直しに", max: "いちばん深く考える。遅く、使用量が多い" } },
   speed: { cap: "速度", icon: "bolt", note: { "": "設定 → AI の速度を使う", default: "標準の速度と利用枠", fast: "対応モデルで返答を速くする。利用枠の消費が増えます" } },
   mode: { cap: "許可", icon: "shield", note: {
-    safe: "ファイルの編集と tasks.py だけ。ほかは毎回確認",
+    safe: "ファイルの編集とタスクの操作だけ。ほかは毎回確認",
     auto: "危なくない操作は確認なしで実行",
     "auto-deny": "Claude Code が自動で許可した操作を実行し、確認が必要な操作はカードを出さずに拒否します。",
     "allow-all": "PC のファイル操作やネット接続を確認なしで実行します。削除や外部送信も可能です。",

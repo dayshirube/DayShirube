@@ -32,17 +32,20 @@ function cwLooseFence(text) {
     : part.replace(CW_LOOSE, (all, kind, json) => { try { JSON.parse(json); } catch { return all; } return "```" + kind + "\n" + json + "\n```"; })).join("");
 }
 
-// True while a reply that is still arriving ends inside a code block that has not been closed yet.
-function cwFenceOpen(text) {
-  let fence = "";
+// Share fence detection between the streaming source and both preview renderers.
+function cwOpenFence(text) {
+  let open = null, offset = 0;
   for (const line of String(text || "").split("\n")) {
+    offset += line.length + 1;
     const [, mark, rest] = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line) || [];
     if (!mark) continue;
-    if (!fence) { if (mark[0] === "~" || !rest.includes("`")) fence = mark; }
-    else if (mark.startsWith(fence) && !rest.trim()) fence = "";
+    if (!open) {
+      if (mark[0] === "~" || !rest.includes("`")) open = { mark, offset, lang: rest.trim().split(/\s+/)[0].toLowerCase() };
+    } else if (mark.startsWith(open.mark) && !rest.trim()) open = null;
   }
-  return !!fence;
+  return open;
 }
+function cwFenceOpen(text) { return !!cwOpenFence(text); }
 // Mark the block being written, so that the finished ones can be drawn before the whole reply ends
 function cwMarkWriting(root, text) {
   if (cwFenceOpen(text)) [...root.querySelectorAll("pre")].at(-1)?.setAttribute("data-writing", "");
@@ -185,10 +188,11 @@ function cwHtml(lang, src) {
 }
 
 // 型（compare・timeline・stats）を描く。チャットと資料（docs-widgets.js）で共通。act はチャットの返事のときだけ true
-function cwFill(box, lang, src, errHint, act = false) {
+function cwFill(box, lang, src, errHint, act = false, draft = false) {
   if (lang === "diagram") {
     const diagram = document.createElement("ds-diagram");
     diagram.dataset.source = src;
+    if (draft) diagram.dataset.draft = "";
     box.replaceChildren(diagram);
     return;
   }
@@ -203,8 +207,8 @@ function cwFill(box, lang, src, errHint, act = false) {
 }
 // wait: the block is still being written. The choice buttons appear only once the whole reply has ended.
 function cwMount(wrap, lang, src, wait) {
-  const box = wrap.querySelector(".cw"); if (!box || wait) return;
-  cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai:not(.live)"));
+  const box = wrap.querySelector(".cw"); if (!box || (wait && !(lang === "diagram" && src.trim()))) return;
+  cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai:not(.live)"), wait);
   cwMarkChosen(box, wrap.closest(".chat-msg"));
   if (lang === "refs") cwRefLinks(box, wrap.closest(".chat-msg"));
 }

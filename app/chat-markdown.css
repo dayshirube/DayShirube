@@ -132,3 +132,18 @@ ul > .chat-check-item { list-style-type: none; }
 .csh-note { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 .csh-note.warn { color: var(--serious); }
 .csh-note[hidden] { display: none; }
+
+/* Size a reply table from its header count, independent of later values. */
+.chat-table { max-width: 100%; overflow-x: auto; margin: .65em 0; }
+.m-msg.ai:has(.chat-table) { width: 92%; max-width: 92%; }
+:is(.chat-md, .m-msg.ai) .chat-table > table {
+  display: table; table-layout: fixed; width: 100%; max-width: none;
+  min-width: calc(var(--columns) * 7.5em); margin: 0;
+}
+:is(.chat-md, .m-msg.ai) .chat-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; }
+.chat-table th[align="right"]:not(:only-child) { width: 6.5em; }
+.m-msg.ai .chat-table th { background: var(--surface-2); color: var(--ink-2); font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-table .chat-row-in { animation: chat-row-in .2s ease-out; }
+  @keyframes chat-row-in { from { opacity: .3; transform: translateY(3px); } }
+}

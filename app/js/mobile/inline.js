@@ -44,8 +44,10 @@ function minlineHtml(html, cwd, done, act = false, writing = false) {
     const lang = ((code.className.match(/language-([\w-]+)/) || [])[1] || "").toLowerCase();
     if (!CW_KINDS[lang]) continue;
     const box = document.createElement("div"); box.className = "cw m-cw";
-    const wait = !done && (lang === "widget" || code.parentElement.hasAttribute("data-writing"));
-    if (!wait) cwFill(box, lang, code.textContent.replace(/\n$/, ""), "", act && done);
+    const writing = !done && code.parentElement.hasAttribute("data-writing");
+    const draft = writing && lang === "diagram" && !!code.textContent.trim();
+    const wait = (!done && lang === "widget") || (writing && !draft);
+    if (!wait) cwFill(box, lang, code.textContent.replace(/\n$/, ""), "", act && done, draft);
     else box.innerHTML = `<span class="m-cw-wait">${esc(lang === "widget" ? tr("返事が終わったら表示します") : tr("返信を作成中…"))}</span>`;
     code.parentElement.replaceWith(box);
   }

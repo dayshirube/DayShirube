@@ -615,7 +615,8 @@ async function openDocContent(path, { push = true, from = null, focus = true } =
   const tree = treeRows ? `<aside id="mdocTree" class="mdoc-tree${chapter ? " nb-chapter-tree" : ""}" ${treeOn ? "" : "hidden"}><span class="mdoc-rz" data-rz="tw" title="${tr("ドラッグで幅を変える（ダブルクリックで元の幅）")}"></span><div class="mdoc-tree-h">${esc(chapter ? chapter.s.title : cd.root)}</div>${treeRows}</aside>` : "";
   const isHtml = /\.html?$/i.test(path), isDrawio = isDrawioPath(path);
   const isImg = !isDrawio && /\.(svg|png|jpe?g|gif|webp)$/i.test(path);   // 画像（SVG も <img> で出すのでスクリプトは動かない）
-  const isOffice = typeof isOfficePath === "function" && isOfficePath(path);   // PowerPoint・Word（office-view.js）
+  const isSheet = isSheetPath(path);   // sheet-view.js
+  const isOffice = isSheet || typeof isOfficePath === "function" && isOfficePath(path);   // PowerPoint・Word（office-view.js）
   let isCode = cd?.kind === "code";
   const isPdf = /\.pdf$/i.test(path), pdfSib = !isPdf && /\.(md|markdown)$/i.test(path) && docsIndexed(path.replace(/\.(md|markdown)$/i, ".pdf"));
   const skillPanel = () => route() === "toolbox" && path.endsWith("/SKILL.md")
@@ -638,7 +639,7 @@ async function openDocContent(path, { push = true, from = null, focus = true } =
     const art = drawer.querySelector(".mdoc-img"); if (art) docImgTools(art);
     DOCS.cur = { path, text: "" }; docTreeMark(path, treeTop); docBarWatch(); return;
   }
-  if (isOffice) { await officeShow(path, cd, shell); drawer.scrollTop = 0; docTreeMark(path, treeTop); docBarWatch(); return; }
+  if (isOffice) { await (isSheet ? sheetShow : officeShow)(path, cd, shell); drawer.scrollTop = 0; docTreeMark(path, treeTop); docBarWatch(); return; }
   const loading = drawer.querySelector(".mdoc");
   const stillOpen = () => loading.isConnected && drawer.classList.contains("open");
   let j;
@@ -694,6 +695,7 @@ async function openDocContent(path, { push = true, from = null, focus = true } =
   if (typeof nbPagerMount === "function") nbPagerMount(path);   // 学習ノートの章なら、ページをめくる帯（notebook.js）
   docToc(body);
   docBarWatch();
+  docProof(body, path, bodyText);   // the numbers in the text open the material they came from (doc-proof.js)
   const mm = [...body.querySelectorAll("pre > code.language-mermaid")];
   if (mm.length) {
     try {

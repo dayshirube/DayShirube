@@ -232,3 +232,13 @@ body:has(#drawer.dock.open [data-chp="visual"]) .view[data-route="chat"] {
 .visual-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .visual-actions [data-visual-revise] { color: var(--accent); }
 .visual-table > .chat-table, .visual-body .chat-table { min-width: 0; overflow: auto; }
+.visual-actions [data-chp-open="visuals"] { margin-inline-start: auto; }
+.visual-library { margin-top: 16px; }
+.visual-list { margin-top: 12px; }
+.visual-entry { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.visual-entry .chat-doc-row { flex: 1; min-width: 0; padding: 12px 8px; }
+.visual-entry .chat-doc-row > span { min-width: 0; }
+.visual-entry .chat-doc-row b { overflow-wrap: anywhere; white-space: normal; }
+.visual-entry .icon-btn:hover { color: var(--serious); }
+.visual-entry .visual-kind { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.visual-entry .visual-kind svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }

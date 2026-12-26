@@ -1231,7 +1231,8 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
       p.view.frame = NSRect(x: web.frame.minX + x * z, y: web.frame.minY + hh - (y + h) * z, width: w * z, height: h * z)
       p.view.wantsLayer = true
       p.view.layer?.cornerRadius = (r["radius"] ?? 0) * z
-      p.view.layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]   // 下の2つの角だけ丸める（上は操作の行につながる）
+      // Round only the bottom corners (the top joins the toolbar). WKWebView is flipped, so its bottom is maxY.
+      p.view.layer?.maskedCorners = p.view.isFlipped ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
       p.view.layer?.masksToBounds = true
       if (b["nav"] as? Bool ?? false) || p.view.url == nil {
         log("右パネル \(id) で開く: \(url.host ?? "")")

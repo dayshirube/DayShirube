@@ -1,0 +1,21 @@
+/* Follow-up work under a reply (js/core/chat-offers.js) and the folded AI pickers (js/features/chat-tune.js) */
+.chat-offers { margin: 12px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.chat-offers p { margin: 0 0 8px; }
+.chat-offers-ask { color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
+.chat-offers-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-offer { white-space: normal; text-align: left; }
+.chat-offer[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.chat-offer-check { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.chat-offer-check[hidden] { display: none; }
+/* Only the newest reply offers work */
+:is(.chat-msg.ai:has(~ .chat-msg.user), .m-msg.ai:has(~ .m-msg.user)) .chat-offers { display: none; }
+.m-msg .chat-offers button { min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.m-msg .chat-offers .chat-offer[aria-expanded="true"] { background: var(--accent-soft); }
+.m-msg .chat-offers .m-choice { background: var(--accent); color: #fff; border-color: transparent; }
+.chat-tune { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink-2); cursor: pointer; }
+.chat-tune:hover { background: var(--surface-2); }
+.chat-tune svg { width: 16px; height: 16px; }
+.chat-tune[aria-expanded="false"] ~ :is(.chat-pick, .chat-agent) { display: none; }
+.chat-tune.risky[aria-expanded="false"] ~ .chat-pick:has([data-chat-pick-opt="mode"]) { display: block; }
+/* Three panes on a laptop have no room for one more button beside the open pickers (styles.css). Folded, it is the only one */
+@container chat-composer (max-width: 440px) { .chat-tune[aria-expanded="true"] { display: none; } }

@@ -257,7 +257,9 @@ function toastHide() {
 }
 // A toast moves above any chat composer it would cover, so a press meant for the composer never lands on it.
 function toastPlace() {
-  const t = $("#toast"), half = t.offsetWidth / 2, mid = innerWidth / 2;
+  const t = $("#toast");
+  if (typeof webNativeNotices === "function") webNativeNotices();   // beside the page drawn by the Mac app
+  const half = t.offsetWidth / 2, mid = t.offsetLeft;
   const tops = $$(".chat-box:not(.orb-morph *)").map((el) => el.getBoundingClientRect())
     .filter((r) => r.width && r.left < mid + half && r.right > mid - half && r.bottom > innerHeight - 28 - t.offsetHeight)
     .map((r) => r.top);

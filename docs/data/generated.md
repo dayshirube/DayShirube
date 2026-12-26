@@ -22,6 +22,7 @@
 | ブラウザのローカルストレージ | 空き枠の提案を見送った更新時刻と、費用試算の月額・追加料金・採用単価を端末内に保存する。 |
 | `.bridge/advisories.json` | AI が影響を確かめきれなかった部品の告知と日付（7日後にまた調べる。`docs/routines.md`） |
 | `.bridge/routines.json` | 自動で始める仕事の直近の結果（この PC だけ。`docs/routines.md`） |
+| `.bridge/loose_ends.json` | 途中の話（会話ごとの要点・聞き直す日・もう聞かない会話・読み終えた時点）。会話と同じく、この PC だけ（`docs/loose-ends.md`） |
 | `.bridge/spare.sqlite3` | 任意の品質評価は evaluations に保存し、依頼削除時に連動して消す。空いたらやるの依頼・結果・使ったか見送ったか。この PC のワークスペースだけに置き、終わったものは90日で消す。2工程では検証待ちの間、同じ行の result に調査結果、agent に次の担当を保持（`docs/spare.md`） |
 | `.bridge/attention.sqlite3`・`.bridge/attention.json` | 本人がチャットに使った時間の計測（初めはオフ。`docs/commands.md` の `attention`）。AI の実行1回ごとに、会話と実行の番号、AI とモデル、開始・終了時刻、書いた秒数・読んだ秒数、割り込みと移動の回数、ほかの場所での作業を質問した記録（`asked`）と回答（`outside`、未回答は空）、質問を閉じた記録（`closed`）を90日残す。「していない」は回答の0秒として保存し、×で閉じると回答は空のまま。ほかに、どれかのチャットを使っていた時間帯（開始と終了だけ。会話は区別しない）も90日残す。`work` 表には、チャットの送信1回ごとに、AI の選び方（本人・既定・おまかせ・上限での切り替え）、その AI になる確率（決まりで選ぶおまかせだけ1。ほかは空）、依頼の難しさ、送信の役割、仕事の種類、判定の確かさを90日残す（`tools/turn_work.py`）。依頼文・回答文・会話名・押したキー・操作ごとの時刻は残さない。この PC だけに置き、Git バックアップ・同期・利用統計に含めない。json はオン・オフ |
 | `.bridge/chat_requests.sqlite3` | チャットと AI bot の間の依頼、進捗、結果。分担した依頼の組と自動再開の状態、チャットから頼んで作った子の会話（`child_session`）も保存する。PC で新しい Codex チャットに頼むと承認を受け付ける印（`ask_approval`）が付く。承認待ちの操作自体は実行中のジョブで管理する。再試行では新しい子が進捗を返し、過去の試行も一覧で親の下に残る。依頼の記録はこの PC のワークスペース内に保存する |
@@ -33,7 +34,7 @@
 | `.bridge/gcal_push_state.json` | Google カレンダーへ最後に書き出した時間割の印（日ごと。変わった日だけ書き出すため） |
 | `.bridge/google-calendar/links.json` | Google カレンダーの予定と Bridge のノート・資料の紐づけ。ワークスペースのローカルファイル |
 | `data/chat_logs/` | Claude 以外の AI（Codex など）の会話の記録。返事が失敗・停止した理由は、Claude も含めて `notices/<会話>.jsonl` に位置と一緒に残し、会話を開き直したときに元の場所へ戻す（`tools/chat_notices.py`）。ツールが返した画像、本人がチャットに貼った画像、AI の返事に貼られた一時フォルダの画像の控えは `images/` に保存し、会話の再表示に使う。チャット・AI bot に添付したファイル（Word・PDF など）は `files/<日付-ハッシュ>/` に置き、Office は文字だけ取り出した `<名前>.txt` も並べる（`tools/chat_files.py`）。Codex の会話で直したファイルの「会話の前の中身」と1回ごとの前後は `edits/<会話>.json`（カードの「± 差分」） |
-| `data/chat_sessions.json` / `data/claude_limits.json` | チャットの会話一覧（初回の命名待ちは `awaiting_title`、自動生成した会話名は `title`、手で保存した会話名は `custom_title`。AI を切り替えた会話は、最初のセッションの行の `segments` に区間と引き継ぎメモを記録。利用上限で自動で切り替わった区間は `reason: claude_usage_limit` を持つ）／最後に見えた使用量の上限（5時間・7日） |
+| `data/chat_sessions.json` / `data/claude_limits.json` | チャットの会話一覧（初回の命名待ちは `awaiting_title`、自動生成した会話名は `title`、手で保存した会話名は `custom_title`。`choice` は最後の送信で本人が選んだモデル・深さ・速度と、その AI・時刻。ブラウザの控え（`app/js/core/chat-choice.js`）と比べて新しいほうを画面に出す。許可はブラウザだけに残す。AI を切り替えた会話は、最初のセッションの行の `segments` に区間と引き継ぎメモを記録。利用上限で自動で切り替わった区間は `reason: claude_usage_limit` を持つ）／最後に見えた使用量の上限（5時間・7日） |
 | `data/claude_cache.json` | AI エージェントタブの会話ログ集計のキャッシュ（ファイルの更新時刻ごと）。`tasks.py claude` で確認。初回はすべての会話ログを読むので時間がかかる。チャットの一覧（`GET /api/chat`）はその間、読めた新しい会話だけを `reading: true` で返し、画面が残りを取り直す（`claude_sessions_ready`） |
 | `.bridge/launcher_auto.json` | ランチャーに自動で並ぶアプリのうち、出さないことにしたもの（`hidden`） |
 | `.bridge/web_history.json` | 右パネルの Web で開いたページの履歴（新しい順・最大1000件。`tools/web_library.py`） |

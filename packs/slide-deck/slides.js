@@ -19,6 +19,13 @@
     { value: "present", label: tr("発表用（1枚に1つの図・大きな文字）") },
     { value: "read", label: tr("読む資料用（1枚に図を2〜4つ・注つき）") },
   ];
+  // The picture of the first screen: three slides, the front one with a chart (classes: .wa-* in app/ui-parts.css)
+  const WELCOME_ART = `<svg viewBox="0 0 480 320" preserveAspectRatio="xMidYMid meet">
+    <g class="wa-1"><g transform="translate(46 74) rotate(-8)"><rect class="wa-paper" width="214" height="126" rx="10"/><path class="wa-violet" d="M10 0h76v126H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0z"/><rect class="wa-white" x="16" y="50" width="50" height="8" rx="4"/><rect class="wa-white" x="16" y="66" width="34" height="5" rx="2.5" opacity=".6"/><rect class="wa-line" x="104" y="28" width="88" height="7" rx="3.5"/><rect class="wa-line" x="104" y="46" width="70" height="7" rx="3.5"/><rect class="wa-line" x="104" y="64" width="80" height="7" rx="3.5"/></g></g>
+    <g class="wa-2"><g transform="translate(238 32) rotate(7)"><rect class="wa-paper" width="204" height="120" rx="10"/><rect class="wa-soft" x="12" y="12" width="180" height="70" rx="6"/><circle class="wa-warm" cx="158" cy="33" r="10"/><path class="wa-main" opacity=".55" d="M12 82l46-42 32 28 24-18 78 32z"/><rect class="wa-ink" x="12" y="94" width="92" height="7" rx="3.5"/></g></g>
+    <g class="wa-3"><g transform="translate(98 112)"><rect class="wa-paper" width="288" height="164" rx="12"/><rect class="wa-ink" x="22" y="22" width="138" height="11" rx="5.5"/><rect class="wa-line" x="22" y="42" width="92" height="7" rx="3.5"/>
+      <rect class="wa-soft" x="24" y="110" width="20" height="30" rx="4"/><rect class="wa-soft" x="52" y="98" width="20" height="42" rx="4"/><rect class="wa-soft" x="80" y="104" width="20" height="36" rx="4"/><rect class="wa-soft" x="108" y="84" width="20" height="56" rx="4"/><rect class="wa-main" x="136" y="66" width="20" height="74" rx="4"/>
+      <circle cx="222" cy="98" r="31" fill="none" stroke="var(--line)" stroke-width="13"/><circle cx="222" cy="98" r="31" fill="none" stroke="var(--accent)" stroke-width="13" stroke-dasharray="121 74" transform="rotate(-90 222 98)"/><circle cx="222" cy="98" r="31" fill="none" stroke="#eda100" stroke-width="13" stroke-dasharray="34 161" transform="rotate(136 222 98)"/></g></g></svg>`;
   const STATUS = { outline: "構成だけ", draft: "中身あり", built: "書き出し済み" };
   const DESIGN = {
     forest: { name: "フォレスト", note: "深緑と白、数字を大きく", bg: "#fbfcf9", ink: "#102f2b", sub: "#526862", accent: "#00745d", soft: "#dfefe7", mute: "#bdcec6", dark: "#103730", neg: "#ac4c32" },
@@ -308,10 +315,15 @@
       return;
     }
     if (!S.key) {
-      app.innerHTML = DSUI.empty({
-        title: tr("まだスライドがありません"), icon: false,
-        body: tr("右下のチャットで、テーマ・相手・目的を伝えてください。AI が構成案から作ります。"),
-        button: { label: tr("チャットにひな形を入れる"), data: { act: "draft" }, primary: false },
+      app.innerHTML = DSUI.welcome({
+        title: tr("伝えたいことを、スライドに"), art: WELCOME_ART,
+        body: tr("テーマ・相手・目的を伝えると、AI が構成案から作ります。"),
+        buttons: [{ label: tr("チャットで作り始める"), icon: "plus", data: { act: "draft" } }],
+        steps: [
+          { title: tr("伝える"), body: tr("テーマ・相手・目的・持ち時間") },
+          { title: tr("構成を決める"), body: tr("1枚ごとに言いたいことを1文で") },
+          { title: tr("仕上げて書き出す"), body: tr("PowerPoint で編集できます") },
+        ],
       });
       return;
     }

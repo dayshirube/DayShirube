@@ -129,7 +129,7 @@ function chatFollowRow(edit, open) {
 function chatFollowShow(changes, force = false) {
   if (!changes || (!CHD.follow && !force) || !CHD.on || !chatVisible() || !chatDockFits()) return false;
   const open = drawer.classList.contains("open");
-  if (open && (docEditing() || CODEV.editing || CODEV.busy || (!force && (!drawer.classList.contains("dock") || drawer.querySelector('.chat-web-doc, [data-chp="pictures"], [data-chp="visual"]'))))) return false;
+  if (open && (docEditing() || CODEV.editing || CODEV.busy || (!force && (!drawer.classList.contains("dock") || drawer.querySelector('.chat-web-doc, [data-chp="pictures"], [data-chp="visual"], [data-chp="visuals"]'))))) return false;
   let panel = chatFollowPanel();
   if (!panel) {
     DOCS.cur = null;

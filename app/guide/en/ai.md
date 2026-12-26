@@ -51,6 +51,20 @@ Mornings, wrapping up, meetings and writing.
 | “Write instructions for …” | Writes a document with diagrams and tables |
 | “I want to learn …” | Teaches you one on one and keeps it in your learning notes |
 
+## Prepare three drafts with one decision
+
+In desktop edit mode, open **Prepare a meeting** from **…** beside the current block in the work view of [Today](#/today). When a draft needs your review, it also appears below that block. Choose a scheduled meeting from today through seven days ahead. Drafts use local records without an AI call.
+
+1. Select completed tasks updated in the seven days ending on the meeting date. Pick one or two demos. You can also include other tasks in the report only.
+2. Enter the demo times and the minimum time for questions. If both demos are confirmed, mark that option. Choose **Prepare drafts**.
+3. Compare the options that fit. **Use for all drafts** saves the closing of the weekly report, agenda and preparation notes together. Copy what you need. Nothing is sent and your schedule stays unchanged.
+
+![Compare two demos with leaving more time for questions](images/meeting-prep.png)
+
+**Decide later** keeps the drafts in the list. You can undo a selection. Review the inputs if a meeting or task changes.
+
+After three consecutive weekly selections for the same meeting, project and owners, try prefilling the next report once. Review the suggested entries and remove any that do not belong. It only repeats if you choose **Continue weekly** after accepting the trial. Pick the demos each time.
+
 ## Check commitments before a meeting
 
 Open [People](#/people) and select the person you will meet.
@@ -89,6 +103,7 @@ Buttons and text in a reply can go straight into your next request.
 |---|---|
 | Follow a process | Ask “Show me the architecture of a booking system.” Select a component to highlight its connections and show its description below the diagram. Choose from eight layouts in the upper right, including Hub and Isometric. In Free layout, drag a component or use the arrow keys to move it. Changes last only while the diagram is open. If the diagram includes scenarios, select one to see the route and steps. Select it again to close. |
 | Answer a question with choices | Press a button at the end of the reply, or type your own answer |
+| Hand over the next step | Under "Shall I take care of the next step?", press a button, check what will change, then press **Go ahead** |
 | Check a pack while you keep working | In a desktop chat, ask “Read the bookkeeping journal in the background.” After you approve screen access, AI reads the pack without switching chats or moving your cursor. This works for packs without network permission. AI cannot type or save in the background. |
 | Have AI operate a screen | In a desktop chat with Claude Code or Codex, ask “open the calendar on the right.” Approve screen access once per request, even in unrestricted mode. If you are in another chat or screen, AI does not move you: it waits until you press “Open” on the notice or open that chat. In the Mac app, AI can open, read and fill a Web tab in the background once you approve. AI can read the screen, click and type. A pointer marked “AI” shows where it clicks. Before a save or an approval, AI lights up each field it filled, shows the value before and after, and waits at the final button. If it is right, you press it. You can also correct a field right there. |
 | Get help with a website on Mac | Ask AI to open the site and find a field. Allowing it to open a page also lets it reread that site during this request. Each new opening, field entry and highlight requires approval. Sign in and submit the form yourself. |
@@ -200,7 +215,7 @@ In a new chat, **What if a meeting runs over?** lets you try rearranging a sched
 
 Once a desktop reply is complete, choose **Open alongside** on an estimate, table, diagram or map. **Back to the reply** takes you to the explanation in the chat.
 
-For example, move the slider on the right to change the number of people. The estimate in the reply updates too. You can switch chats and return to the same values while the tab is open. Reloading the page resets them.
+For example, move the slider on the right to change the number of people. The estimate in the reply updates too. You can switch chats and return to the same values while the tab is open. Reloading the page resets unsaved values.
 
 If an estimate in the latest reply offers to draft a question, you can review the text in the chat input before sending it.
 
@@ -224,6 +239,16 @@ Tables show the rows and columns omitted from the small preview. Estimates show 
 
 ![A suggested name and reason for version 4 with options to accept, edit or dismiss](images/chat-visual-suggestion.png)
 
+### Reuse a saved view in another chat
+
+Choose **Save** to name an estimate, table, diagram or map in the right panel. In another chat in the same workspace, open **+** and choose **Saved views**. Search by name or type. Saving a changed view creates a new copy and keeps the original.
+
+![Finding an estimate and a table saved in another chat](images/chat-visual-library.png)
+
+Saved views remember numbers and selections in estimates, plus map position and zoom. They omit free text, passwords and files you entered. Markdown tables keep only the text in each cell.
+
+**Revise with source** adds the source of the saved view to your draft in the current chat. Add any control values you want to keep before sending. Deleting an entry from the list removes only the saved copy.
+
 ## Mark an area and ask for a change
 
 In a desktop chat, choose **Open image alongside** next to a local image in a reply. Clicking the picture itself still zooms in.
@@ -235,6 +260,22 @@ In a desktop chat, choose **Open image alongside** next to a local image in a re
 If the reply includes one eligible image, switch between **Previous** and **New** to compare. For several images, open the one you want alongside. Each chat keeps its pair until the picture tab closes or you reload the page.
 
 ![An outlined button on the right and the marked copy in the draft on the left](images/chat-pictures.png)
+
+## Use version history for estimates and tables
+
+Each successful update from **Revise in chat** adds a version to **Version history** in the same tab. Moving a slider alone does not create a version.
+
+Open **Version history** to see the newest version at the top. The **double circle marks the current version**. Follow the thick line down to trace its origins. A diamond marks the version you’re comparing it with.
+
+Use the pencil beside a version to enter a **Version name** and a **Reason for change**, then choose **Apply**. Both fields are optional. Clear a field to remove its text. The name also appears above the comparison. Each new version starts with empty fields. Choose **Save with history** to keep the names and reasons.
+
+**Compare changes** shows the version you started from beside the current one. Use **Compare** in the history to pick another version. The views stack when space is limited. In tables, CSV and TSV, a colored underline marks cells that differ at the same position. Reordering rows counts as a change.
+
+![Versions 2 and 3 branch from version 1. Version 4 continues from version 3. The table compares versions 1 and 4.](images/chat-visual-compare.png)
+
+Choose **Open version** to revisit an earlier version. For example, after making three versions, open version 1 and revise it. Version 4 starts from version 1, and versions 2 and 3 are still available. **Restore previous view** follows the versions you started from.
+
+**Use Save with history before closing the tab or reloading the page.** Give the copy a name and reopen it from **Saved views** in any chat in this workspace. **Save** alone keeps only the current version. Each saved copy can contain up to 1 MiB including history.
 
 ## Open documents and web pages alongside
 
@@ -273,7 +314,7 @@ Switch between them for each chat in the AI menu.
 
 ## Choose the model, depth and speed
 
-Set them for each chat in the message box. Set the defaults in [Settings → AI](#/settings?tab=ai).
+Set them for each chat in the message box. Set the defaults in [Settings → AI](#/settings?tab=ai). If you do not see them, press the sliders icon (Show AI settings) under the message box. You can also leave them as they are.
 
 - **Let it choose the model**. Claude Code uses Sonnet and Opus. Codex can choose Terra for simple requests. When it detects several steps, such as preparing a Daily Trends issue, it selects Sol even if the request is short. Automatic selection keeps Sol for the rest of that conversation.
 - **Go faster**: choose **Fast** from the lightning icon. **It uses more of your allowance or credits** (DayShirube AI costs twice the standard rate). In Claude Code, it’s available only with Opus.
@@ -344,6 +385,18 @@ Turn on **Research ahead of your work** in [Settings → Auto](#/settings?tab=au
 - AI only reads. It doesn’t change files or contact anyone.
 - Questions that include the names of your registered people or projects aren’t used for web research.
 - It takes a break when four results are waiting for you. When little allowance is left, it waits.
+
+## Be asked about conversations left halfway
+
+Turn on **Find conversations left halfway** in [Settings → Auto](#/settings?tab=auto) to be reminded of things you started in a chat but never made into a task. The suggested time is 7:00 every day. AI reads the end of conversations that have been quiet for a full day.
+
+- **Left halfway** on [Today](#/today) shows up to two, with where each stopped and the next step. You also hear them when you say “good morning.”
+- **Continue the conversation** opens it. **Make a task** opens the form with the title and next step filled in.
+- **Later** asks again in three days. After **No longer needed**, you aren’t asked about that conversation again.
+- Finished conversations, answered questions and conversations recorded in a task don’t appear.
+- To keep a conversation from being read, open **…** above it and choose **Leave out when finding conversations left halfway**.
+- Where AI can go on, it researches up to two of them ahead per run, only reading. Results appear in **Left halfway**. **Continue the conversation** puts them in the message box, where you can edit before sending.
+- Conversation content is sent to the AI chosen under **AI settings**. It doesn’t change files or contact anyone. The work itself starts only when you ask.
 
 ## Use spare allowance for research
 

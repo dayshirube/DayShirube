@@ -168,6 +168,7 @@ function chatReplyHtml(body, cwd, complete) {
   if (typeof chatGuide !== "undefined") chatGuide.dom(template.content, complete);   // guides that light up a place (chat-guide.js)
   if (typeof chatSecret !== "undefined") chatSecret.dom(template.content, complete);   // the field for a token (chat-secret.js)
   chatChecklists(template.content);
+  chatReveal.tables(template.content);
   if (typeof chatDelegateDom === "function") chatDelegateDom(template.content, complete);   // AI からの依頼カード（chat-delegate-card.js）
   if (complete && typeof chatReview !== "undefined" && route() === "chat") chatReview.decorate(template.content);
   if (complete && typeof packForkProposalDom === "function") packForkProposalDom(template.content);
