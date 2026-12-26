@@ -1,1 +1,0 @@
-- 直し: Windows 版の照合ファイル（`DayShirube-Setup.exe.sha256`）を、Mac・Linux の `sha256sum --check` でもそのまま照合できるようにした
