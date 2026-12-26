@@ -515,6 +515,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
   if (mark) msgs.push(mark);
   const outbound = { role: "user", text, imgs: imgs.map((x) => x.url) };
   msgs.push(outbound);
+  if (typeof chatVisual !== "undefined") chatVisual.sent(sid || msgs, outbound);
   msgs.push({ role: "assistant", text: "", live: true, shown: chatTypeOn() ? 0 : null });
   if (override == null) { P.draft = ""; chatStash(P); }
   const pending = { job: "pending:" + ++chatPendingId, since: 0, sid, draftSlot: P.draftSlot, agent, msgs, started: Date.now(), phase: "start", title: session?.title || title || (!sid && P.title) || text.slice(0, 40), welcome };
@@ -728,6 +729,7 @@ function chatApply(run, r) {
       const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop();
       for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k].role === "handoff" && msgs[k].pending) msgs.splice(k, 1);   // 引き継ぐ前に失敗した
       msgs.forEach((x) => (x.live = false));
+      if (typeof chatVisual !== "undefined") chatVisual.finished(run, e);
       if (e.stopped) {
         run.stopped = true;
         msgs.push({ role: "meta", text: tr("返事を中断しました") });
@@ -1214,6 +1216,7 @@ function chatItems(msgs, cwd, agent, sid) {
 }
 const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pane.cur)?.agent || pane.agent, pane.cur);
 function chatLogHtml(pane) {
+  if (typeof chpLoadVisual === "function") chpLoadVisual();
   // A new log element starts from renderedItems, so rows that did not change are not repainted.
   // This HTML may never be mounted (chatPaintSoft only compares it), so first pin what the current log really shows.
   const log = $(`.chat-log[data-pane="${CH.panes.indexOf(pane)}"]`);

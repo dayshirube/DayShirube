@@ -1,0 +1,224 @@
+// PC chat previews, with two conversations and a local mock of the AI response.
+const assert = require("node:assert/strict");
+const launch = require("./browser-launch.cjs");
+const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value : JSON.stringify(value), "```"].join("\n");
+(async () => {
+  const browser = await launch();
+  try {
+    const en = process.env.GUIDE_LANG === "en", L = (ja, english) => en ? english : ja;
+    const page = await browser.newPage({locale:en ? "en-US" : "ja-JP", viewport:{width:1440, height:900}, reducedMotion:"reduce"});
+    const errors = [], sent = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.setDefaultTimeout(8000);
+    const sessions = ["plan", "other"].map(id => ({id, title:id === "plan" ? L("今月の費用を見直す", "Review monthly costs") : L("来週の予定","Next week"), agent:"claude",cwd:"/example"}));
+    const widget = `<div class="card"><b>${L("月間コストの試算","Monthly cost estimate")}</b>
+      <p class="sub">${L("1人あたり月額 800 円","¥800 per person per month")}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center"><strong style="font-size:28px" id="total"></strong><span id="users"></span></div>
+      <input aria-label="Users" style="width:100%;margin:20px 0;accent-color:var(--accent)" type="range" id="qty" min="1" max="100" value="30">
+      <div style="background:var(--line);border-radius:5px;overflow:hidden"><div id="bar" style="background:var(--accent);height:14px"></div></div>
+      <p class="sub">${L("月の予算 80,000 円に対する割合","Share of ¥80,000 monthly budget")}</p>
+      <button class="primary" id="ask">${L("この条件で相談","Discuss these numbers")}</button></div>
+      <script>const q=document.querySelector("#qty");q.oninput=()=>{total.textContent="¥"+(q.value*800).toLocaleString("en-US");users.textContent=q.value+"${L(" 人"," people")}";bar.style.width=q.value+"%"};q.oninput();ask.onclick=()=>DayShirube.draft("${L("この人数で試算して　","Recalculate for ")}"+q.value);<\/script>`;
+    const reply = [
+      fence("diagram","title Plan\nA : Today\nB : Review\nA -> B"),
+      fence("svg",'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><rect width="50" height="20" fill="blue"/></svg>'),
+      fence("map",{points:[{name:"A",lat:35,lng:139}]}),
+      fence("compare",{title:"Plans",items:[{name:"One"},{name:"Two"}]}),
+      fence("csv","A,B\n1,2"),
+      fence("stats",{title:L("今月の実績","This month"),items:[{label:L("利用者","People"),value:"30"},{label:L("費用","Cost"),value:"¥24,000"}]}),
+      L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 30人 |\n| 月額 | ¥20,000 | ¥24,000 |", "| Item | Last month | This month |\n| --- | --- | --- |\n| Users | 25 | 30 |\n| Cost | ¥20,000 | ¥24,000 |"),
+      L("人数を変えて試算できます。","Adjust the number of people to try a new estimate."), fence("widget",widget)
+    ].join("\n\n");
+    const history = [{role:"user",text:"Plan"}, { role:"assistant",text:reply }];
+    await page.addInitScript(en => {
+      if (window !== top) return;
+      localStorage.setItem("focus-chat-panes", JSON.stringify([{cur:"plan"}]));
+      if (en) {
+        let data;
+        Object.defineProperty(window, "TASK_DATA", {
+          configurable: true, get: () => data,
+          set(value) { data = value; data.ui = {...data.ui, language:"en"}; }
+        });
+      }
+    },en);
+    if (en) await page.route(u => u.pathname === "/api/data", async r => {
+      const data = await page.evaluate(() => window.TASK_DATA);
+      return r.fulfill({json:{data}});
+    });
+    const replies = [];
+    let release;
+    await page.route("**/api/chat/stream?**", r => r.fulfill({status:503,body:""}));
+    await page.route(/tile\.openstreetmap\.org/, r => r.abort());
+    await page.route(u => u.pathname === "/api/chat", async r => {
+      const id = new URL(r.request().url()).searchParams.get("session");
+      if (r.request().method() === "POST" && r.request().postDataJSON().message) {
+        sent.push(r.request().postDataJSON().message);
+        return r.fulfill({json:{job:"visual-"+sent.length}});
+      }
+      if (new URL(r.request().url()).searchParams.has("job")) {
+        const {response,ok,wait} = replies.shift();
+        if (wait) await wait;
+        return r.fulfill({json:{events:[{k:"delta",text:response},{k:"done",ok}],next:2,done:true}});
+      }
+      return r.fulfill({json:id ? {history} : {sessions,cli:true}});
+    });
+    await page.goto((process.argv[4] || "http://127.0.0.1:8976") + "/#/chat", {waitUntil:"domcontentloaded"});
+    const buttons = page.locator(".chat-log [data-visual-open]");
+    const tab = page.locator("#drawer.dock.open [data-chp=visual]");
+    const toggle = page.locator("[data-chat-panel]");
+    const tabs = tab.locator("[data-chp-tab]");
+    const ask = page.locator(".chat-input").first();
+    const inline = page.frameLocator(".chat-log .cw-frame");
+    const side = page.frameLocator("#drawer .visual-body .cw-frame");
+    await buttons.last().waitFor();
+    assert.equal(await buttons.last().getAttribute("aria-label"),L("横に開く","Open alongside"));
+    await inline.locator("#qty").waitFor();
+    assert.equal(await buttons.count(),8);
+    await inline.locator("#qty").focus();
+    await inline.locator("#qty").press("ArrowRight");
+    await buttons.last().click();
+    await side.getByText("¥24,800").waitFor();
+    assert.equal(await tab.locator(".cw-frame").getAttribute("sandbox"),"allow-scripts");
+    await side.locator("#qty").press("End");
+    await side.getByText("¥80,000",{exact:true}).waitFor();
+    await inline.locator("#total").filter({hasText:"¥80,000"}).waitFor();
+    await buttons.nth(6).click();
+    assert.equal(await tab.locator("tbody tr").count(),2);
+    await buttons.nth(6).click();
+    assert.equal(await tabs.count(),2);
+    await tabs.first().click();
+    await side.getByText("¥80,000",{exact:true}).waitFor();
+    await page.locator('[data-chat-open="other"]').click();
+    await tab.waitFor({state:"hidden"});
+    await inline.getByText("¥24,000",{exact:true}).waitFor();
+    assert.equal(await ask.inputValue(),"");
+    await page.locator('[data-chat-open="plan"]').click();
+    await side.getByText("¥80,000",{exact:true}).waitFor();
+    await side.locator("#qty").press("Home");
+    await side.locator("#qty").press("PageUp");
+    await side.locator("#ask").click();
+    await page.waitForFunction(() => document.querySelector(".chat-input").value.length > 0);
+    assert.equal(sent.length,0);
+    assert((await ask.inputValue()).endsWith(await side.locator("#qty").inputValue()));
+    await tab.locator("[data-visual-back]").click();
+    assert(await buttons.last().evaluate(b => document.activeElement === b));
+    await ask.fill("");
+    await side.locator("#qty").press("End");
+    for (let n=0;n<3;n++) await side.locator("#qty").press("PageDown");
+    await inline.getByText("¥56,000",{exact:true}).waitFor();
+    await ask.focus();
+    await page.evaluate(() => chatScroll());
+    const shot = process.env.VISUAL_SHOT;
+    if (shot) {
+      await ask.fill(L("1人あたり月額を900円にして。","Change the price to ¥900 per person."));
+      await tab.locator("[data-visual-revise]").click();
+      assert((await ask.inputValue()).includes("widget"));
+      await page.locator("#toast.show").waitFor({state:"hidden"});
+      assert.equal(await buttons.last().getAttribute("aria-label"),L("横に開く","Open alongside"));
+      await page.screenshot({path:shot+".png"});
+      await ask.fill("");
+    }
+    await toggle.click();
+    await toggle.click();
+    await side.getByText("¥56,000").waitFor();
+    await page.evaluate(() => { document.documentElement.dataset.theme="dark"; });
+    await side.getByText("¥56,000").waitFor();
+    await page.setViewportSize({width:960,height:800});
+    await page.waitForFunction(() => document.querySelector("#drawer").clientWidth <= innerWidth-520);
+    if (shot) await page.screenshot({path:shot+"-dark.png"});
+    assert(await tab.locator(".visual-body").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+    for (const [index,selector] of [[0,"ds-diagram"],[1,".cpv-svg img"],[2,".leaflet-container"],[3,".cw-pick"],[4,"td"],[5,".cw-stat"]]) {
+      await buttons.nth(index).click();
+      await tab.locator(selector).first().waitFor();
+    }
+    assert.equal(await tabs.count(),8);
+    await buttons.nth(2).click();
+    await tab.locator(".cmap-box").evaluate(box => box.cmap.setView([38, 137], 8, {animate:false}));
+    await tabs.first().click();
+    await buttons.nth(2).click();
+    await page.waitForFunction(() => document.querySelector("#drawer .cmap-box")?.cmap?.getZoom() === 8);
+    await tabs.first().click();
+    await side.getByText("¥56,000").waitFor();
+    await page.evaluate(() => { CH.msgs.push({role:"user",text:"next"});chatPaintLog(CH.ap); });
+    await side.locator("#ask").click();
+    await page.waitForFunction(() => document.body.innerText.includes(tr("いちばん新しい返事の中でだけ使えます")));
+    assert.equal(await ask.inputValue(),"");
+    assert.equal(sent.length,0);
+    // Exact duplicates in one reply each own their controls and tab.
+    await page.evaluate(text => {
+      CH.msgs.push({role:"assistant",text});
+      chatPaintLog(CH.ap);
+    }, [fence("widget",widget),fence("widget",widget)].join("\n\n"));
+    const duplicates = page.locator(".chat-log .chat-msg.ai").last();
+    await duplicates.locator("[data-visual-open]").first().click();
+    await side.locator("#qty").press("End");
+    await duplicates.frameLocator("iframe").first().getByText("¥80,000",{exact:true}).waitFor();
+    await duplicates.locator("[data-visual-open]").last().click();
+    await side.getByText("¥24,000",{exact:true}).waitFor();
+    await duplicates.locator("[data-visual-open]").first().click();
+    await side.getByText("¥80,000",{exact:true}).waitFor();
+    await page.setViewportSize({width:1440,height:900});
+    await page.evaluate(() => { document.documentElement.dataset.theme="light"; });
+    const revise = tab.locator("[data-visual-revise]");
+    const undo = tab.locator("[data-visual-undo]");
+    const change = L("1人あたり月額を900円にして。","Change the price to ¥900 per person.");
+    await ask.fill(change);
+    await revise.click();
+    assert((await ask.inputValue()).endsWith(change));
+    assert((await ask.inputValue()).includes("widget"));
+    assert.equal(sent.length,0);
+    const originalId = await tab.getAttribute("data-visual-id");
+    const updated = fence("widget",widget.replaceAll("800","900").replace('value="30"','value="70"'));
+    async function submit(response,ok=true) {
+      const before = sent.length;
+      replies.push({response,ok});
+      await ask.press("Enter");
+      await page.waitForFunction(n => CH.msgs.filter(m=>m.role==="user").length >= n && !chatBusy() &&
+        !CH.msgs.some(m => m.role==="assistant" && chatTyping(m)), before + 3);
+      assert.equal(sent.length,before+1);
+    }
+    await submit(updated);
+    await side.getByText("¥63,000",{exact:true}).waitFor();
+    assert.equal(await tab.getAttribute("data-visual-id"), originalId);
+    assert.equal(await tabs.count(),8);
+    await undo.click();
+    await side.getByText("¥80,000",{exact:true}).waitFor();
+    await ask.fill("Another version");
+    await submit(updated);
+    await side.getByText("¥80,000",{exact:true}).waitFor();
+    for (const [response,ok] of [[updated+"\n\n"+updated,true],["No preview",true],[updated,false]]) {
+      await ask.fill("Change it");
+      await revise.click();
+      await submit(response,ok);
+      assert.equal(await undo.count(),0);
+      await side.getByText("¥80,000",{exact:true}).waitFor();
+    }
+    // A delayed reply must only revise the originally selected tab.
+    await ask.fill(change);
+    await revise.click();
+    const waiting = new Promise(resolve => { release = resolve; });
+    replies.push({response:updated, ok:true, wait:waiting});
+    await ask.press("Enter");
+    await page.waitForFunction(() => chatBusy());
+    await buttons.nth(6).click();
+    await tab.locator("tbody tr").first().waitFor();
+    release();
+    await page.waitForFunction(id => CHP.tabs.find(t=>t.id===id)?.previous, originalId);
+    assert.equal(await tab.locator("tbody tr").count(),2);
+    await tab.locator(`[data-chp-tab="visual:${originalId}"]`).click();
+    await side.getByText("¥63,000",{exact:true}).waitFor();
+    await buttons.nth(6).click();
+    const tableId = await tab.getAttribute("data-visual-id");
+    await ask.fill("Add a row");
+    await revise.click();
+    await submit("| Period | Cost |\n| --- | --- |\n| July | 400 |\n| August | 600 |\n| September | 900 |");
+    await tab.getByText("September",{exact:true}).waitFor();
+    assert.equal(await tab.getAttribute("data-visual-id"), tableId);
+    await undo.click();
+    assert.equal(await tab.locator("tbody tr").count(),2);
+    await page.setViewportSize({width:790,height:850});
+    assert(await buttons.last().isHidden());
+    assert.deepEqual(errors,[]);
+    console.log("PASS visual tabs");
+  } finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exitCode=1; });

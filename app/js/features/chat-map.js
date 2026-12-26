@@ -121,6 +121,7 @@ async function cmapDraw(box) {
   if (all.length === 1) map.setView(all[0], 14);
   else map.fitBounds(L.latLngBounds(all), { padding: [28, 28], maxZoom: 16 });
   box.cmap = map; box.cmapModel = m; box.cmapColor = color;
+  if (typeof chatVisual !== "undefined") chatVisual.mapReady(box, map);
   // 窓ではなく欄の幅・高さだけが変わったとき（チャットの窓を並べる・「大きく」など）も、地図の大きさを測り直す
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => { if (!box.isConnected) return ro.disconnect(); map.invalidateSize(); }); ro.observe(box); }
   // 押したらホイールでも拡大・縮小できる（読んでいる途中にスクロールで地図が動かないように、最初は止めておく）

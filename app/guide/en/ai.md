@@ -196,6 +196,22 @@ In a new chat, **What if a meeting runs over?** lets you try rearranging a sched
 3. Hide parts with **Black out** or **Pixelate**, and draw with **Pen**. Use Black out for anything that must stay hidden.
 4. Apply with the check mark at the bottom, look it over, then send.
 
+## Keep an estimate or table beside the conversation
+
+Once a desktop reply is complete, choose **Open alongside** on an estimate, table, diagram or map. **Back to the reply** takes you to the explanation in the chat.
+
+For example, move the slider on the right to change the number of people. The estimate in the reply updates too. You can switch chats and return to the same values while the tab is open. Reloading the page resets them.
+
+If an estimate in the latest reply offers to draft a question, you can review the text in the chat input before sending it.
+
+To **update the same tab**, choose **Revise in chat** on the right. This adds a line identifying the view above any draft you already have.
+
+> Change the monthly price to ¥900 per person. Keep the number of people at 70.
+
+Keep the first line, add your request and send it. Include any settings you want to keep, since the chat doesn't automatically send control values. The tab updates when the reply contains one matching view. If there are several, the original stays in place. **Restore previous view** goes back one step and leaves the conversation intact.
+
+![Drafting a change to the monthly price beside the estimate](images/chat-visual.png)
+
 ## Mark an area and ask for a change
 
 In a desktop chat, choose **Open image alongside** next to a local image in a reply. Clicking the picture itself still zooms in.

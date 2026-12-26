@@ -1,0 +1,333 @@
+"use strict";
+
+// A tab belongs to one block of one completed message. Two identical calculators
+// must not share edits, even if their preview cache keys are identical.
+const chatVisual = (() => {
+  let serial = 0;
+  const blocks = new WeakMap();
+  const views = new WeakMap();
+  const inputs = new WeakMap();
+  const allowed = new Set(["diagram", "mermaid", "svg", "map", "stats", "compare", "timeline",
+    "refs", "gallery", "widget", "csv", "tsv"]);
+  const button = () => iconBtn(I.split, tr("横に開く"), "data-visual-open", { cls: "sm" });
+
+  function tables(root) {
+    for (const grid of root.querySelectorAll("table")) {
+      if (!grid.tHead || grid.closest("pre,.cpv,.cw,.visual-table,table table")) continue;
+      let table = grid.closest(".chat-table");
+      if (!table) {
+        table = document.createElement("div");
+        table.className = "chat-table";
+        grid.replaceWith(table);
+        table.append(grid);
+      }
+      const unit = document.createElement("div");
+      unit.className = "visual-table";
+      table.replaceWith(unit);
+      unit.insertAdjacentHTML("afterbegin", button());
+      unit.append(table);
+    }
+  }
+
+  function decorate(wrap, lang, src) {
+    if (!allowed.has(lang) || !wrap.closest(".chat-msg.ai:not(.live)")) return;
+    blocks.set(wrap, { lang, src });
+    wrap.querySelector(".cpv-bar .memo-spacer").insertAdjacentHTML("afterend", button());
+  }
+
+  const tabFor = node => views.get(node?.closest(".visual-body"));
+  const visibleTab = () => tabFor(drawer.querySelector(".visual-body"));
+  function matchingWidget(node) {
+    const msg = node.closest(".chat-msg.ai:not(.live)");
+    const pane = CH.panes[Number(msg?.closest(".chat-log")?.dataset.pane)];
+    if (!pane) return null;
+    const tabs = chpPanelOf(pane.cur || pane.msgs, false)?.tabs;
+    const wrap = node.closest(".cpv");
+    const info = blocks.get(wrap);
+    if (info?.lang !== "widget" || !tabs?.length) return null;
+    const i = [...msg.querySelectorAll("[data-visual-open]")].indexOf(wrap.querySelector("[data-visual-open]"));
+    return tabs.find(t => t.kind === "visual" && t.lang === "widget" && t.src === info.src &&
+      t.position === i && t.message === Number(msg.dataset.ctMsg));
+  }
+  function blockInfo(button) {
+    const wrap = button.closest(".cpv, .visual-table");
+    if (!wrap) return null;
+    if (wrap.classList.contains("visual-table")) {
+      const table = wrap.querySelector(".chat-table");
+      return table && { lang: "table", src: table.innerHTML, table };
+    }
+    return blocks.get(wrap);
+  }
+  function findSource(tab) {
+    if (!tab || chpOwner !== chatPanelKey() || !CHP.tabs.includes(tab)) return null;
+    const msg = document.querySelector(`.chat-log[data-pane="${CH.ap}"] .chat-msg.ai:not(.live)[data-ct-msg="${tab.message}"]`);
+    const button = msg?.querySelectorAll("[data-visual-open]")[tab.position];
+    const info = button && blockInfo(button);
+    return info?.src === tab.src && info.lang === tab.lang ? button : null;
+  }
+  function sourceMessage(node) {
+    if (!drawer.classList.contains("open") || !chatVisible()) return null;
+    return findSource(tabFor(node))?.closest(".chat-msg.ai");
+  }
+  function label(lang) {
+    if (lang === "widget") return tr("操作画面");
+    if (lang === "table") return tr("表");
+    if (lang === "mermaid") return "Mermaid";
+    if (lang === "refs") return tr("文献一覧");
+    return tr(CPV_KINDS[lang]);
+  }
+  // A request is scoped to the exact outgoing message. Switching panels while
+  // the model is working must never retarget a reply.
+  const requests = new WeakMap();
+  function revise(tab) {
+    const source = findSource(tab), ta = chatTa();
+    if (!source || !ta) return toast(tr("元の返事が見つかりません"), "warn");
+    if (chatBusy()) return toast(tr("処理中です。終わってから選んでください"));
+    const format = tab.lang === "table" ? "Markdown table" : tab.lang;
+    const turn = 1 + CH.msgs.slice(tab.message + 1).filter(m => m.role === "user").length;
+    const peers = [...source.closest(".chat-msg").querySelectorAll("[data-visual-open]")].filter(b => blockInfo(b)?.lang === tab.lang);
+    const prefix = turn === 1 && peers.length === 1
+      ? tr("直前の回答の{0}を変更して。完成版を同じ形式で1つ返して。", { 0: label(tab.lang) + " (" + format + ")" })
+      : tr("直近から{0}番目の回答の{1}（{2}個目）を修正し、同じ形式で完成版を1つ返して。", {
+        0: turn, 1: format, 2: peers.indexOf(source) + 1
+      });
+    const draft = CHP.visualDraft;
+    const text = draft && ta.value.startsWith(draft.prefix) ? ta.value.slice(draft.prefix.length).trimStart() : ta.value;
+    CHP.visualDraft = { tab, prefix, message: tab.message, position: tab.position };
+    ta.value = prefix + "\n" + text;
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  function sent(key, outbound) {
+    const panel = chpPanelOf(key, false);
+    const draft = panel?.visualDraft;
+    if (!draft) return;
+    if (!outbound.text.startsWith(draft.prefix) || !panel.tabs.includes(draft.tab)) {
+      delete panel.visualDraft;
+      return;
+    }
+    requests.set(outbound, { panel, draft });
+  }
+
+  function finished(run, event) {
+    const user = run.msgs.findLast(m => m.role === "user");
+    const request = requests.get(user);
+    if (!request) return;
+    requests.delete(user);
+    const { panel, draft } = request, { tab } = draft;
+    if (panel.visualDraft === draft) delete panel.visualDraft;
+    if (!event.ok || event.stopped || !panel.tabs.includes(tab) ||
+        tab.message !== draft.message || tab.position !== draft.position) return;
+    const answer = run.msgs.slice(run.msgs.indexOf(user) + 1).findLast(m => m.role === "assistant" && m.text?.trim());
+    if (!answer || cwFenceOpen(answer.text)) return unchanged(panel);
+    // The typewriter may still be running, or the conversation may be hidden.
+    // Only accept the rendered, completed answer to this specific request.
+    tab.expected = { text: answer.text, user: user.text, index: run.msgs.indexOf(answer) };
+    const pane = paneOfMsgs(run.msgs);
+    const msg = document.querySelector(`.chat-log[data-pane="${pane}"] .chat-msg.ai:not(.live)[data-ct-msg="${tab.expected.index}"]`);
+    if (msg && !chatTyping(answer)) queueMicrotask(() => { if (msg.isConnected) enhance(msg); });
+  }
+
+  function unchanged(panel) {
+    if (panel === CHP && chatVisible()) toast(tr("更新する表示を1つに絞れないため、元のままにしました"), "warn");
+  }
+
+  function applyReply(msg) {
+    const pane = CH.panes[Number(msg.closest(".chat-log")?.dataset.pane)];
+    if (!pane) return;
+    const panel = chpPanelOf(pane.cur || pane.msgs, false);
+    const index = Number(msg.dataset.ctMsg);
+    const tab = panel?.tabs.find(t => t.expected && t.expected.index === index);
+    if (!tab || pane.msgs[index]?.text !== tab.expected.text ||
+        pane.msgs.slice(0, index).findLast(m => m.role === "user")?.text !== tab.expected.user) return;
+    if (msg.querySelector("pre:not([data-cpv])")) return;
+    const buttons = [...msg.querySelectorAll("[data-visual-open]")];
+    const matches = buttons.filter(b => blockInfo(b)?.lang === tab.lang);
+    delete tab.expected;
+    if (matches.length !== 1) return unchanged(panel);
+    const target = matches[0], wrap = target.closest(".cpv, .visual-table");
+    const { src, table } = blockInfo(target);
+    if (!src.trim() || wrap.querySelector(".cpv-err,.dg-error")) return unchanged(panel);
+    const previous = { ...tab };
+    delete previous.previous;
+    Object.assign(tab, { message: index, position: buttons.indexOf(target), src,
+      table: table?.cloneNode(true), fields: undefined, map: undefined, left: 0, previous,
+      title: titleOf(wrap, tab.lang) });
+    if (panel === CHP && tab === visibleTab() && drawer.classList.contains("open")) chpOpen(tab, target);
+  }
+
+  function undo(tab) {
+    if (!tab?.previous) return;
+    Object.assign(tab, tab.previous);
+    delete tab.previous;
+    delete tab.expected;
+    chpOpen(tab, findSource(tab));
+  }
+
+  // A reply may arrive as a new row, or gain its previews after syntax
+  // highlighting. Batch only changed completed rows; never modify live tables.
+  const row = ".chat-log .chat-msg.ai[data-ct-msg]:not(.live)";
+  function enhance(msg) {
+    tables(msg);
+    for (const wrap of msg.querySelectorAll(".cpv[data-cpv-key]")) {
+      if (blocks.has(wrap)) continue;
+      const code = wrap.querySelector(":scope > pre code");
+      const lang = code?.className.match(/language-([\w-]+)/)?.[1]?.toLowerCase();
+      if (!allowed.has(lang)) continue;
+      const name = wrap.querySelector(".cpv-lang");
+      if (name) name.textContent = label(lang);
+      decorate(wrap, lang, code.textContent.replace(/\n$/, ""));
+    }
+    applyReply(msg);
+  }
+  new MutationObserver(records => {
+    const rows = new Set();
+    for (const record of records) for (const el of record.addedNodes) {
+      if (el.nodeType !== 1 || !el.isConnected) continue;
+      if (el.matches(".cpv,.cpv-bar")) {
+        const msg = el.closest(row);
+        if (msg) rows.add(msg);
+      } else if (el.matches(row)) rows.add(el);
+      else if (!el.closest(".chat-msg")) el.querySelectorAll(row).forEach(m => rows.add(m));
+    }
+    rows.forEach(enhance);
+  }).observe(document.getElementById("view"), { childList: true, subtree: true });
+
+  document.querySelectorAll(row).forEach(enhance);
+
+  function titleOf(wrap, lang) {
+    const title = wrap.querySelector(".cw-title, .dg-title, .cmap-title")?.textContent.trim() ||
+      [...wrap.querySelectorAll("thead th")].slice(0, 3).map(th => th.textContent.trim()).join(" · ");
+    return title.slice(0, 70) || label(lang);
+  }
+
+  async function open(button) {
+    if (!chatDockFits() || !chatVisible() || !await chatPanelCanSwitch() || !button.isConnected) return;
+    const msg = button.closest(".chat-msg.ai:not(.live)");
+    if (!msg || Number(msg.closest(".chat-log")?.dataset.pane) !== CH.ap || chpOwner !== chatPanelKey()) return;
+    const info = blockInfo(button);
+    if (!info) return;
+    const { lang, src, table } = info;
+    const message = Number(msg.dataset.ctMsg);
+    const position = [...msg.querySelectorAll("[data-visual-open]")].indexOf(button);
+    const wrap = button.closest(".cpv, .visual-table");
+    let tab = CHP.tabs.find(t => t.kind === "visual" && t.message === message &&
+      t.position === position && t.lang === lang && t.src === src);
+    if (!tab) {
+      tab = { kind: "visual", id: String(++serial), lang, src, message, position,
+        title: titleOf(wrap, lang), table: table?.cloneNode(true) };
+      const map = wrap.querySelector(".cmap-box")?.cmap;
+      if (map) tab.map = { center: map.getCenter(), zoom: map.getZoom() };
+      tab.left = wrap.querySelector(".chat-table")?.scrollLeft || 0;
+      tab.fields = inputs.get(wrap.querySelector("iframe.cw-frame"));
+      chpNote(tab);
+    }
+    if (drawer.classList.contains("open") && visibleTab() === tab) return;
+    chpOpen(tab, button);
+  }
+
+  function show(tab, from) {
+    const back = iconBtn(I.left, tr("元の返事に戻る"), "data-visual-back", { cls: "sm" });
+    chpShow(chpShell("visual", tab.title, '<div class="visual-body md-body chat-md"></div>',
+      `data-visual-id="${tab.id}"`), from);
+    const root = drawer.querySelector(".visual-body");
+    views.set(root, tab);
+    root.insertAdjacentHTML("afterbegin", `<div class="visual-actions">
+      <button type="button" class="btn sm" data-visual-revise>${I.edit}${esc(tr("チャットで変更"))}</button>
+      ${tab.previous ? `<button type="button" class="btn sm" data-visual-undo>${I.undo}${esc(tr("前の表示に戻す"))}</button>` : ""}
+    </div>`);
+    const header = drawer.querySelector(".mdoc-bar");
+    const close = header.querySelector(".mdoc-close");
+    header.insertAdjacentHTML("afterbegin", back);
+    if (tab.table) root.append(tab.table.cloneNode(true));
+    else {
+      const pre = document.createElement("pre"), code = document.createElement("code");
+      code.className = "language-" + tab.lang;
+      code.textContent = tab.src + "\n";
+      pre.append(code);
+      root.append(pre);
+      // Use the same parsers, diagram rendering, export buttons and isolated frames as the reply.
+      cpvEnhance(root).catch(() => { root.textContent = tab.src; });
+      const bar = root.querySelector(".cpv-bar");
+      if (bar) {
+        // Keep the panel's code switch separate from the inline preview cache.
+        bar.closest(".cpv").dataset.cpvKey = "visual-panel";
+        bar.querySelector('[data-cpv-tab="preview"]')?.click();
+        bar.querySelector(".cpv-lang")?.remove();
+        bar.prepend(header.querySelector("[data-visual-back]"));
+        bar.append(close);
+        header.remove();
+      }
+    }
+    if (tab.lang === "compare") {
+      const original = findSource(tab);
+      const msg = original?.closest(".chat-msg.ai");
+      const box = root.querySelector(".cw");
+      if (msg && box) {
+        cwFill(box, tab.lang, tab.src, "", !cwNextUser(msg));
+        cwMarkChosen(box, msg);
+      }
+    }
+    const table = root.querySelector(".chat-table");
+    if (table) {
+      table.scrollLeft = tab.left;
+      table.onscroll = () => { tab.left = table.scrollLeft; };
+    }
+    drawer.scrollTop = 0;
+  }
+
+  function mapReady(box, map) {
+    const tab = tabFor(box);
+    if (!tab) return;
+    if (tab.map) map.setView(tab.map.center, tab.map.zoom, { animate: false });
+    map.on("moveend", () => { tab.map = { center: map.getCenter(), zoom: map.getZoom() }; });
+  }
+
+  document.addEventListener("click", e => {
+    if (e.target.closest?.(".visual-actions [data-visual-revise]")) return revise(visibleTab());
+    if (e.target.closest?.(".visual-actions [data-visual-undo]")) return undo(visibleTab());
+    const pick = e.target.closest?.(".visual-body .cw-pick");
+    if (pick) {
+      const source = findSource(tabFor(pick));
+      const msg = source?.closest(".chat-msg.ai");
+      if (!msg || cwNextUser(msg)) return toast(tr("いちばん新しい返事の中でだけ使えます"), "warn");
+      const original = [...source.closest(".cpv").querySelectorAll(".cw-pick")].find(b => b.dataset.chatChoice === pick.dataset.chatChoice);
+      original?.click();
+      return;
+    }
+    const button = e.target.closest?.(".chat-log [data-visual-open]");
+    if (button) { e.preventDefault(); void open(button); return; }
+    if (e.target.closest?.("[data-visual-back]")) {
+      const source = findSource(visibleTab());
+      if (!source) return toast(tr("元の返事が見つかりません"), "warn");
+      source.scrollIntoView({ block: "center" });
+      source.focus({ preventScroll: true });
+    }
+  });
+
+  function remember(frame, state) {
+    if (typeof state !== "string" || state.length > 16000) return;
+    inputs.set(frame, state);
+    const side = tabFor(frame);
+    const tab = side || matchingWidget(frame);
+    if (!tab || tab.lang !== "widget" || CW_SRC.get(frame) !== tab.src) return;
+    tab.fields = state;
+    if (tab !== visibleTab()) return;
+    const other = side ? findSource(tab)?.closest(".cpv")?.querySelector("iframe.cw-frame")
+      : drawer.querySelector(".visual-body iframe.cw-frame");
+    if (other && CW_SRC.get(other) === tab.src) {
+      // The inline frame can outlive its tab (manual close or the eight-tab limit).
+      inputs.set(other, state);
+      other.contentWindow?.postMessage({ cwRestore: state }, "*");
+    }
+  }
+
+  function saved(node) {
+    const tab = tabFor(node) || matchingWidget(node);
+    return tab?.fields ?? inputs.get(node);
+  }
+
+  return { sent, finished, show, mapReady, sourceMessage, remember, saved };
+})();

@@ -7,6 +7,21 @@
 // タブと開閉状態は会話ごとに、このページを開いている間だけ覚える。
 const chatPanelKey = () => CH.cur || CH.msgs;
 const chatPanels = new Map();
+
+// Only the desktop chat needs visual tabs. Defer these scripts until its
+// first log is drawn, in locale-before-renderer order.
+let visualLoading = false;
+function chpLoadVisual() {
+  if (visualLoading || typeof chatVisual !== "undefined") return;
+  visualLoading = true;
+  for (const src of ["js/locales/chat-visual.js", "js/features/chat-visual.js"]) {
+    const script = document.createElement("script");
+    script.async = false;
+    script.src = src;
+    script.onerror = () => { visualLoading = false; };
+    document.head.append(script);
+  }
+}
 let CHP = { tabs: [], cur: "", q: "", open: false };
 let chpOwner = chatPanelKey();
 let chpDrawerPanel = null;
@@ -75,6 +90,7 @@ function chpLabel(t) {
   if (t.kind === "changes") return tr("変更");
   if (t.kind === "follow") return tr("この応答の変更");
   if (t.kind === "weblib") return tr("ブックマークと履歴");
+  if (t.kind === "visual") return t.title;
   if (t.kind === "pictures") return tr("画像の比較");
   if (t.kind === "watch") return tr("AI の画面");
   if (t.kind === "term") return t.title || tr("ターミナル");
@@ -82,7 +98,7 @@ function chpLabel(t) {
   if (t.kind === "web") { if (t.title) return t.title; try { return new URL(t.url).host; } catch { return "Web"; } }
   return chpBase(t.path);
 }
-const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star", watch: "eye", pictures: "image" };
+const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star", watch: "eye", pictures: "image", visual: "split" };
 // サイドバーの項目（今日・カレンダーなど）を1つずつ。週／月のような中の切り替えは、開いた画面の上で選ぶ。
 // id はサイドバーの項目。開くのはその中で最後に見た画面（サイドバーと同じ）。会話の画面そのものは入れない
 function chpScreens() {
@@ -95,6 +111,7 @@ const chpScreen = (id) => chpScreens().find((x) => x.id === id);
 function chpDetect(m) {
   if (m.dataset.chp === "web") return { kind: "web", id: m.dataset.wid, url: m.dataset.url, title: m.dataset.title };
   if (m.dataset.chp === "term") return { kind: "term", id: m.dataset.term, title: m.dataset.title };
+  if (m.dataset.chp === "visual") return CHP.tabs.find(t => t.kind === "visual" && t.id === m.dataset.visualId);
   if (m.dataset.chp === "screen") return { kind: "screen", id: m.dataset.route, title: m.dataset.title };
   if (m.dataset.chp) return { kind: m.dataset.chp };
   if (m.classList.contains("chat-follow-panel")) return { kind: "follow" };
@@ -213,6 +230,7 @@ async function chpOpen(t, from, restoring = false) {
   if (t.kind === "follow") { if (!chatFollowShow(t.changes || chatFollowChanges.get(CH.msgs), true)) chpOpen({ kind: "changes" }, from); return; }
   if (t.kind === "web") { const W = t.id && WEBS.get(t.id); if (W?.info) { webRender(t.id, W.mode || "page", from); return; } const u = chatWebUrl(t.url); if (u) chatOpenWeb(u, "", from, t.id); return; }
   if (t.kind === "weblib") { webLibShow(from); return; }
+  if (t.kind === "visual") { chatVisual.show(t, from); return; }
   if (t.kind === "pictures") { chatPictures.show(t, from); return; }
   if (t.kind === "watch") { chatWatch.show(from); return; }
   if (t.kind === "term") { if (t.id) termShow(t.id, from); else termNew(chatDocCwd(), from); return; }
