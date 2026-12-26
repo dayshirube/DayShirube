@@ -491,6 +491,7 @@ const chatVisual = (() => {
       const current = i === tab.revision;
       return `<div class="visual-revision" role="group" aria-label="${esc(versionLabel(i))}" ${current ? 'aria-current="true"' : ""}>
         <span aria-hidden="true" class="visual-node${graph.route.has(i) ? " on-route" : ""}" style="left:${graph.x[i]}px"></span>
+        <div class="visual-preview" data-preview-index="${i}"></div>
         <div class="visual-lineage"><b data-version-label="${i}">${esc(versionTitle(tab, i))}</b>
           <small>${esc(i === 0 ? tr("初版") : tr("第{0}版から変更", { 0: v.parent + 1 }))}</small>
           <span class="visual-reason">${esc(v.changeReason || "")}</span></div>
@@ -508,7 +509,16 @@ const chatVisual = (() => {
     if (typeof chatVisualLibrary !== "undefined" && chatVisualLibrary.saveHistory) {
       box.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm" data-visual-save-history>${I.star}${esc(tr("履歴ごと保存"))}</button>`);
     }
-    box.ontoggle = () => { if (box.isConnected) tab.historyOpen = box.open; };
+    box.ontoggle = () => {
+      if (!box.isConnected) return;
+      tab.historyOpen = box.open;
+      if (box.open) {
+        for (const node of box.querySelectorAll(".visual-preview:empty")) {
+          const i = Number(node.dataset.previewIndex);
+          chatVisualPreview(node, i === tab.revision ? tab : tab.versions[i]);
+        }
+      }
+    };
     box.onclick = e => {
       const button = e.target.closest("button");
       if (!button) return;
@@ -613,6 +623,7 @@ const chatVisual = (() => {
     if (!tab || tab.lang !== "widget" || CW_SRC.get(frame) !== tab.src) return;
     tab.fields = state;
     if (tab !== visibleTab()) return;
+    drawer.querySelector(".visual-revision[aria-current] .visual-preview")?.updateFields?.(state);
     const other = side ? findSource(tab)?.closest(".cpv")?.querySelector("iframe.cw-frame")
       : drawer.querySelector(".visual-current iframe.cw-frame");
     if (other && CW_SRC.get(other) === tab.src) {

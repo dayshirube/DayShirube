@@ -214,6 +214,8 @@ Keep the first line, add your request and send it. Include any settings you want
 
 If the reply includes a suggested version name and reason, it appears above the new version. Choose **Accept suggestion** or choose **Edit** and then **Apply**. **Dismiss** leaves the revised view intact. **Save with history** excludes pending suggestions.
 
+Open **Version history** to see a preview beside each version in the branch diagram. Look for amounts or headcounts in tables and slider values in estimates, then choose **Compare** for a closer look. Maps show place names and galleries show captions.
+
 ![A suggested name and reason for version 4 with options to accept, edit or dismiss](images/chat-visual-suggestion.png)
 
 ## Mark an area and ask for a change

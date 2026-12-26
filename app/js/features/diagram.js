@@ -785,6 +785,9 @@
       }
       return box;
     }
+    static thumbnail(src) {
+      return draw(parse(src), document.createElement("div")).svg;
+    }
   }
   customElements.define("ds-diagram", DayDiagram);
 })();

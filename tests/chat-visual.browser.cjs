@@ -190,6 +190,13 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await side.getByText("¥63,000",{exact:true}).waitFor();
     assert.equal(await tab.getAttribute("data-visual-id"), originalId);
     assert.equal(await tabs.count(),8);
+    const historyToggle = tab.locator(".visual-history summary");
+    const preview = i => tab.locator(`[data-preview-index="${i}"]`);
+    await historyToggle.click();
+    await preview(1).locator(".visual-sample-values").waitFor();
+    assert.equal(await preview(1).locator(".visual-sample-values").innerText(),"70");
+    assert.equal(await preview(0).locator(".visual-sample-values").innerText(),"100");
+    assert.equal(await tab.locator(".visual-preview :is(iframe,button,input,script)").count(),0);
     await compare.click();
     await oldFrame.getByText("¥80,000",{exact:true}).waitFor();
     assert(await beforeView.locator("iframe").evaluate(f=>f.inert));
@@ -198,6 +205,9 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert((await beforeView.boundingBox()).x < (await currentView.boundingBox()).x);
     await side.locator("#qty").press("Home");
     await side.getByText("¥900",{exact:true}).waitFor();
+    await preview(1).getByText("1",{exact:true}).waitFor();
+    assert.equal(await preview(0).locator(".visual-sample-values").innerText(),"100");
+    await historyToggle.click();
     await oldFrame.getByText("¥80,000",{exact:true}).waitFor();
     await compare.click();
     assert.equal(await beforeView.count(),0);
@@ -382,6 +392,10 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
       await page.screenshot({path:process.env.HISTORY_SHOT+".png"});
     }
     await checkTree([0,0,2],[0,2,3]);
+    assert.deepEqual(await rows.locator(".visual-preview").evaluateAll(nodes =>
+      nodes.map(n => n.lastElementChild.lastElementChild.textContent)),["¥36,000","¥27,000","900","¥24,000"]);
+    assert(await preview(3).locator(".visual-sample-row:last-child span:last-child").evaluate(cell =>
+      cell.scrollWidth <= cell.clientWidth + 1));
     await page.setViewportSize({width:960,height:850});
     await page.evaluate(() => { document.documentElement.dataset.theme="dark"; });
     await checkTree([0,0,2],[0,2,3]);
@@ -415,6 +429,9 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await suggestion.count(),0);
     assert.equal(await rows.nth(1).locator(".visual-reason").textContent(),reason);
     await checkTree([0,0,2,1],[0,2,3]);
+    assert.equal(await rows.locator(".visual-preview").count(),5);
+    await preview(4).getByText("1200").waitFor();
+    await preview(3).getByText("¥36,000").waitFor();
     assert.equal(await tab.getAttribute("data-visual-id"),tableId);
     await buttons.nth(4).click();
     await ask.fill("Change B");
@@ -426,6 +443,30 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await compare.click();
     assert.equal(await currentView.locator(".visual-changed").innerText(),"3");
     assert.equal(await beforeView.locator(".visual-changed").innerText(),"2");
+    await historyToggle.click();
+    await preview(0).getByText("2").waitFor();
+    await preview(1).getByText("3").waitFor();
+    const samples = await page.evaluate(() => {
+      const sample = (lang,src) => {
+        const box = document.createElement("div");
+        chatVisualPreview(box,{lang,src:typeof src === "string" ? src : JSON.stringify(src),title:"Fallback"});
+        return box;
+      };
+      return [
+        !!sample("diagram","title Plan\nA : Today\nB : Review\nA -> B").querySelector("svg"),
+        !!sample("svg",'<svg xmlns="http://www.w3.org/2000/svg"/>').querySelector("img"),
+        sample("tsv","A\tB\n1\t2").lastChild.lastChild.textContent,
+        sample("map",{points:[{name:"Station",lat:35,lng:139}]}).textContent,
+        sample("compare",[{name:"Option A"}]).textContent,
+        sample("timeline",[{title:"Review"}]).textContent,
+        sample("stats",[{label:"Total",value:0}]).textContent,
+        sample("refs",[{title:"Report"}]).textContent,
+        sample("gallery",[{alt:"Photo",src:"https://example.com/image.png"}]).textContent,
+        sample("widget",'<div>Plan</div><input type="password" value="hidden"><textarea>private</textarea><script>bad()</script>').textContent,
+        sample("stats","bad").textContent
+      ];
+    });
+    assert.deepEqual(samples,[true,true,"2","Station","Option A","Review","Total · 0","Report","Photo","Plan","Fallback"]);
     await page.setViewportSize({width:790,height:850});
     assert(await buttons.last().isHidden());
     assert.deepEqual(errors,[]);
