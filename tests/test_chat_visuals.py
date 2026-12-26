@@ -41,6 +41,32 @@ class SavedViews(unittest.TestCase):
         self.assertEqual(kept["rows"], rows)
         self.assertNotIn("src", kept)
 
+    def test_history_with_a_restored_branch(self):
+        versions = [{"src": "a", "parent": None}, {"parent": 0}, {"src": "c", "parent": 0}]
+        key = self.save(lang="csv", src="b", revision=1, versions=versions)
+        stored = self.call("get", id=key)
+        self.assertEqual(stored["versions"], versions)
+        self.assertEqual(stored["revision"], 1)
+        entry, = self.call("list")["items"]
+        self.assertEqual(entry["count"], 3)
+        self.assertNotIn("versions", entry)
+        self.call("delete", id=key)
+        self.assertEqual(self.call("list")["items"], [])
+
+    def test_validate_every_revision(self):
+        for change in ({"parent": 1}, {"parent": False}, {"parent": -1}, {"lang": "map"},
+                       {"versions": []}, {"fields": [["password", "x"]]}):
+            with self.assertRaises(ValueError):
+                self.save(lang="widget", src="now", revision=0,
+                          versions=[{}, {"parent": 0, "src": "before", **change}])
+        for revision in (-1, 2, True, None):
+            with self.assertRaises(ValueError):
+                self.save(lang="csv", src="b", revision=revision, versions=[{}, {"parent": 0, "src": "a"}])
+        with self.assertRaisesRegex(ValueError, "too_large"):
+            self.save(lang="csv", src="b", revision=0,
+                      versions=[{}, {"src": "x" * chat_visuals.MAX_BYTES, "parent": 0}])
+        self.assertFalse(self.folder.exists())
+
     def test_reject_invalid_or_sensitive(self):
         for args in (dict(lang="secret", src="x"), dict(lang="table", rows=[[{}]]),
                      dict(lang="map", src="{}", view=[95, 10, 3]),

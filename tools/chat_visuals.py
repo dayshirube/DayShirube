@@ -40,7 +40,35 @@ def _snapshot(req):
     title, kind = req.get("title"), req.get("lang")
     if not isinstance(title, str) or not title.strip() or len(title) > 100 or not isinstance(kind, str) or kind not in KINDS:
         raise ValueError("invalid")
-    item = {"title": " ".join(title.split()), "lang": kind}
+    item = {"title": " ".join(title.split()), "lang": kind, **_content(req, kind)}
+    if "versions" in req or "revision" in req:
+        versions, revision = req.get("versions"), req.get("revision")
+        if (not isinstance(versions, list) or len(versions) < 2 or
+                type(revision) is not int or not 0 <= revision < len(versions)):
+            raise ValueError("invalid")
+        history = []
+        for index, row in enumerate(versions):
+            if not isinstance(row, dict) or "versions" in row or row.get("lang", kind) != kind:
+                raise ValueError("invalid")
+            parent = row.get("parent")
+            if index == 0:
+                if parent is not None:
+                    raise ValueError("invalid")
+            elif type(parent) is not int or not 0 <= parent < index:
+                raise ValueError("invalid")
+            # The current view stays at the top level so old readers can still display it.
+            if index == revision and row.keys() - {"parent"}:
+                raise ValueError("invalid")
+            content = {} if index == revision else _content(row, kind)
+            history.append(dict(content, parent=parent))
+        item.update(versions=history, revision=revision)
+    if item != secrets_vault.redact_record(item):
+        raise ValueError("sensitive")
+    return item
+
+
+def _content(req, kind):
+    item = {}
     if kind == "table":
         rows = req.get("rows")
         if not isinstance(rows, list) or not rows or not all(
@@ -65,8 +93,6 @@ def _snapshot(req):
         ) or abs(view[0]) > 90 or not 0 <= view[2] <= 30:
             raise ValueError("invalid")
         item["view"] = view
-    if item != secrets_vault.redact_record(item):
-        raise ValueError("sensitive")
     return item
 
 
@@ -104,7 +130,10 @@ def manage(data: Path, req: dict) -> dict:
                 item = _read(folder, path.stem)
             except (OSError, ValueError, RecursionError):
                 continue
-            items.append({k: item[k] for k in ("id", "title", "lang", "saved")})
+            entry = {k: item[k] for k in ("id", "title", "lang", "saved")}
+            if "versions" in item:
+                entry["count"] = len(item["versions"])
+            items.append(entry)
         return {"items": sorted(items, key=lambda row: row["saved"], reverse=True)}
     if action == "get":
         return _read(folder, req.get("id"))

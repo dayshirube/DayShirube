@@ -216,6 +216,7 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
       await ask.fill("Change it");
       await revise.click();
       await submit(response,ok);
+      assert.equal(await tab.locator(".visual-revision").count(),2);
       assert.equal(await undo.count(),0);
       assert.equal(await compare.count(),0);
       await side.getByText("¥80,000",{exact:true}).waitFor();
@@ -270,7 +271,46 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
       await page.mouse.move(550,820);
       await page.screenshot({path:process.env.COMPARE_SHOT+".png"});
     }
+    const historyBox = tab.locator(".visual-history");
+    const rows = historyBox.locator(".visual-revision");
+    const restore = i => historyBox.locator(`[data-version-restore="${i}"]`);
+    const diff = i => historyBox.locator(`[data-version-compare="${i}"]`);
+    await historyBox.locator("summary").click();
+    assert.equal(await rows.count(),3);
+    assert((await rows.first().innerText()).includes(L("第1版から変更","From version 1")));
+    await diff(1).click();
+    await beforeView.getByText(L("9月","September"),{exact:true}).waitFor();
+    await diff(0).click();
+    assert.equal(await beforeView.locator(".visual-changed").innerText(),"¥24,000");
+    await ask.fill(L("今月の人数を40人にして。","Change this month to 40 users."));
+    await revise.click();
+    await submit(L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 40人 |\n| 月額 | ¥20,000 | ¥36,000 |",
+      "| Item | Last month | This month |\n| --- | --- | --- |\n| Users | 25 | 40 |\n| Cost | ¥20,000 | ¥36,000 |"));
+    await currentView.getByText("¥36,000").waitFor();
+    assert.equal(await beforeView.count(),0);
+    assert.equal(await rows.count(),4);
+    if (!await historyBox.evaluate(el=>el.open)) await historyBox.locator("summary").click();
+    await diff(0).click();
+    assert.equal(await currentView.locator(".visual-changed").count(),2);
+    if (process.env.HISTORY_SHOT) {
+      await page.mouse.move(550,820);
+      await page.locator("#toast.show").waitFor({state:"hidden"});
+      await page.screenshot({path:process.env.HISTORY_SHOT+".png"});
+    }
     await undo.click();
+    await currentView.getByText("¥27,000").waitFor();
+    await undo.click();
+    await currentView.getByText("¥24,000").waitFor();
+    assert.equal(await undo.count(),0);
+    await diff(3).click();
+    await beforeView.getByText("¥36,000").waitFor();
+    await restore(1).click();
+    await currentView.getByText(L("9月","September"),{exact:true}).waitFor();
+    assert.equal(await beforeView.count(),0);
+    await restore(3).click();
+    await currentView.getByText("¥36,000").waitFor();
+    assert.equal(await rows.count(),4);
+    assert.equal(await tab.getAttribute("data-visual-id"),tableId);
     await buttons.nth(4).click();
     await ask.fill("Change B");
     await revise.click();

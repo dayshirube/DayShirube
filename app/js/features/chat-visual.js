@@ -93,7 +93,7 @@ const chatVisual = (() => {
       });
     const draft = CHP.visualDraft;
     const text = draft && ta.value.startsWith(draft.prefix) ? ta.value.slice(draft.prefix.length).trimStart() : ta.value;
-    CHP.visualDraft = { tab, prefix, message: tab.message, position: tab.position };
+    CHP.visualDraft = { tab, prefix, message: tab.message, position: tab.position, revision: tab.revision };
     ta.value = prefix + "\n" + text;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     ta.focus();
@@ -119,7 +119,7 @@ const chatVisual = (() => {
     const { panel, draft } = request, { tab } = draft;
     if (panel.visualDraft === draft) delete panel.visualDraft;
     if (!event.ok || event.stopped || !panel.tabs.includes(tab) ||
-        tab.message !== draft.message || tab.position !== draft.position) return;
+        tab.message !== draft.message || tab.position !== draft.position || tab.revision !== draft.revision) return;
     const answer = run.msgs.slice(run.msgs.indexOf(user) + 1).findLast(m => m.role === "assistant" && m.text?.trim());
     if (!answer || cwFenceOpen(answer.text)) return unchanged(panel);
     // The typewriter may still be running, or the conversation may be hidden.
@@ -150,20 +150,41 @@ const chatVisual = (() => {
     const target = matches[0], wrap = target.closest(".cpv, .visual-table");
     const { src, table } = blockInfo(target);
     if (!src.trim() || wrap.querySelector(".cpv-err,.dg-error")) return unchanged(panel);
-    const previous = { ...tab };
-    delete previous.previous;
-    Object.assign(tab, { message: index, position: buttons.indexOf(target), src,
-      table: table?.cloneNode(true), fields: undefined, map: undefined, left: 0, previous,
-      title: titleOf(wrap, tab.lang) });
+    // Appending after a restore creates another branch, preserving every later version.
+    tab.versions ??= [];
+    tab.revision ??= 0;
+    capture(tab);
+    tab.versions.push({ lang: tab.lang, message: index, position: buttons.indexOf(target), src,
+      table: table?.cloneNode(true), fields: undefined, map: undefined, left: 0,
+      title: titleOf(wrap, tab.lang), parent: tab.revision });
+    activate(tab, tab.versions.length - 1);
     if (panel === CHP && tab === visibleTab() && drawer.classList.contains("open")) chpOpen(tab, target);
   }
 
-  function undo(tab) {
-    if (!tab?.previous) return;
-    Object.assign(tab, tab.previous);
-    delete tab.previous;
+  // Keep only view data. Never copy the tab's history, pending requests or live frames.
+  function capture(tab) {
+    const { lang, title, message, position, src, table, fields, map, left, parent } = tab;
+    tab.versions[tab.revision] = { lang, title, message, position, src, table, fields, map, left, parent };
+  }
+
+  function activate(tab, revision) {
+    const version = tab.versions[revision];
+    Object.assign(tab, version);
+    tab.revision = revision;
+    tab.previous = tab.versions[version.parent];
     delete tab.expected;
+    delete tab.comparison;
+  }
+
+  function restoreVersion(tab, revision) {
+    if (!tab?.versions?.[revision] || tab.revision === revision) return;
+    capture(tab);
+    activate(tab, revision);
     chpOpen(tab, findSource(tab));
+  }
+
+  function undo(tab) {
+    if (tab?.previous) restoreVersion(tab, tab.parent);
   }
 
   // A reply may arrive as a new row, or gain its previews after syntax
@@ -241,10 +262,11 @@ const chatVisual = (() => {
     </div>`);
     root.insertAdjacentHTML("beforeend", '<div class="visual-pair"><div class="visual-current"></div></div>');
     renderCurrent(root.querySelector(".visual-current"), tab, back);
-    if (tab.previous) {
+    if (tab.versions) {
+      mountHistory(root, tab);
       const toggle = root.querySelector("[data-visual-compare]");
-      toggle.onclick = () => setComparison(root, tab, !comparing.has(tab.previous));
-      if (comparing.has(tab.previous)) setComparison(root, tab, true);
+      if (toggle) toggle.onclick = () => setComparison(root, tab, tab.comparison == null ? tab.parent : null);
+      if (tab.comparison != null) setComparison(root, tab, tab.comparison);
     }
     drawer.scrollTop = 0;
   }
@@ -321,20 +343,72 @@ const chatVisual = (() => {
     pair.before(note);
   }
 
-  // Key the open state to this particular revision. A new reply or undo ends it.
-  const comparing = new WeakSet();
-  function setComparison(root, tab, on) {
+  const versionLabel = index => tr("第{0}版", { 0: index + 1 });
+
+  function mountHistory(root, tab) {
+    const box = document.createElement("details");
+    box.className = "visual-history";
+    box.open = !!tab.historyOpen;
+    const rows = tab.versions.map((v, i) => {
+      const current = i === tab.revision;
+      return `<div class="visual-revision" role="group" aria-label="${esc(versionLabel(i))}" ${current ? 'aria-current="true"' : ""}>
+        <b>${esc(versionLabel(i))}</b>
+        <small>${esc(i === 0 ? tr("初版") : tr("第{0}版から変更", { 0: v.parent + 1 }))}</small>
+        ${current ? `<strong>${esc(tr("表示中"))}</strong>` :
+          `<button type="button" class="btn sm" data-version-compare="${i}" aria-pressed="false">${esc(tr("比較"))}</button>
+           <button type="button" class="btn sm" data-version-restore="${i}">${esc(tr("この版を開く"))}</button>`}
+      </div>`;
+    });
+    box.innerHTML = `<summary>${esc(tr("変更履歴 · {0}", { 0: tab.versions.length }))}<span>${esc(versionLabel(tab.revision))}</span></summary>
+      <div class="visual-revisions">${rows.reverse().join("")}</div>`;
+    if (typeof chatVisualLibrary !== "undefined" && chatVisualLibrary.saveHistory) {
+      box.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm" data-visual-save-history>${I.star}${esc(tr("履歴ごと保存"))}</button>`);
+    }
+    box.ontoggle = () => { if (box.isConnected) tab.historyOpen = box.open; };
+    box.onclick = e => {
+      const button = e.target.closest("button");
+      if (!button) return;
+      const {versionCompare, versionRestore} = button.dataset;
+      if (versionCompare != null) {
+        const index = Number(versionCompare);
+        setComparison(root, tab, tab.comparison === index ? null : index);
+      } else if (versionRestore != null) {
+        tab.historyOpen = true;
+        restoreVersion(tab, Number(versionRestore));
+      } else if (button.hasAttribute("data-visual-save-history")) {
+        capture(tab);
+        chatVisualLibrary.saveHistory(tab, button);
+      }
+    };
+    root.querySelector(".visual-pair").before(box);
+  }
+
+  function setComparison(root, tab, index) {
     const pair = root.querySelector(".visual-pair");
     const button = root.querySelector("[data-visual-compare]");
-    button.setAttribute("aria-pressed", String(on));
-    button.querySelector("span").textContent = tr(on ? "比較を閉じる" : "変更前と比較");
+    const on = index != null;
+    if (button) {
+      button.setAttribute("aria-pressed", String(on));
+      button.querySelector("span").textContent = tr(on ? "比較を閉じる" : "変更前と比較");
+    }
+    for (const pick of root.querySelectorAll("[data-version-compare]")) {
+      const active = Number(pick.dataset.versionCompare) === index;
+      pick.setAttribute("aria-pressed", String(active));
+      pick.textContent = tr(active ? "比較を閉じる" : "比較");
+    }
+    if (pair.querySelector(".visual-before")) {
+      pair.querySelector(".visual-before").remove();
+      pair.querySelector(".visual-caption")?.remove();
+      root.querySelector(".visual-diff-note")?.remove();
+      for (const cell of pair.querySelectorAll(".visual-changed")) cell.classList.remove("visual-changed");
+    }
+    tab.comparison = index;
     if (on) {
-      comparing.add(tab.previous);
       const before = document.createElement("div");
       before.className = "visual-before";
       pair.prepend(before);
       // Keep history frozen even when a map moves or a widget posts control values.
-      const copy = { ...tab.previous };
+      const copy = { ...tab.versions[index] };
       views.set(before, copy);
       if (copy.table) before.append(copy.table.cloneNode(true));
       else renderBlock(before, copy, true);
@@ -344,16 +418,12 @@ const chatVisual = (() => {
       for (const el of pair.children) {
         const label = document.createElement("div");
         label.className = "visual-caption";
-        label.textContent = tr(el === before ? (tab.lang === "widget" ? "変更前（閲覧のみ）" : "変更前") : "変更後");
+        const old = el === before;
+        const caption = old ? (tab.lang === "widget" ? tr("比較対象（閲覧のみ）") : tr("比較対象")) : tr("表示中");
+        label.textContent = versionLabel(old ? index : tab.revision) + " · " + caption;
         el.prepend(label);
       }
       if (["table", "csv", "tsv"].includes(tab.lang)) markChanges(pair);
-    } else {
-      comparing.delete(tab.previous);
-      pair.querySelector(".visual-before").remove();
-      pair.querySelector(".visual-caption").remove();
-      root.querySelector(".visual-diff-note")?.remove();
-      for (const cell of pair.querySelectorAll(".visual-changed")) cell.classList.remove("visual-changed");
     }
     for (const box of pair.querySelectorAll(".cmap-box")) box.cmap?.invalidateSize();
   }

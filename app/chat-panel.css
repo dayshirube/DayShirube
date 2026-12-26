@@ -178,6 +178,15 @@ body:has(#drawer.dock.open [data-chp="visual"]) .view[data-route="chat"] {
 .visual-current .visual-caption { color: var(--accent); }
 .visual-current .visual-caption::after { background: var(--accent-soft); }
 .visual-actions [data-visual-compare][aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.visual-history { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
+.visual-history > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; padding: 10px 12px; }
+.visual-history > summary::-webkit-details-marker { display: none; }
+.visual-history > summary span { margin-inline-start: auto; color: var(--accent); }
+.visual-revisions { max-height: min(32vh, 260px); overflow: auto; }
+.visual-revision { padding: 8px 12px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.visual-revision small { color: var(--ink-2); margin-inline-end: auto; font-size: 12px; }
+.visual-revision[aria-current], .visual-revision button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.visual-history > button { margin: 8px 12px; }
 .visual-diff-note { margin-top: 12px; }
 .visual-pair .visual-changed { background: var(--accent-soft); box-shadow: inset 0 -2px var(--accent); }
 .visual-before .visual-changed { background: color-mix(in srgb, var(--serious) 10%, var(--surface)); box-shadow: inset 0 -2px var(--serious); }
