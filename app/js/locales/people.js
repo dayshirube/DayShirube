@@ -1,5 +1,6 @@
 // People screen (views/people*.js). Japanese labels, followed by English and the eight translation columns.
 for (const [key, [en, ...rest]] of Object.entries({
+  "部署ごとに囲む": ["Group by department", "按部门分框", "依部門分框", "부서별로 묶기", "Nhóm theo phòng ban", "Agrupar por departamento", "Agrupar por departamento", "Nach Abteilung gruppieren", "Regrouper par service"],
   "部下の編集画面で直属の上司を選べます。": ["Edit a person to select their direct managers.", "编辑成员以选择直属上级。", "編輯成員以選擇直屬主管。", "구성원을 편집하여 직속 상사를 선택하세요.", "Chỉnh sửa thành viên để chọn quản lý trực tiếp.", "Edita a una persona para elegir sus superiores directos.", "Edite a pessoa para selecionar seus gestores diretos.", "Wähle beim Bearbeiten einer Person ihre direkten Führungskräfte aus.", "Modifiez une personne pour choisir ses responsables directs."],
   "上司・部下": ["Reporting lines", "上下级", "上下級", "보고 관계", "Quan hệ báo cáo", "Jerarquía", "Hierarquia", "Berichtswege", "Liens hiérarchiques"],
   "直属の上司": ["Direct manager", "直属上级", "直屬主管", "직속 상사", "Quản lý trực tiếp", "Superior directo", "Gestor direto", "Direkte Führungskraft", "Responsable direct"],

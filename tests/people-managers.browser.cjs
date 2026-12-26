@@ -80,7 +80,24 @@ const origin = process.argv[4] || "http://127.0.0.1:8976";
     assert.match(await page.locator("button[data-pm-peer='高橋さん']").innerText(), /直属の部下/);
     await page.locator("[data-pm-view=network]").click();
     await page.locator("[data-pm-color]").selectOption("team");
+    const frames = page.locator("[data-net-frames]");
+    const lanes = page.locator(".pn-lane");
     const verify = async () => {
+      assert.equal(await lanes.count(), 4);
+      const issues = await lanes.evaluateAll(elements => elements.flatMap(lane => {
+        const bounds = lane.getBoundingClientRect();
+        const title = lane.querySelector("strong");
+        const members = PEOPLE.filter(p => p.team === title.textContent);
+        if (members.length !== Number(lane.querySelector("span").textContent)) return [title.textContent];
+        return members.flatMap(person => {
+          const node = document.querySelector('[data-net-node="' + person.key + '"]');
+          const box = node.getBoundingClientRect();
+          const gaps = [box.left - bounds.left, bounds.right - box.right,
+            box.top - title.getBoundingClientRect().bottom, bounds.bottom - box.bottom];
+          return Math.min(...gaps) < 0 ? [person.key + " / gaps: " + gaps.join(", ")] : [];
+        });
+      }));
+      assert.deepEqual(issues, []);
       assert.equal(await page.locator("g.pn-reporting").count(), 8);
       assert.equal(await page.locator(".pn-direction").count(), 8);
       assert.equal(await page.locator(".pn-member.alone").count(), 1);
@@ -90,7 +107,20 @@ const origin = process.argv[4] || "http://127.0.0.1:8976";
     await verify();
     await page.locator("[data-pm-color]").blur();
     await shot("ja");
+    await page.locator("[data-net-select]").selectOption("高橋さん");
+    await page.locator("[data-net-zoom='1']").click();
+    await verify();
+    await frames.uncheck();
+    assert.equal(await lanes.count(), 0);
+    assert.equal(await page.locator(".pn-direction").count(), 8);
+    assert.equal(await page.locator("[data-net-select]").inputValue(), "高橋さん");
+    await frames.check();
+    await verify();
+    await page.locator("[data-net-zoom='0']").click();
+    await page.locator("[data-net-select]").selectOption("");
     await kind.selectOption("");
+    assert.equal(await frames.count(), 0);
+    assert.equal(await lanes.count(), 0);
     assert.equal(await page.locator(".pn-direction").count(), 8);
     assert.equal(await page.locator('g[data-net-a="田中さん"][data-net-b="山本さん"]').count(), 1);
     await kind.selectOption("manager");
@@ -98,15 +128,32 @@ const origin = process.argv[4] || "http://127.0.0.1:8976";
     await verify();
     await shot("en");
     await page.setViewportSize({width:390,height:844});
+    // The container query switches the canvas height and recalculates member sizes.
+    await page.waitForFunction(() => document.querySelector(".pn-scroll").offsetHeight === 420);
     await verify();
     await page.locator(".pn-scroll").evaluate(el => el.scrollIntoView({block:"center"}));
     await shot("narrow");
     assert.ok(await page.locator(".pm-map").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.emulateMedia({ colorScheme:"dark" });
+    await page.locator("[data-pm-color]").selectOption("person");
+    await page.evaluate(() => {
+      const people = [{name:"A", team:"  Research & <Design> "}, {name:"B", managers:["A"]},
+        {name:"C", team:"Research & <Design>"}, {name:"D", team:"  "}];
+      apply({...D, people}, false);
+    });
+    assert.equal(await lanes.count(), 2);
+    assert.equal(await page.locator(".pn-lane.unassigned span").textContent(), "2");
+    assert.equal(await page.locator(".pn-lane:not(.unassigned) strong").textContent(), "Research & <Design>");
+    assert.equal(await page.locator(".pn-direction").count(), 1);
+    await page.locator(".pn-scroll").evaluate(el => el.scrollIntoView({block:"center"}));
+    await shot("mixed");
     await page.evaluate(() => {
       const people = [{name:"A", managers:["B"]},{name:"B", managers:["A"]},{name:"C", managers:["unknown","C"]}];
       apply({...D, people}, false);
     });
     assert.equal(await page.locator(".pn-direction").count(), 0);
+    assert.equal(await frames.count(), 0);
+    assert.equal(await lanes.count(), 0);
     assert.equal(await page.locator(".pn-member.alone").count(), 3);
     assert.deepEqual(errors, []);
     console.log("Direct managers: save, reload, reverse links, cycles, levels, selection and narrow display passed");

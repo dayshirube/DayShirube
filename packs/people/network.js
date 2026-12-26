@@ -29,7 +29,7 @@ function peopleNetworkGraph(index, list, kind) {
 
 // Only direct links between visible people enter this layout. Place a person
 // below all their managers, and keep people without visible links separate.
-function peopleReportingLayout(nodes) {
+function peopleReportingLayout(nodes, framed) {
   const rows = [], alone = [], queue = [];
   for (const n of nodes) {
     n.level = 0;
@@ -44,6 +44,7 @@ function peopleReportingLayout(nodes) {
       if (--other.pending === 0) queue.push(other);
     }
   }
+  if (framed) return peopleDepartmentLayout(rows, alone);
   const cols = Math.ceil(Math.sqrt(nodes.length * 1.6));
   for (let i = 0; i < alone.length; i += cols) rows.push(alone.slice(i, i + cols));
   const width = Math.max(3, ...rows.map(row => row.length + .3));
@@ -53,6 +54,49 @@ function peopleReportingLayout(nodes) {
     n.y = 50 + (i - (rows.length - 1) / 2) * 100 / height;
   }));
   return { width, height };
+}
+
+// Keep reporting levels aligned across departments. Order the lanes by the
+// average horizontal position in the ungrouped tree to limit crossings.
+function peopleDepartmentLayout(rows, alone) {
+  const teams = new Map();
+  const place = (n, level, pos) => {
+    const key = String(n.person.team ?? "").trim();
+    if (!teams.has(key)) teams.set(key, { key, count:0, sum:0, levels:new Map(), alone:[] });
+    const team = teams.get(key);
+    team.count++;
+    if (level == null) { team.alone.push(n); return; }
+    team.sum += pos;
+    if (!team.levels.has(level)) team.levels.set(level, []);
+    team.levels.get(level).push(n);
+  };
+  rows.forEach((row, i) => row.forEach((n, j) => place(n, i, (j + .5) / row.length)));
+  alone.forEach(n => place(n));
+  const lanes = [...teams.values()];
+  let width = 0, depth = rows.length;
+  for (const lane of lanes) {
+    const linked = lane.count - lane.alone.length;
+    lane.order = linked ? lane.sum / linked : 2;
+    const cols = Math.ceil(Math.sqrt(lane.alone.length));
+    for (let i = 0; i < lane.alone.length; i += cols) {
+      lane.levels.set(rows.length + i / cols, lane.alone.slice(i, i + cols));
+    }
+    if (cols) depth = Math.max(depth, rows.length + Math.ceil(lane.alone.length / cols));
+    lane.span = Math.max(...[...lane.levels.values()].map(row => row.length)) + .35;
+    width += lane.span;
+  }
+  const height = Math.max(2, depth) + .65;
+  let offset = 0;
+  for (const lane of lanes.sort((a, b) => a.order - b.order)) {
+    lane.left = 100 * offset / width;
+    lane.width = 100 * lane.span / width;
+    for (const [level, row] of lane.levels) row.forEach((n, i) => {
+      n.x = lane.left + lane.width / 2 + (i - (row.length - 1) / 2) * 100 / width;
+      n.y = 50 + (level - (depth - 1) / 2 + .24) * 100 / height;
+    });
+    offset += lane.span;
+  }
+  return { width: Math.max(2, width), height, lanes };
 }
 
 // Stable placement: seed from the busiest member, pull shared records together,
@@ -124,9 +168,18 @@ function peopleNetwork(index, list, modes, filter, note) {
   const { nodes, edges } = peopleNetworkGraph(index, list, s.kind);
   const active = nodes.find(n => n.person.key === s.highlight);
   if (!active) s.highlight = "";
-  const { width, height } = s.kind === "manager" ? peopleReportingLayout(nodes) : peopleNetworkLayout(nodes);
+  const canFrame = s.kind === "manager" && list.some(p => String(p.team ?? "").trim());
+  const framed = canFrame && s.frames !== false;
+  const { width, height, lanes = [] } = s.kind === "manager" ? peopleReportingLayout(nodes, framed) : peopleNetworkLayout(nodes);
   const isolated = nodes.filter(n => !n.peers.size).length;
   const colors = peopleMapColors(list, isolated > 0);
+  const frames = lanes.map(lane => {
+    const label = esc(lane.key || tr("所属未設定"));
+    const color = colors.teamColors?.get(lane.key)?.color || "var(--ink-2)";
+    return `<div class="pn-lane${lane.key ? "" : " unassigned"}" style="left:${lane.left}%;width:${lane.width}%;--lane:${color}">
+      <div><strong title="${label}">${label}</strong><span>${lane.count}</span></div></div>`;
+  }).join("");
+  const toggle = canFrame ? `<label class="pn-toggle"><input type="checkbox" data-net-frames ${framed ? "checked" : ""}>${tr("部署ごとに囲む")}</label>` : "";
   const zoom = s.zoom || 1;
   const member = n => {
     const on = n === active;
@@ -162,13 +215,14 @@ function peopleNetwork(index, list, modes, filter, note) {
   const summary = tr("{0}人・{1}組・共通の記録なし {2}人", {0:nodes.length, 1:edges.length, 2:isolated});
   const zoomBtn = (icon, title, value, disabled) => `<button class="btn sm" aria-label="${title}" title="${title}" data-net-zoom="${value}" ${disabled ? "disabled" : ""}>${icon}</button>`;
   return `<section class="panel pm-map pn-map">
-    <div class="pm-tools">${modes}${filter}<label>${tr("メンバー")}<select data-net-select><option value="">${tr("全員")}</option>${choices}</select></label>${colors.control}</div>
+    <div class="pm-tools">${modes}${filter}<label>${tr("メンバー")}<select data-net-select><option value="">${tr("全員")}</option>${choices}</select></label>${colors.control}${toggle}</div>
     ${colors.legend}
     <div class="pn-bar"><b>${summary}</b>${arrows.length ? `<span class="pn-key">${tr("上司 → 部下")}</span>` : ""}<div>
       ${zoomBtn(I.minus, tr("縮小"), -1, zoom <= 1)}
       ${zoomBtn(I.expand, tr("全体表示"), 0, zoom === 1)}
       ${zoomBtn(I.plus, tr("拡大"), 1, zoom >= 16)}</div></div>
     <div class="pn-scroll"><div class="pn-plane" style="width:${zoom * 100}%;height:${zoom * 100}%;--cols:${width};--rows:${height}">
+      ${frames}
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" class="${active ? "focused" : ""}">
         ${backdrop.length ? `<path class="pn-backdrop" d="${backdrop.join("")}"/>` : ""}${paths.join("")}${hot.join("")}</svg>
       ${arrows.join("")}${nodes.map(member).join("")}</div></div>
@@ -190,6 +244,10 @@ function peopleNetworkSelect(key, zoom, focus) {
 }
 
 document.addEventListener("change", e => {
+  if (e.target.matches("[data-net-frames]")) {
+    PEOPLE_MAP.frames = e.target.checked;
+    peopleNetworkSelect(PEOPLE_MAP.highlight, PEOPLE_MAP.zoom || 1, "[data-net-frames]");
+  }
   if (e.target.matches("[data-net-select]")) peopleNetworkSelect(e.target.value, PEOPLE_MAP.zoom || 1, "[data-net-select]");
 });
 document.addEventListener("click", e => {

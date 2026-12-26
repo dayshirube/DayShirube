@@ -10,7 +10,9 @@ Edit the person who reports to a manager. Under **Direct managers (select all th
 
 Clear the project filter. In **Connections**, choose **Everyone’s network** and set **Shared records** to **Reporting lines**. Arrows point from managers to their direct reports.
 
-![Jordan reports to both Lee and Robin (sample data)](images/people-managers.png)
+**Group by department** draws a frame for each **Team** and counts the people currently shown. People without a team appear in a dashed frame. If nobody has a team, the frames are hidden. Arrows still connect people across departments.
+
+![Jordan in Planning reports to Lee in Design and Robin in Planning (sample data)](images/people-managers.png)
 
 ### If I close a chat, does AI remember what we said yesterday?
 

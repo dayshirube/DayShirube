@@ -117,7 +117,7 @@ function peopleMapColors(visible, isolated = false) {
     const style = g ? `data-pm-swatch="${g.i}" style="background:${g.color}"` : `style="--h:${hue(x.key)}"`;
     return `<span class="avatar" aria-hidden="true" ${style}>${initials(x.name)}</span><b>${esc(x.name)}</b>`;
   };
-  return { control, legend, label, face };
+  return { control, legend, label, face, teamColors: mode === "team" ? groups : null };
 }
 function peopleMap(index, list) {
   const s = PEOPLE_MAP;
