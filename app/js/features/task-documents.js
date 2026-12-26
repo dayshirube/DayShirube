@@ -160,8 +160,7 @@ export const taskDocuments = (() => {
     bar.querySelector("[data-related-tasks]").onclick = async () => {
       const dialog = document.createElement("dialog");
       dialog.className = "ask wide";
-      dialog.innerHTML = `<h3>${tr("関連タスク")}</h3><div class="sub" style="overflow-wrap:anywhere">${esc(path.split("/").pop())}</div><div role="status">${tr("読み込み中…")}</div><button class="btn sm" type="button">${tr("閉じる")}</button>`;
-      dialog.querySelector("button").onclick = () => dialog.close();
+      dialog.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("関連タスク")}</h3>${closeBtn("data-close", { cls: "", escKey: true, submit: true })}</header><div class="sub" style="overflow-wrap:anywhere">${esc(path.split("/").pop())}</div><div role="status">${tr("読み込み中…")}</div></form>`;
       dialog.onclose = () => dialog.remove();
       dialog.onkeydown = e => e.stopPropagation();
       document.body.append(dialog);
