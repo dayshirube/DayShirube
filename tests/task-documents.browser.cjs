@@ -148,6 +148,49 @@ const launchChromium = require("./browser-launch.cjs");
     await suggested.locator('[data-ref-state="pin"]').click();
     await slot.locator('[data-ref-path$="/note-4.md"] [data-ref-state=""]').waitFor();
     assert.equal(await suggested.count(), 0);
+    const weak = page.waitForResponse(r => r.url().includes("/api/task-document-suggestions?") && r.url().includes("word=loose"));
+    await page.evaluate(() => {
+      const t = {...BY_ID["MISC-902"], id:"MISC-903", title:"Loose topic"};
+      TASKS.push(t); BY_ID[t.id] = t;
+      openTask(t.id);
+    });
+    const bodyPick = picks.locator('[data-ref-path$="/README.md"]');
+    const result = await (await weak).json();
+    assert.ok(result.hits.some(h => h.path.endsWith("/loose.md")));
+    assert.ok(!result.hits.some(h => h.path.endsWith("/README.md")));
+    await page.evaluate(() => {
+      BY_ID["MISC-903"].title = "Loose old topic";
+      openTask("MISC-903");
+    });
+    await bodyPick.waitFor();
+    assert.match(await bodyPick.innerText(), /本文の一致.*old-topic/s);
+    assert.match(await picks.locator("[data-ref-path]").first().getAttribute("data-ref-path"), /loose\.md$/);
+    assert.equal(await picks.locator("[data-ref-path]").count(), 2);
+    await bodyPick.locator('[data-ref-state="hide"]').click();
+    await bodyPick.waitFor({state:"detached"});
+    await slot.locator("details summary").last().click();
+    await slot.locator('details [data-ref-state=""]').click();
+    await bodyPick.waitFor();
+    if (process.env.TASK_RECOMMENDATION_SHOTS) {
+      const path = await bodyPick.getAttribute("data-ref-path");
+      for (const lang of ["en","ja"]) {
+        const ja = lang === "ja";
+        const snippet = ja ? "棚卸しの前日までに、倉庫ごとの担当者を決めます。" : "Assign a lead for each warehouse before the inventory count.";
+        const url = "**/api/task-document-suggestions?*";
+        await page.route(url, route => route.fulfill({json:{hits:[{path, snippet}]}}));
+        await page.evaluate(ja => {
+          setUiLanguage(ja ? "ja" : "en");
+          DOCS.list.find(d => d.path.endsWith("/README.md")).title = ja ? "月末の作業手順" : "Month-end procedures";
+          DOCS.list = DOCS.list.slice();
+          const t = {...BY_ID["MISC-903"], id:"MISC-904", title:ja ? "倉庫の棚卸し" : "Warehouse inventory"};
+          TASKS.push(t); BY_ID[t.id] = t;
+          openTask(t.id);
+        }, ja);
+        await picks.getByText(snippet, {exact:false}).waitFor();
+        await picks.screenshot({path:"app/guide/"+lang+"/images/task-body-match.png"});
+        await page.unroute(url);
+      }
+    }
     await page.evaluate(() => { D.packs = []; openTask(testTask); });
     assert.equal(await slot.count(), 0);
     assert.deepEqual(errors, []);

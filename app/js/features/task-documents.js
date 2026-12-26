@@ -1,6 +1,6 @@
 /* PC task references. Only the document catalog can authorize a displayed path. */
 import "../locales/task-documents.js";
-import { recommendDocuments } from "./document-recommendations.js";
+import { recommendDocuments, bodyQuery, bodyMatches } from "./document-recommendations.js";
 
 export const taskDocuments = (() => {
   const enabled = () => SERVED && D?.packs?.some(p => p.enabled && p.routes?.includes("docs"));
@@ -131,11 +131,14 @@ export const taskDocuments = (() => {
     let db;
     try { db = await catalog(); } catch { return; }
     if (!container.isConnected || !enabled()) return;
+    let revision = 0;
     const paint = () => {
+      const version = ++revision;
       const rows = collect(t, db);
       const visible = rows.filter(r => r.state !== "hide");
       const hidden = rows.filter(r => r.state === "hide");
-      const suggestions = recommendDocuments(t, db.paths, TASKS, history, new Set(rows.map(r => r.doc.path)));
+      const excluded = new Set(rows.map(r => r.doc.path));
+      const suggestions = recommendDocuments(t, db.paths, TASKS, history, excluded);
       for (const [path, entry] of records(t.id)) {
         const doc = db.paths.get(path);
         if (entry.state === "hide" && doc && !hidden.some(r => r.doc.path === path))
@@ -148,13 +151,26 @@ export const taskDocuments = (() => {
         ${state === "hide" ? button("", "再表示") : state === "pin" ? button("", "固定を解除") : button("pin", "資料を固定") + button("hide", "資料を隠す")}</div>`;
       const extra = (list, label) => list.length ? `<details><summary>${esc(tr(label))} (${list.length})</summary>${list.map(row).join("")}</details>` : "";
       container.innerHTML = rows.length || hidden.length ? `<section class="d-sec"><h4>${I.file}${tr("関連資料")}</h4>${visible.slice(0,3).map(row).join("")}${extra(visible.slice(3),"もっと見る")}${extra(hidden,"非表示")}</section>` : "";
+      const append = cards => {
+        const section = container.querySelector("[data-document-suggestions]");
+        if (section) section.insertAdjacentHTML("beforeend", cards.join(""));
+        else container.insertAdjacentHTML("beforeend", `<section class="d-sec" data-document-suggestions><h4>${I.file}${tr("おすすめの資料")}</h4>${cards.join("")}</section>`);
+      };
       if (suggestions.length) {
         const cards = suggestions.map(({doc, words, used}) => row({doc, hint: [
           words.length ? tr("共通の言葉　{words}", {words:words.slice(0,3).join(" · ")}) : "",
           used ? tr("似たタスクで使用") : ""
         ].filter(Boolean).join(" · ")}));
-        container.insertAdjacentHTML("beforeend", `<section class="d-sec" data-document-suggestions><h4>${I.file}${tr("おすすめの資料")}</h4>${cards.join("")}</section>`);
+        append(cards);
       }
+      if (suggestions.length >= 3) return;
+      const query = bodyQuery(t);
+      if (!query) return;
+      apiGetAnswer("/api/task-document-suggestions?" + query).then(({hits}) => {
+        if (version !== revision || !container.isConnected || !enabled()) return;
+        const extra = bodyMatches(t, db.paths, history, excluded, suggestions, hits);
+        if (extra.length) append(extra.map(({doc, snippet}) => row({doc, hint:tr("本文の一致　{text}", {text:snippet})})));
+      }).catch(() => {}); // Keep existing links and suggestions available.
     };
     container.onclick = async e => {
       if (!e.target.closest("[data-doc]")) e.stopPropagation();

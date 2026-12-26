@@ -88,3 +88,29 @@ export function recommendDocuments(task, paths, tasks, history, excluded) {
       return true;
     }).slice(0,3);
 }
+
+// The original list stays in place even when the search is slow or unavailable.
+export function bodyQuery(task) {
+  if (!task.project.id || !segmenter) return null;
+  const words = [...terms(task.title)].filter(w => w.length <= 64).slice(0, 24);
+  if (!words.length) return null;
+  const params = new URLSearchParams({project:task.project.id});
+  for (const word of words) params.append("word", word);
+  return params;
+}
+
+export function bodyMatches(task, paths, history, excluded, original, hits) {
+  const seen = new Set(original.map(r => normalize(r.doc.title || r.doc.rel)));
+  const blocked = new Set([...excluded, ...original.map(r => r.doc.path)]);
+  const extra = [];
+  for (const {path, snippet} of hits) {
+    if (original.length + extra.length >= 3) break;
+    const doc = paths.get(path);
+    if (!doc || doc.project !== task.project.id || blocked.has(path) || !snippet || history[task.id]?.[path]?.state) continue;
+    const title = normalize(doc.title || doc.rel);
+    if (seen.has(title)) continue;
+    seen.add(title);
+    extra.push({doc, snippet});
+  }
+  return extra;
+}

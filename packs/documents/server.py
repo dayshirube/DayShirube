@@ -60,4 +60,12 @@ def task_documents_sync(req):
     return {"history": history}
 
 
-pack_register("documents", post={"/api/task-documents": task_documents_sync})
+def task_document_suggestions(query):
+    import document_suggestions
+    project = (query.get("project") or [""])[0]
+    words = query.get("word") or []
+    return {"hits": document_suggestions.search(docs_cached(60)["list"], project, words, _doc_text)}
+
+
+pack_register("documents", get={"/api/task-document-suggestions": task_document_suggestions},
+              post={"/api/task-documents": task_documents_sync})
