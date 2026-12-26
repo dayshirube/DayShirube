@@ -75,7 +75,8 @@ def fetch_bootstrapper() -> Path:
 
 def checksum(installer: Path) -> Path:
     checksum_file = installer.with_suffix(".exe.sha256")
-    checksum_file.write_text(f"{hashlib.sha256(installer.read_bytes()).hexdigest()}  {installer.name}\n", encoding="ascii")
+    # Bytes, not text: Windows would write CRLF, and sha256sum --check then looks for a file name that ends in \r
+    checksum_file.write_bytes(f"{hashlib.sha256(installer.read_bytes()).hexdigest()}  {installer.name}\n".encode("ascii"))
     return checksum_file
 
 
