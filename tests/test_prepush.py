@@ -55,10 +55,10 @@ class Prepush(unittest.TestCase):
         self.assertIn("b.md:1", hits[0])
 
     def test_only_reserved_hosts_pass_as_example_addresses(self):
-        for address in ("user@host.example.org", "a@b.c.example.com", "example.org@127.0.0.1"):
+        for address in ("user@host.example.org", "a@b.c.example.com", "example.org@127.0.0.1", "user@git.example"):
             self.assertTrue(prepush.SAFE_EMAIL.search(address), address)
         # Joined here so that this check does not find them in this file.
-        for name, host in (("real", "notexample.org"), ("real", "example.org.corp.test"), ("real", "my-example.com"),
+        for name, host in (("real", "notexample.org"), ("real", "example.org.corp.test"), ("real", "my-example.com"), ("real", "corp.my-example"), ("real", "git.example.test"),
                            ("real", "127.0.0.1"), ("example.org", "127.0.0.10"), ("example.org", "corp.test")):
             self.assertFalse(prepush.SAFE_EMAIL.search(f"{name}@{host}"), (name, host))
 
