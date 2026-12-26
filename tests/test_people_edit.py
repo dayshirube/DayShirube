@@ -77,6 +77,27 @@ class PeopleEditTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 people_edit.add_person(self.data, {"name": name})
 
+    def test_direct_managers_are_explicit_and_can_be_cleared(self):
+        people_edit.add_person(self.data, {"name": "高橋さん", "managers": ["山本さん", "鈴木さん", "山本さん"]})
+        self.assertEqual(self.person(3)["managers"], ["山本さん", "鈴木さん"])
+        people_edit.update_person(self.data, "高橋さん", {"role": "部長"})
+        self.assertEqual(self.person(3)["managers"], ["山本さん", "鈴木さん"])
+        people_edit.update_person(self.data, "高橋さん", {"managers": []})
+        self.assertNotIn("managers", self.person(3))
+        self.assertNotIn("managers", self.person(0))
+
+    def test_reject_unknown_self_and_transitive_manager_cycles_before_writing(self):
+        people_edit.update_person(self.data, "田中さん", {"managers": ["山本さん", "鈴木さん"]})
+        people_edit.update_person(self.data, "山本さん", {"managers": ["鈴木さん"]})
+        before = self.text()
+        for name in ("田中さん", "山本さん", "鈴木さん", "unknown", "Tanaka"):
+            with self.assertRaises(ValueError):
+                people_edit.update_person(self.data, "鈴木さん", {"managers": [name], "team": "invalid"})
+        for name in ("unknown", "高橋さん"):
+            with self.assertRaises(ValueError):
+                people_edit.add_person(self.data, {"name": "高橋さん", "managers": [name]})
+        self.assertEqual(self.text(), before)
+
     def test_add_to_the_empty_template(self):
         shutil.copy(CORE / "template" / "workspace" / "data" / "people.yaml", self.data / "people.yaml")
         people_edit.add_person(self.data, {"name": "田中さん", "relation": "同期"})

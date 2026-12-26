@@ -152,3 +152,11 @@ button.pm-reason { color:var(--accent); }
 .pm-unlinked i { border:1.5px dashed var(--ink-2); }
 .pm-map .pm-match .avatar { outline:3px solid var(--ink); outline-offset:3px; }
 .pm-map .pm-match b { text-decoration:underline; text-underline-offset:2px; }
+
+/* Direct reporting relationships */
+.ps-reports { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:10px; font-size:calc(13px * var(--fs,1)); }
+.ps-reports b { color:var(--ink-2); margin-inline-end:4px; }
+.ps-reports button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.ps-managers { min-width:0; padding:8px 10px; border:1px solid var(--line); border-radius:10px; }
+.ps-managers legend { padding:0 4px; font-size:calc(13px * var(--fs,1)); color:var(--ink-2); }
+.ps-managers .ps-checks { max-height:115px; overflow:auto; overflow-wrap:anywhere; }

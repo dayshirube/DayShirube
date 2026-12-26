@@ -4,6 +4,14 @@ First, just tell the chat what’s wrong. AI will look into it.
 
 ## Common questions
 
+### Why don’t I see reporting lines in People?
+
+Edit the person who reports to a manager. Under **Direct managers (select all that apply)**, select one or more people and save. Each manager’s card now lists the person as a direct report. Change or clear the selection when the person moves teams. Job titles and project reporting contacts don’t create reporting lines.
+
+Clear the project filter. In **Connections**, choose **Everyone’s network** and set **Shared records** to **Reporting lines**. Arrows point from managers to their direct reports.
+
+![Jordan reports to both Lee and Robin (sample data)](images/people-managers.png)
+
 ### If I close a chat, does AI remember what we said yesterday?
 
 It doesn’t remember the chat itself. Tasks, records and plans stay, and it reads those to continue. For anything important, say “record this.”

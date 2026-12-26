@@ -1,5 +1,11 @@
 // People screen (views/people*.js). Japanese labels, followed by English and the eight translation columns.
 for (const [key, [en, ...rest]] of Object.entries({
+  "部下の編集画面で直属の上司を選べます。": ["Edit a person to select their direct managers.", "编辑成员以选择直属上级。", "編輯成員以選擇直屬主管。", "구성원을 편집하여 직속 상사를 선택하세요.", "Chỉnh sửa thành viên để chọn quản lý trực tiếp.", "Edita a una persona para elegir sus superiores directos.", "Edite a pessoa para selecionar seus gestores diretos.", "Wähle beim Bearbeiten einer Person ihre direkten Führungskräfte aus.", "Modifiez une personne pour choisir ses responsables directs."],
+  "上司・部下": ["Reporting lines", "上下级", "上下級", "보고 관계", "Quan hệ báo cáo", "Jerarquía", "Hierarquia", "Berichtswege", "Liens hiérarchiques"],
+  "直属の上司": ["Direct manager", "直属上级", "直屬主管", "직속 상사", "Quản lý trực tiếp", "Superior directo", "Gestor direto", "Direkte Führungskraft", "Responsable direct"],
+  "直属の部下": ["Direct report", "直属下级", "直屬部屬", "직속 부하", "Nhân viên trực thuộc", "Subordinado directo", "Subordinado direto", "Direkt unterstellt", "Subordonné direct"],
+  "直属の上司（複数可）": ["Direct managers (select all that apply)", "直属上级（可多选）", "直屬主管（可複選）", "직속 상사 (복수 선택)", "Quản lý trực tiếp (chọn nhiều)", "Superiores directos (selección múltiple)", "Gestores diretos (vários)", "Direkte Führungskräfte (Mehrfachauswahl)", "Responsables directs (choix multiples)"],
+  "上司 → 部下": ["Manager → direct report", "上级 → 下级", "主管 → 部屬", "상사 → 부하", "Quản lý → Nhân viên", "Superior → subordinado", "Gestor → subordinado", "Führungskraft → Mitarbeiter", "Responsable → subordonné"],
   "色分け": ["Color by", "着色方式", "著色方式", "색상 기준", "Tô màu theo", "Colorear por", "Colorir por", "Farbe nach", "Couleur par"],
   "個人": ["Person", "个人", "個人", "개인", "Cá nhân", "Persona", "Pessoa", "Person", "Personne"],
   "組織・拠点": ["Organization / location", "组织或地点", "組織或據點", "조직・거점", "Tổ chức / địa điểm", "Organización o sede", "Organização ou local", "Organisation / Standort", "Organisation ou site"],

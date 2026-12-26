@@ -21,7 +21,7 @@ import onboarding_edit
 KINDS = {"meet": "会った", "call": "電話", "message": "メッセージ", "other": "その他"}
 CIRCLES = ("work", "side", "private")
 TEXT_FIELDS = {"org": 40, "team": 60, "role": 200, "relation": 200, "notes": 1000}
-LIST_FIELDS = {"aliases": 60, "handles": 300, "report_for": 300}
+LIST_FIELDS = {"managers": 40, "aliases": 60, "handles": 300, "report_for": 300}
 NOTE_MAX = 1000
 HEADER = "# 人と話した記録（1行に1件）。画面のメンバーの「話したことを残す」と tasks.py contact が書く\n"
 
@@ -153,6 +153,33 @@ def _same(a, b) -> bool:
     return a == b or _as_list(a) == _as_list(b)
 
 
+def _validate_managers(people: list[dict], key: str, fields: dict) -> None:
+    """Resolve direct managers by roster key only, before writing even a new person."""
+    if "managers" not in fields:
+        return
+    roster: dict[str, list[dict]] = {}
+    for person in people:
+        if isinstance(person, dict):
+            roster.setdefault(person_key(person.get("name")), []).append(person)
+    managers = list(dict.fromkeys(map(person_key, fields["managers"])))
+    seen = set()
+    stack = managers.copy()
+    while stack:
+        name = stack.pop()
+        if name == key:
+            raise ValueError("自分自身や部下を上司にはできません")
+        if name in seen:
+            continue
+        seen.add(name)
+        matches = roster.get(name, [])
+        if not name or len(matches) != 1:
+            if name in managers:
+                raise ValueError("上司はメンバーから一人に特定できる名前で選んでください")
+            continue
+        stack.extend(map(person_key, _as_list(matches[0].get("managers"))))
+    fields["managers"] = managers
+
+
 def update_person(data: Path, key: str, req: dict) -> list[str]:
     """Rewrite only the changed fields of one person. Returns the changed field names."""
     fields = clean_fields(req)
@@ -164,6 +191,7 @@ def update_person(data: Path, key: str, req: dict) -> list[str]:
     if len(at) != 1:
         raise ValueError("その人は people.yaml に見つかりません（名前が重複しているか、変わっています）")
     old = people[at[0]]
+    _validate_managers(people, person_key(key), fields)
     change = {k: v for k, v in fields.items() if not _same(old.get(k), v)}
     if not change:
         return []
@@ -217,6 +245,7 @@ def add_person(data: Path, req: dict) -> str:
     if any(key in [person_key(x.get("name")), *map(str, _as_list(x.get("aliases")))] for x in _people(data)):
         raise ValueError(f"「{key}」はもういます")
     fields = clean_fields(req)   # validate before the first write
+    _validate_managers(_people(data), key, fields)
     onboarding_edit.add_person(data, {"name": name})
     update_person(data, name, fields)
     return key

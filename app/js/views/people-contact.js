@@ -130,6 +130,35 @@ function followupHistory(x, j) {
   });
 }
 
+// Ignore ambiguous names and cyclic links even in a hand-edited roster.
+// A project report recipient or a job title is not a supervisor.
+function peopleHierarchy() {
+  const roster = new Map(), direct = new Map();
+  for (const x of PEOPLE) if (x.key) roster.set(x.key, roster.has(x.key) ? null : x);
+  for (const x of PEOPLE) {
+    const keys = new Set(asNames(x.managers).map(pkey));
+    direct.set(x, roster.get(x.key) === x ? [...keys].map(k => roster.get(k)).filter(Boolean) : []);
+  }
+  function reaches(person, target) {
+    const stack = [person], seen = new Set();
+    while (stack.length) {
+      const x = stack.pop();
+      if (x === target) return true;
+      if (seen.has(x)) continue;
+      seen.add(x);
+      stack.push(...direct.get(x));
+    }
+    return false;
+  }
+  const managers = new Map(), reports = new Map(PEOPLE.map(x => [x, []]));
+  for (const [person, parents] of direct) {
+    const valid = parents.filter(m => !reaches(m, person));
+    managers.set(person, valid);
+    for (const manager of valid) reports.get(manager).push(person);
+  }
+  return { managers, reports, roster, reaches };
+}
+
 // Index groups rather than every pair. Even a large team costs one entry per member.
 // Resolve names before filtering: hiding one of two namesakes must not resolve an ambiguity.
 function peopleMapIndex() {
@@ -153,6 +182,12 @@ function peopleMapIndex() {
   }
   // Other sources have no project attribution.
   if (state.proj.size) return byMember;
+  for (const [report, managers] of peopleHierarchy().managers) for (const manager of managers) {
+    const record = { kind: "manager", manager, report, people: new Set([manager, report]),
+      label: manager.name + " → " + report.name };
+    byMember.get(manager).unshift(record);
+    byMember.get(report).unshift(record);
+  }
   const teams = new Map();
   for (const x of PEOPLE) {
     const team = String(x.team || "").trim();

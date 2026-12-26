@@ -50,6 +50,13 @@ function profileHtml(x) {
     ${x.notes ? `<h5>${tr("メモ")}</h5><div class="d-wait">${esc(x.notes)}</div>` : ""}`;
 }
 
+function personReportingLines(x) {
+  const { managers, reports } = peopleHierarchy();
+  const row = (label, people) => !people.length ? "" : `<div class="ps-reports"><b>${tr(label)}</b>
+    ${people.map(p => `<button type="button" class="btn sm" data-person="${esc(p.key)}">${esc(p.name)}</button>`).join("")}</div>`;
+  return row("直属の上司", managers.get(x)) + row("直属の部下", reports.get(x));
+}
+
 function openPerson(key, keep = false) {
   const x = PERSON[key];
   if (!x) {
@@ -60,6 +67,7 @@ function openPerson(key, keep = false) {
   const quiet = !contactsOf(x).length && !relatedWork(x).length;
   openDrawer(`
     <div class="ps-head">${avatar(x.name, "xl")}<div><h2 class="d-title">${esc(x.name)}</h2>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div></div>
+    ${personReportingLines(x)}
     <div class="ps-when">
       <div class="${nm ? "is-next" : ""}"><small>${tr("次に会う")}</small><b>${nm ? `${+nm.d === +TODAY ? tr("今日") : mdw(nm.d)}${nm.m.time ? ` ${esc(String(nm.m.time).split("-")[0])}` : ""}` : tr("予定なし")}</b>${nm ? `<span>${esc(nm.m.title)}</span>` : ""}</div>
       <div><small>${tr("最後")}</small><b>${contactAgo(last)}</b>${last ? `<span>${mdw(last)}</span>` : ""}</div>
@@ -127,6 +135,18 @@ const talkDialog = (x) => pplDialog(`<h3>${tr("{0}と話したこと", { 0: esc(
   ${askActions(tr("残す"))}`,
   (f) => ({ date: f.date.value, note: f.note.value.trim(), kind: $("[data-talk-kind].on", f)?.dataset.talkKind || "meet" }), "note");
 
+function managerChoices(x) {
+  const { roster, reaches } = peopleHierarchy();
+  const chosen = new Set(asNames(x?.managers).map(pkey));
+  const available = [...roster.values()].filter(p => p && (!x || !reaches(p, x)));
+  const labels = new Map(available.map(p => [p.key, p.name]));
+  const keys = [...new Set([...chosen, ...labels.keys()])];
+  if (!keys.length) return "";
+  return `<fieldset class="ps-managers"><legend>${tr("直属の上司（複数可）")}</legend><div class="ps-checks">
+    ${keys.map(k => `<label class="docs-check"><input type="checkbox" name="managers" value="${esc(k)}" ${chosen.has(k) ? "checked" : ""}>${esc(labels.get(k) || k + " · " + tr("要確認"))}</label>`).join("")}
+  </div></fieldset>`;
+}
+
 function personDialog(x, name = "") {
   const v = x || {}, text = (k, label, ph = "") => `<label>${label}<input name="${k}" value="${esc(v[k] || "")}" placeholder="${ph}"></label>`;
   const lines = (k, label) => `<label>${label}<textarea name="${k}" rows="2">${esc((v[k] || []).join("\n"))}</textarea></label>`;
@@ -138,6 +158,7 @@ function personDialog(x, name = "") {
     <details class="ps-more" ${x ? "open" : ""}><summary>${tr("くわしく")}</summary><div class="ps-fields">
       <div class="row2">${text("team", tr("チーム"))}${text("role", tr("役割"))}</div>
       ${orgs.length ? `<label>${tr("拠点")}<select name="org"><option value=""></option>${orgs.map(([k, o]) => `<option value="${esc(k)}" ${k === v.org ? "selected" : ""}>${esc(o?.label || k)}</option>`).join("")}</select></label>` : ""}
+      ${managerChoices(x)}
       ${lines("handles", tr("担当・していること（1行に1つ）"))}
       ${lines("report_for", tr("いつも話すこと（1行に1つ）"))}
       ${lines("aliases", tr("別の呼び方（1行に1つ）"))}
@@ -147,6 +168,8 @@ function personDialog(x, name = "") {
       const out = { circles: [...f.querySelectorAll("[name=circles]:checked")].map((c) => c.value) };
       for (const k of ["name", "relation", "team", "role", "org", "notes"]) if (f.elements[k]) out[k] = f.elements[k].value.trim();
       for (const k of ["handles", "report_for", "aliases"]) out[k] = f.elements[k].value.split("\n").map((l) => l.trim()).filter(Boolean);
+      const inputs = [...f.querySelectorAll("[name=managers]")];
+      if (inputs.some(c => c.checked !== c.defaultChecked)) out.managers = inputs.filter(c => c.checked).map(c => c.value);
       return out;
     }, x ? "relation" : "name");
 }

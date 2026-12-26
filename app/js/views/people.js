@@ -121,11 +121,11 @@ function peopleMapColors(visible, isolated = false) {
 }
 function peopleMap(index, list) {
   const s = PEOPLE_MAP;
-  const kinds = { task: "タスク", project: "大枠", team: "チーム", meeting: "会議・予定", talk: "話したこと" };
+  const kinds = { manager: "上司・部下", task: "タスク", project: "大枠", team: "チーム", meeting: "会議・予定", talk: "話したこと" };
   const available = state.proj.size ? ["task", "project"] : Object.keys(kinds);
   if (!available.includes(s.kind)) s.kind = "";
   const option = (val, label, selected) => `<option value="${esc(val)}"${selected ? " selected" : ""}>${esc(label)}</option>`;
-  const note = state.proj.size ? tr("選んだ大枠とそのタスクだけを表示します。") : tr("会議と会話は直近90日分です。");
+  const note = s.kind === "manager" ? tr("部下の編集画面で直属の上司を選べます。") : state.proj.size ? tr("選んだ大枠とそのタスクだけを表示します。") : tr("会議と会話は直近90日分です。");
   const modes = typeof peopleNetwork === "function" ? segBar("data-pm-view",
     [["person", tr("1人を中心に")], ["network", tr("全員のネットワーク")]],
     s.network ? "network" : "person", { label: tr("表示"), cls: "pm-views" }) : "";
@@ -163,22 +163,27 @@ function peopleMap(index, list) {
     return `<g class="${pair === link ? "selected" : ""}" data-pm-peer="${esc(link.other.key)}">
       <line ${line}/><line class="pm-hit" ${line}/></g>`;
   }).join("");
+  const role = link => {
+    const r = link.reasons[0];
+    return r.kind === "manager" ? tr(r.manager === center ? "直属の部下" : "直属の上司") : tr(kinds[r.kind]);
+  };
   const nodes = batch.map((link, i) => {
     const [x, y] = positions[i];
-    return `<button class="pm-node" data-pm-peer="${esc(link.other.key)}" aria-pressed="${pair === link}" title="${esc(colors.label(link.other))}" aria-label="${esc(colors.label(link.other))} · ${tr(kinds[link.reasons[0].kind])}"
-      style="left:${x}%;top:${y}%">${colors.face(link.other)}<small>${tr(kinds[link.reasons[0].kind])}${link.reasons.length > 1 ? " +" + (link.reasons.length - 1) : ""}</small></button>`;
+    return `<button class="pm-node" data-pm-peer="${esc(link.other.key)}" aria-pressed="${pair === link}" title="${esc(colors.label(link.other))}" aria-label="${esc(colors.label(link.other))} · ${role(link)}"
+      style="left:${x}%;top:${y}%">${colors.face(link.other)}<small>${role(link)}${link.reasons.length > 1 ? " +" + (link.reasons.length - 1) : ""}</small></button>`;
   }).join("");
   const diagram = `<div class="pm-canvas">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${edges}</svg>
     <button class="pm-node pm-root" data-person="${esc(center.key)}" title="${esc(colors.label(center))}" aria-label="${esc(colors.label(center))}">${colors.face(center)}</button>${nodes}</div>`;
   const reason = r => {
+    if (r.kind === "manager") return `<div class="pm-reason"><small>${tr("上司 → 部下")}</small><span>${esc(r.label)}</span></div>`;
     const text = `<small>${tr(kinds[r.kind])}</small><span>${esc(r.label)}</span>`;
     const attr = r.kind === "task" ? "data-open-task" : "data-open-proj";
     return r.id ? `<button class="pm-reason" ${attr}="${esc(r.id)}">${text}${I.arrow}</button>` : `<div class="pm-reason">${text}</div>`;
   };
   const person = x => `<button data-person="${esc(x.key)}">${esc(x.name)}</button>`;
   const details = pair ? `<section class="pm-detail" aria-live="polite">
-    <h3>${person(center)} <span>↔</span> ${person(pair.other)}</h3>
+    <h3>${person(center)} <span>${pair.reasons[0].kind !== "manager" ? "↔" : pair.reasons[0].manager === center ? "→" : "←"}</span> ${person(pair.other)}</h3>
     <button class="btn sm" data-pm-move="${esc(pair.other.key)}">${tr("この人を中心にする")}</button>
     <div class="pm-records">${pair.reasons.map(reason).join("")}</div></section>` :
     `<div class="pm-detail">${DSUI.empty({ icon: I.users, title: tr("共通の記録がありません"), body: tr("中心の人や絞り込みを変えてみてください。") })}</div>`;
