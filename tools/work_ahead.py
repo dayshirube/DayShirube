@@ -10,6 +10,7 @@ import autonomy as core
 import work_discovery as discovery
 import work_ideas as ideas
 import work_execution as execution
+import work_files
 
 AUTOMATIC = ("discover", "idea")
 
@@ -114,9 +115,12 @@ def editor(path, req, view, now, paused):
                 raise ValueError(core.STALE)
             docs = view["documents"]
             if action == "file_list":
-                return dict(files=docs.choices())
+                return dict(files=docs.choices(), sourceLimit=work_files.SOURCE_LIMIT)
             if action == "file_preview":
-                return docs.preview(req.get("mode"), req.get("path"))
+                preview = docs.preview(req.get("mode"), req.get("path"))
+                if "sources" in req:
+                    preview["sources"] = docs.sources(preview["file"], req["sources"], checked=False)
+                return preview
             result = docs.review(entry.get("execution", {}), req)
             if action == "review_file":
                 return result

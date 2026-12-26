@@ -70,11 +70,25 @@ with tempfile.TemporaryDirectory() as directory:
     import work_office
     (docs / "survey.xlsx").write_bytes(work_office.create(".xlsx", "Topic\tRating\nDemo\t4"))
 
+    (docs / "feedback.docx").write_bytes(work_office.create(".docx", "More time for practice" if english else "体験時間を増やしたい"))
+    (docs / "agenda.pptx").write_bytes(work_office.create(".pptx", "# Demo\nTrial" if english else "# 実演\n体験"))
+
     def simulate_model(job):
         if job.rule["kind"] == "execution":
             if job.source["payload"].get("document"):
                 document = job.source["payload"]["document"]
                 original = document["original"]
+                sources = job.source["payload"].get("sources")
+                if sources:
+                    assert document == dict(mode="new", format="Word", original="")
+                    assert [item["format"] for item in sources] == ["Word","Excel","PowerPoint"]
+                    assert "S1.B2:n\t4" in sources[1]["text"]
+                    if not job.source["payload"]["instructions"]:
+                        return json.dumps(dict(state="needs_input", output="",
+                                               remaining="Who will read it?" if english else "読者は誰ですか？"))
+                    text = ("# Demo report\nRating: 4 [2]. Allow more time for practice [1][3]." if english else
+                            "# 実演レポート\n評価は4です [2]。体験時間を増やす案があります [1][3]。")
+                    return json.dumps(dict(state="delivered",output=text,remaining=""))
                 if document["format"] in ("Excel", "Word", "PowerPoint"):
                     output = ("Topic\tQuestion\tRating\nDemo\tWhat stood out?\t5\nTrial\tWhat would you try?\t4" if english else
                               "テーマ\t質問\t評価\n実演\t印象に残った点は？\t5\n体験\t試してみたい機能は？\t4")

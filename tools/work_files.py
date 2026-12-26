@@ -17,8 +17,15 @@ import work_office as office
 INVALID = "編集できる資料を選ぶか、新しいファイル名を指定してください。"
 CHANGED = "資料が変わりました。読み直すか、別名で保存してください。"
 UNSAFE = "秘密・リンク・HTMLを含まない8,000文字以内のUTF-8の資料を選んでください。"
+SOURCE_LIMIT = 5
+SOURCE_ERROR = "参照資料は重複のない、本文のある資料を5件まで選んでください。"
 LIMIT = 8000
 EXTENSIONS = {".md", ".markdown", ".txt", *office.FORMATS}
+
+
+def format_name(path):
+    ext = Path(path).suffix.lower()
+    return office.FORMATS.get(ext, "text" if ext == ".txt" else "Markdown")
 
 
 def active_content(text):
@@ -118,6 +125,44 @@ class Documents:
             raise ValueError(CHANGED)
         return preview["original"]
 
+    def sources(self, destination, items, *, checked):
+        """Read the selected inputs in order. Only checked descriptors can be queued."""
+        if (not isinstance(destination, dict) or destination.get("mode") != "new"
+                or not isinstance(items, list) or not 1 <= len(items) <= SOURCE_LIMIT):
+            raise ValueError(SOURCE_ERROR)
+        seen = set()
+        sources = []
+        for item in items:
+            if checked and (not isinstance(item, dict) or item.get("mode") != "edit"):
+                raise ValueError(SOURCE_ERROR)
+            path = item.get("path") if checked else item
+            if not isinstance(path, str) or path in seen:
+                raise ValueError(SOURCE_ERROR)
+            current = self.preview("edit", path)
+            if checked and item != current["file"]:
+                raise ValueError(CHANGED)
+            if not current["original"].strip():
+                raise ValueError(SOURCE_ERROR)
+            seen.add(path)
+            sources.append(current)
+        return sources
+
+    def source_versions(self, sources, destination):
+        """Check freshness for review without displaying any unconfirmed replacement text."""
+        versions = []
+        for source in sources:
+            name = source["path"]
+            if destination["mode"] != "new" or destination["path"].casefold() == name.casefold():
+                raise ValueError(INVALID)
+            try:
+                p = self.target("edit", name)
+                limit = office.MAX_BYTES if p.suffix.lower() in office.FORMATS else 4 * LIMIT
+                with p.open("rb") as stream:
+                    versions.append(hashlib.sha256(stream.read(limit+1)).hexdigest())
+            except (OSError, RuntimeError, ValueError):
+                versions.append(None)
+        return versions
+
     def review(self, record, req):
         if record.get("state") not in ("delivered", "handoff") or record.get("saved"):
             raise ValueError(core.STALE)
@@ -143,8 +188,14 @@ class Documents:
                 office.validate(dict(format=office.FORMATS[ext], mode="new"), new)
         elif ext != ".txt" or old.endswith("\n"):
             new = new.rstrip("\n") + "\n"
-        proof = core.stamp([file, new, record["token"]])
+        sources = record.get("sources", [])
+        versions = self.source_versions(sources, file)
+        proof = core.stamp([file, new, record["token"], versions])
         if req["action"] == "review_file":
+            if sources:
+                changed = [i for i, (src, version) in enumerate(zip(sources, versions), 1)
+                           if src["version"] != version]
+                return dict(file=file, preview=proof, output=new, changes=[], changedSources=changed)
             if ext in office.FORMATS and file["mode"]=="edit":
                 before, after = office.values(old), office.values(new)
                 changes = [dict(ref=k.removesuffix(":n"), before=v, after=after[k])

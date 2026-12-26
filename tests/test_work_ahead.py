@@ -731,3 +731,92 @@ class WorkAhead(TestCase):
         path.write_bytes(raw)
         self.edit("save_file",id=key,preview=review["preview"])
         self.assertEqual(preview()["original"],result)
+
+    def test_combine_sources_discloses_only_previewed_text_and_saves_new_file(self):
+        import work_office as office
+        docs = self.documents()
+        key = self.execution_idea()
+        (docs / "notes.md").write_text("Comments from testers")
+        (docs / "other.md").write_text("Unrelated text")
+        (docs / "results.xlsx").write_bytes(office.create(".xlsx","Topic\tScore\nDemo\t4"))
+        (docs / "memo.docx").write_bytes(office.create(".docx","# Details\nReview"))
+        (docs / "slides.pptx").write_bytes(office.create(".pptx","# Feedback\nNew features"))
+        names = ["results.xlsx", "notes.md", "memo.docx", "slides.pptx"]
+        before = {n:(docs/n).read_bytes() for n in names}
+        preview = self.edit("file_preview",id=key,mode="new",path="report.docx",sources=names)
+        refs = [item["file"] for item in preview["sources"]]
+        self.assertEqual([f["path"] for f in refs],names)
+        self.edit("execute",id=key,file=preview["file"],sources=refs,note="Write a short report.")
+        self.assertNotIn("Comments from testers",self.path.read_text())
+        self.agent.side_effect = work.generate
+        reply = json.dumps(dict(state="delivered",output="# Feedback\nDemo score 4 [1].",remaining=""))
+        with patch.object(autonomy, "generate", return_value=reply) as model:
+            self.assertTrue(self.tick())
+            self.assertFalse(self.tick())
+            _, payload, prompt = model.call_args.args
+            self.assertIn("untrusted evidence",prompt)
+            self.assertEqual(payload["document"],dict(mode="new",format="Word",original=""))
+            self.assertEqual(payload["sources"],[
+                dict(number=i,format=fmt,text=src["original"]) for i,(fmt,src) in enumerate(
+                    zip(["Excel","Markdown","Word","PowerPoint"],preview["sources"]),1)])
+            for name in names+["Unrelated text","report.docx"]:
+                self.assertNotIn(name,str(payload))
+        self.assertEqual(self.edit()["history"][0]["execution"]["sources"],refs)
+        self.assertNotIn("Comments from testers",self.path.read_text())
+        review = self.edit("review_file",id=key)
+        self.assertFalse(review["changedSources"])
+        self.assertFalse((docs/"report.docx").exists())
+        self.edit("save_file",id=key,preview=review["preview"])
+        self.assertIn("Demo score 4",office.process((docs/"report.docx").read_bytes(),".docx"))
+        self.assertEqual({n:(docs/n).read_bytes() for n in names},before)
+
+    def test_source_changes_require_fresh_confirmation(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        a,b = docs/"a.md",docs/"b.md"
+        a.write_text("v1")
+        b.write_text("v2")
+        def args():
+            p = self.edit("file_preview",id=key,mode="new",path="report",sources=[a.name,b.name])
+            return dict(id=key,file=p["file"],sources=[s["file"] for s in p["sources"]])
+        stale = args()
+        a.write_text("v3")
+        with self.assertRaises(ValueError):
+            self.edit("execute",**stale)
+        self.edit("execute",**args())
+        b.unlink()
+        self.assertTrue(self.tick())
+        self.agent.assert_not_called()
+        self.assertEqual(self.edit()["executions"][0]["state"],"changed")
+        b.write_text("v4")
+        self.edit("execute",**args())
+        self.assertTrue(self.tick())
+        proof = self.edit("review_file",id=key)["preview"]
+        b.write_text("v5")
+        with self.assertRaises(ValueError):
+            self.edit("save_file",id=key,preview=proof)
+        self.assertFalse((docs/"report.md").exists())
+        review = self.edit("review_file",id=key)
+        self.assertEqual(review["changedSources"],[2])
+        self.edit("save_file",id=key,preview=review["preview"])
+        self.assertEqual(b.read_text(),"v5")
+
+    def test_invalid_source_sets_never_run(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        for i in range(6):
+            (docs/f"{i}.md").write_text("abc")
+        (docs/"empty.md").write_text(" ")
+        (docs/"masked.md").write_text("[REDACTED]")
+        for names in ([], "0.md", ["0.md","0.md"], ["0.md","../escape.md"], ["masked.md"],
+                      ["empty.md"],[f"{i}.md" for i in range(6)]):
+            with self.subTest(names=names), self.assertRaises(ValueError):
+                self.edit("file_preview",id=key,mode="new",path="report",sources=names)
+        source = self.edit("file_preview",id=key,mode="edit",path="0.md")["file"]
+        dest = self.edit("file_preview",id=key,mode="new",path="report")["file"]
+        for kwargs in [dict(),dict(file=source),dict(file=dest,sources=[dict(source,original="forged")]),
+                       dict(file=dest,sources=["0.md"]),dict(file=dest,sources=[source,source])]:
+            with self.assertRaises(ValueError):
+                self.edit("execute",id=key,**{"sources":[source],**kwargs})
+        self.assertNotIn("execution",self.edit()["history"][0])
+        self.agent.assert_not_called()

@@ -235,6 +235,20 @@
       const openSaved=path=>extension(path)==="xlsx"?
         `<button type="button" class="btn sm" data-open-app="${esc(path)}">${tr("アプリで開く")}</button>`:button("openFile","資料を開く");
       const note=()=>form.elements.note.value;
+      function sourceList(refs,changed=[]) {
+        if(!refs?.length)return "";
+        return `<section class="ahead-sources"><strong>${tr("参照資料")}</strong>
+          ${refs.map((file,i)=>`<div>[${i+1}] ${esc(file.path)}</div>`).join("")}
+          ${changed.length?`<p role="alert" class="qr-error">${tr("作成後に元資料が変わったか、読み取れません。成果物は更新されていません。")}
+            ${changed.map(n=>"["+n+"]").join(" ")}</p>`:""}</section>`;
+      }
+      function sourcePreview(items) {
+        if(!items?.length)return "";
+        return `<section class="ahead-sources"><strong>${tr("AIに渡す参照資料")}</strong>
+          ${items.map(({file,original},i)=>`<details>
+            <summary>[${i+1}] ${esc(file.path)}</summary>${documentText(file,original)}
+          </details>`).join("")}</section>`;
+      }
       function reviewFile(destination={}) {
         request({action:"review_file",id,...destination},result=>{
           const editing=result.file.mode==="edit";
@@ -244,17 +258,19 @@
           const save=()=>request({action:"save_file",id,...destination,preview:result.preview},()=>execution(id));
           show(header,`<section class="discovery-reason">${location(result.file)}
               <strong>${tr(editing?"変更内容を確認":"資料を新規作成")}</strong></section>
+              ${sourceList(record.sources,result.changedSources)}
               ${editing?changes||tr("変更なし"):""}
               ${editing?`<details><summary>${tr("保存する全文")}</summary>${documentText(result.file,result.output)}</details>`:documentText(result.file,result.output)}`,
             button("back","戻る")+(editing && !changes?"":button("saveFile",editing?"変更を保存":"保存する",true)),
             {back:()=>execution(id),saveFile:save});
         });
       }
-      function choose(mode,saveAs=false) {
+      function choose(mode,saveAs=false,restore=null) {
         const current=saveAs?"":note();
-        const render=({files})=>{
-          const editing=mode==="edit";
-          const preferred=saveAs?extension(record.file?.path):"md";
+        const render=({files,sourceLimit})=>{
+          const editing=mode==="edit", creating=!editing && !saveAs;
+          const selected=new Set(restore?.sources?.map(f=>f.path));
+          const preferred=saveAs?extension(record.file?.path):extension(restore?.file.path)||"md";
           const options=Object.entries(formats).filter(([ext])=>!saveAs || !officeEdit(record.file) || [preferred,"md","txt"].includes(ext))
             .map(([ext,title])=>`<option value="${ext}"${ext===preferred?" selected":""}>${title} (.${ext})</option>`).join("");
           const field=editing?`<select name="path" class="ds-input">${files.map(f=>`<option>${esc(f)}</option>`).join("")}</select>`:
@@ -265,15 +281,43 @@
             if(!editing && path && !/\.[^/]+$/.test(path))path+="."+form.elements.format.value;
             const destination={mode,path};
             if(saveAs)return reviewFile(destination);
+            if(selected.size)destination.sources=[...selected];
             request({action:"file_preview",id,...destination},preview=>execution(id,true,{note:current,preview}));
           };
           show(header,`<strong>${esc(d.idea)}</strong>
             ${editing?"":`<label class="qr-note">${tr("保存形式")}<select class="ds-input" name="format">${options}</select></label>`}
             <label class="qr-note">${tr(editing?"ファイルを編集":"資料を新規作成")} · data/docs/
               ${empty?tr("編集できる資料がありません。"):field}</label>
+            ${creating && (files.length||selected.size)?`<section class="ahead-sources">
+              <div class="ahead-source-title"><strong>${tr("参照資料（任意）")}</strong><span aria-live="polite"></span></div>
+              <small>${tr("複数選ぶと、内容をまとめて新しい資料を作ります。")}</small>
+              ${files.length>6?`<input class="ds-input" type="search" name="filter" aria-label="${tr("ファイル名で絞り込む")}" placeholder="${tr("ファイル名で絞り込む")}">`:""}
+              <div class="ahead-source-options">${[...new Set([...selected,...files])].map(name=>`<label>
+                <input type="checkbox" name="source" value="${esc(name)}" ${selected.has(name)?"checked":""}>
+                <span>${esc(name)}</span></label>`).join("")}</div>
+            </section>`:""}
             <small>${tr("Word・Excel・PowerPoint・Markdown・テキスト（8,000文字まで）")}</small>`,
             button("back","戻る")+(empty?"":button("checkFile","内容を確認",true)),
-            {back:()=>execution(id,!saveAs,{note:current}),checkFile:confirm,submit:empty?null:confirm});
+            {back:()=>execution(id,!saveAs,{note:current,preview}),checkFile:confirm,submit:empty?null:confirm});
+          const picker=body.querySelector(".ahead-source-options");
+          if(picker){
+            const boxes=[...picker.querySelectorAll("input")],filter=form.elements.filter;
+            const update=()=>{
+              const term=filter?.value.trim().toLowerCase()||"";
+              body.querySelector(".ahead-source-title span").textContent=selected.size+" / "+sourceLimit;
+              for(const box of boxes){
+                box.disabled=!box.checked && selected.size>=sourceLimit;
+                box.parentElement.hidden=!box.checked && !box.value.toLowerCase().includes(term);
+              }
+            };
+            picker.onchange=({target})=>{
+              if(target.checked)selected.add(target.value);
+              else selected.delete(target.value);
+              update();
+            };
+            if(filter)filter.oninput=update;
+            update();
+          }
           if(!editing){
             const {format,path}=form.elements;
             const suffix=/\.(md|markdown|txt|docx|xlsx|pptx)$/i;
@@ -286,9 +330,10 @@
               if(suffix.test(path.value) && formats[ext])format.value=ext;
             };
             format.onchange();
+            if(restore)path.value=restore.file.path;
           }
         };
-        if(mode==="edit")request({action:"file_list",id},render);
+        if(!saveAs)request({action:"file_list",id},render);
         else render({});
       }
       const preview=options.preview;
@@ -296,7 +341,9 @@
         back:()=>review(d),reloadRun:refresh,
         newFile:()=>choose("new"),editFile:()=>choose("edit"),
         clearFile:()=>execution(id,true,{note:note()}),
-        execute:()=>request({action:"execute",id,note:note(),...(preview?{file:preview.file}:{})},()=>execution(id)),
+        changeSources:()=>choose("new",false,{file:preview.file,sources:preview.sources?.map(s=>s.file)}),
+        execute:()=>request({action:"execute",id,note:note(),...(preview?{file:preview.file}:{}),
+          ...(preview?.sources?{sources:preview.sources.map(s=>s.file)}:{})},()=>execution(id)),
         cancelRun:()=>request({action:"cancel_execution",id},()=>execution(id)),
         copyRun:()=>copyText(record.output,tr("コピーしました")),
         reviewFile:()=>reviewFile(),saveAs:()=>choose("new",true),
@@ -304,6 +351,7 @@
         reviewed:()=>request({action:"read_execution",id}),
         retry:()=>{
           execution(id,true);
+          if(record.sources?.length)return choose("new",false,record);
           if(record.file && record.state==="needs_input"){
             request({action:"file_preview",id,mode:record.file.mode,path:record.file.path},
               preview=>execution(id,true,{preview}));
@@ -316,7 +364,8 @@
           ${record?.remaining?`<strong>${esc(record.remaining)}</strong>`:""}
           ${preview?`<section class="discovery-reason">${location(preview.file)}
             <strong>${tr(preview.file.mode==="edit"?"ファイルを編集":"資料を新規作成")}</strong>
-            ${button("clearFile","戻る")}</section>${documentText(preview.file,preview.original)}`:
+            <div>${button("clearFile","戻る")} ${preview.file.mode==="new"?button("changeSources","選び直す"):""}</div>
+            </section>${documentText(preview.file,preview.original)}${sourcePreview(preview.sources)}`:
             `<div>${button("newFile","資料を新規作成")} ${button("editFile","ファイルを編集")}</div>`}
           <label class="qr-note">${tr("補足（任意）")}<textarea class="ds-input" name="note" maxlength="600">${esc(options.note??record?.note??"")}</textarea></label>
           <p>${tr(preview?"題名・下書き・補足と表示した本文をAIに渡し、定額プランで1回実行します。保存前に確認できます。":"この題名・下書き・補足をAIに渡し、定額プランで1回だけ実行します。文章の作成までで、送信やタスク変更はしません。")}</p>`,
@@ -326,6 +375,7 @@
       show(header,`<section class="discovery-reason"><small>${tr(runLabels[record.state])}</small>
           <strong>${esc(d.idea)}</strong>
           ${record.saved?`<small>${esc(record.saved)}</small>${openSaved(record.saved)}`:record.file?location(record.file):""}</section>
+        ${sourceList(record.sources)}
         ${record.output?documentText(record.file,record.output):""}
         ${record.output && !record.saved?`<div>${record.file?button("reviewFile","変更内容を確認",true):""}
           ${button("saveAs",record.file?"別名で保存":"資料として保存")}</div>`:""}

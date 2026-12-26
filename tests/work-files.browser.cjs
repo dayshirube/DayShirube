@@ -34,6 +34,10 @@ const launch = require("./browser-launch.cjs");
     await page.locator("work-ahead [data-ahead=found]").click();
     await tap("accept");
     await tap("delegateWork");
+    if(process.env.WORK_SOURCES){
+      await require("./work-sources-flow.cjs")({page,dlg,tap,calls,errors});
+      return;
+    }
     const ext=process.env.WORK_OFFICE;
     if(ext==="xlsx-edit"){
       await tap("editFile");

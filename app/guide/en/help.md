@@ -18,6 +18,14 @@ Choose **Create a document** when reviewing the request. Select **File format** 
 
 ![Preview an Excel table before saving](images/work-office.png)
 
+When creating a document, select up to five **Source documents (optional)**. For example, combine feedback in Word, ratings in Excel and a PowerPoint demo. In your note, ask for a single report on ratings and improvements for the product team. You can also leave the selection empty.
+
+![Choosing Word, Excel and PowerPoint sources for a report](images/work-sources.png)
+
+Choose **Review** and expand each document to see the text the AI will receive. The numbers follow selection order and are available in history. Sources use the same formats as editable files, up to 8,000 characters each. Images and formula cells are excluded. The original files stay unchanged.
+
+If a source changes before execution, reselect it and review its contents. If it changes after generation, its number appears in the save preview. The result still reflects the earlier version.
+
 Choose **Edit a file** to replace text in Word or PowerPoint, or text and numbers in Excel. Locations identify editable content. For example, S1.B2 is cell B2 on the first sheet. Formulas and images stay intact. AI receives the displayed text and locations, up to 8,000 characters. Avoid files containing secrets. Protected files, macros and external references are not supported.
 
 ![Before and after changes to a product demo survey](images/work-files.png)

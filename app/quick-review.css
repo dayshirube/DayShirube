@@ -134,3 +134,26 @@ work-ahead:has(.ahead-found) { display: flex; align-items: center; gap: 8px; fle
 .ahead-found small, .discovery-reason small { color: var(--ink-2); }
 .discovery-reason > div { border-top: 1px solid var(--line); padding-top: 10px; font-size: .92em; }
 .ahead-dialog .discovery-reason p { margin-top: 2px; color: var(--ink); font-size: 1em; }
+
+.ahead-dialog .ahead-sources {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.ahead-source-title { display: flex; justify-content: space-between; gap: 8px; }
+.ahead-source-title span, .ahead-sources small { color: var(--ink-2); }
+.ahead-source-options { max-height: 184px; overflow-y: auto; }
+.ahead-source-options label:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ahead-source-options input { accent-color: var(--accent); margin: 0; flex-shrink: 0; }
+.ahead-source-options label:has(:checked) { background: var(--accent-soft); }
+.ahead-source-options label:has(:disabled) { color: var(--ink-2); cursor: default; }
+.ahead-sources summary { padding: 5px 0; cursor: pointer; }
+.ahead-sources details { min-width: 0; }
