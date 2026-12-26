@@ -203,6 +203,23 @@ const page_ = (before = '') => `<!doctype html><html><head><style>${css}</style>
     await page.fill('.ds-modal [name="title"]', '新しい課題');
     await page.click('.ds-modal [data-r="1"]');
     assert.deepEqual(await res, { project: 'b', title: '新しい課題', who: '', due: '' });
+    // Fields of one row start on one line even when only one has a hint; a field left alone on a line fills it.
+    const size = page.viewportSize();
+    for (const width of [1000, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      res = page.evaluate(() => DSUI.dialog({ title: 'Row', fields: [{ row: [{ name: 'a', label: 'A' }, { name: 'b', label: 'B', hint: 'A longer note under the second field' }, { name: 'c', label: 'C', suggest: ['x'] }] },
+        { row: [{ name: 'd', label: 'A label that is long enough to take two lines on a phone' }, { name: 'e', label: 'E' }] }] }));
+      await page.waitForSelector('.ds-modal [name="c"]');
+      const box = await page.evaluate(() => { const r = (e) => { const b = e.getBoundingClientRect(); return { top: Math.round(b.top), right: Math.round(b.right), width: Math.round(b.width) }; };
+        return { row: r(document.querySelector('.ds-modal .ds-fields')), a: r(document.querySelector('[name="a"]')), b: r(document.querySelector('[name="b"]')), c: r(document.querySelector('[name="c"]')), d: r(document.querySelector('[name="d"]')), e: r(document.querySelector('[name="e"]')) }; });
+      assert.equal(box.a.top, box.b.top, 'a hint does not push the next field down');
+      assert.equal(box.d.top, box.e.top, 'a two-line label keeps the inputs level');
+      if (width === 390) assert.equal(box.c.width, box.row.width, 'a field alone on its line fills it');
+      else assert.ok(box.c.top === box.a.top && box.c.right === box.row.right, 'three fields share a wide line');
+      await page.keyboard.press('Escape');
+      await res;
+    }
+    await page.setViewportSize(size);
 
     // 開き直したときのエラー・左の別の操作（必須を確かめずに値と $more を返す）
     res = page.evaluate(() => DSUI.dialog({ title: '直す', error: '保存できませんでした', more: { label: '消す', danger: true }, fields: [{ name: 'a', label: 'A', required: true }] }));

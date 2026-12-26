@@ -322,7 +322,11 @@ textarea.ds-input { resize: vertical; min-height: 72px; line-height: 1.6; }
 .ds-field small { font-weight: 500; color: var(--ink-3); }
 .ds-field .ds-input { width: 100%; }
 .ds-input:disabled { opacity: .6; cursor: not-allowed; }
-.ds-modal .ds-fields { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+/* In a dialog the row wraps, and a field left alone on a line fills it. A hint under one field does not push its neighbor down. */
+.ds-modal .ds-fields { display: flex; flex-wrap: wrap; align-items: start; }
+/* Without hints, a label that takes two lines keeps the inputs of the row level. */
+.ds-modal .ds-fields:not(:has(small)) { align-items: end; }
+.ds-modal .ds-fields > * { flex: 1 1 110px; }
 .ds-fields input[type=date].ds-input { padding-inline: 8px; }
 .ds-modal .ds-field { min-width: 0; }
 .ds-modal .ds-field .ds-pick-btn { width: 100%; height: auto; color: var(--ink); padding: 9px 12px; border-radius: 10px; font-size: calc(14px * var(--fs, 1)); }
@@ -491,6 +495,9 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 input::-webkit-calendar-picker-indicator { opacity: .8; cursor: pointer; border-radius: 6px; transition: opacity .15s;
   width: 16px; height: 16px; padding: 2px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23807e78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center / 16px no-repeat; }
 input[type=time]::-webkit-calendar-picker-indicator { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23807e78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
+/* A text field with suggestions gets the chevron of the other pickers. The browser draws its own triangle as text content, so that is emptied. */
+input[list]:not([type=date], [type=time], [type=datetime-local], [type=month], [type=week])::-webkit-calendar-picker-indicator { content: ""; color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23807e78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); }
 input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
 @media (forced-colors: none) {
   /* Dropdowns: a thin gray chevron instead of the heavy native arrow. Background longhands are !important because
