@@ -69,7 +69,7 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     const tabs = tab.locator("[data-chp-tab]");
     const ask = page.locator(".chat-input").first();
     const inline = page.frameLocator(".chat-log .cw-frame");
-    const side = page.frameLocator("#drawer .visual-body .cw-frame");
+    const side = page.frameLocator("#drawer .visual-current .cw-frame");
     await buttons.last().waitFor();
     assert.equal(await buttons.last().getAttribute("aria-label"),L("横に開く","Open alongside"));
     await inline.locator("#qty").waitFor();
@@ -160,6 +160,10 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await page.setViewportSize({width:1440,height:900});
     await page.evaluate(() => { document.documentElement.dataset.theme="light"; });
     const revise = tab.locator("[data-visual-revise]");
+    const compare = tab.locator("[data-visual-compare]");
+    const beforeView = tab.locator(".visual-before");
+    const oldFrame = beforeView.frameLocator(".cw-frame");
+    assert.equal(await compare.count(),0);
     const undo = tab.locator("[data-visual-undo]");
     const change = L("1人あたり月額を900円にして。","Change the price to ¥900 per person.");
     await ask.fill(change);
@@ -181,7 +185,29 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await side.getByText("¥63,000",{exact:true}).waitFor();
     assert.equal(await tab.getAttribute("data-visual-id"), originalId);
     assert.equal(await tabs.count(),8);
+    await compare.click();
+    await oldFrame.getByText("¥80,000",{exact:true}).waitFor();
+    assert(await beforeView.locator("iframe").evaluate(f=>f.inert));
+    assert.equal(await compare.getAttribute("aria-pressed"),"true");
+    const currentView = tab.locator(".visual-current");
+    assert((await beforeView.boundingBox()).x < (await currentView.boundingBox()).x);
+    await side.locator("#qty").press("Home");
+    await side.getByText("¥900",{exact:true}).waitFor();
+    await oldFrame.getByText("¥80,000",{exact:true}).waitFor();
+    await compare.click();
+    assert.equal(await beforeView.count(),0);
+    await side.getByText("¥900",{exact:true}).waitFor();
+    await compare.click();
+    await page.setViewportSize({width:960,height:850});
+    await page.waitForFunction(()=>document.querySelector(".visual-current").getBoundingClientRect().top >
+      document.querySelector(".visual-before").getBoundingClientRect().top);
+    if (process.env.COMPARE_SHOT) await page.screenshot({path:process.env.COMPARE_SHOT+"-narrow.png"});
+    // The scrollable tab strip extends into the drawer padding. Check the actual pane and its contents.
+    assert(await page.locator("#drawer").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+    assert(await tab.locator(".visual-body").evaluate(el=>el.scrollWidth <= el.clientWidth+1));
+    await page.setViewportSize({width:1440,height:900});
     await undo.click();
+    assert.equal(await compare.count(),0);
     await side.getByText("¥80,000",{exact:true}).waitFor();
     await ask.fill("Another version");
     await submit(updated);
@@ -191,6 +217,7 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
       await revise.click();
       await submit(response,ok);
       assert.equal(await undo.count(),0);
+      assert.equal(await compare.count(),0);
       await side.getByText("¥80,000",{exact:true}).waitFor();
     }
     // A delayed reply must only revise the originally selected tab.
@@ -209,13 +236,48 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await side.getByText("¥63,000",{exact:true}).waitFor();
     await buttons.nth(6).click();
     const tableId = await tab.getAttribute("data-visual-id");
-    await ask.fill("Add a row");
+    await ask.fill(L("月別の費用にして9月を追加して。","Show monthly costs and add September."));
     await revise.click();
-    await submit("| Period | Cost |\n| --- | --- |\n| July | 400 |\n| August | 600 |\n| September | 900 |");
-    await tab.getByText("September",{exact:true}).waitFor();
+    await submit(L("| 月 | 金額 |\n| --- | --- |\n| 7月 | 400 |\n| 8月 | 600 |\n| 9月 | 900 |",
+      "| Period | Cost |\n| --- | --- |\n| July | 400 |\n| August | 600 |\n| September | 900 |"));
+    await tab.getByText(L("9月","September"),{exact:true}).waitFor();
     assert.equal(await tab.getAttribute("data-visual-id"), tableId);
+    await compare.click();
+    assert.equal(await beforeView.locator("tbody tr").count(),2);
+    assert.equal(await currentView.locator("tbody tr").count(),3);
+    assert.equal(await currentView.locator(".visual-changed").count(),8);
+    assert.equal(await beforeView.locator(".visual-changed").count(),9);
+    await compare.click();
+    assert.equal(await tab.locator(".visual-changed").count(),0);
+    await compare.click();
     await undo.click();
     assert.equal(await tab.locator("tbody tr").count(),2);
+    await ask.fill(change);
+    await revise.click();
+    await submit(L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 30人 |\n| 月額 | ¥20,000 | ¥27,000 |",
+      "| Item | Last month | This month |\n| --- | --- | --- |\n| Users | 25 | 30 |\n| Cost | ¥20,000 | ¥27,000 |"));
+    await compare.click();
+    assert.equal(await currentView.locator(".visual-changed").innerText(),"¥27,000");
+    assert.equal(await beforeView.locator(".visual-changed").innerText(),"¥24,000");
+    assert((await tab.locator(".visual-diff-note").innerText()).includes("1"));
+    await toggle.click();
+    await toggle.click();
+    await beforeView.getByText("¥24,000").waitFor();
+    assert(await page.evaluate(()=>document.querySelector(".chat-layout").getBoundingClientRect().right <=
+      document.querySelector("#drawer").getBoundingClientRect().left), "Reopened comparison obscures chat");
+    if (process.env.COMPARE_SHOT) {
+      await page.locator("#toast.show").waitFor({state:"hidden"});
+      await page.mouse.move(550,820);
+      await page.screenshot({path:process.env.COMPARE_SHOT+".png"});
+    }
+    await undo.click();
+    await buttons.nth(4).click();
+    await ask.fill("Change B");
+    await revise.click();
+    await submit(fence("csv","A,B\n1,3"));
+    await compare.click();
+    assert.equal(await currentView.locator(".visual-changed").innerText(),"3");
+    assert.equal(await beforeView.locator(".visual-changed").innerText(),"2");
     await page.setViewportSize({width:790,height:850});
     assert(await buttons.last().isHidden());
     assert.deepEqual(errors,[]);

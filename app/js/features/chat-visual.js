@@ -35,7 +35,7 @@ const chatVisual = (() => {
     wrap.querySelector(".cpv-bar .memo-spacer").insertAdjacentHTML("afterend", button());
   }
 
-  const tabFor = node => views.get(node?.closest(".visual-body"));
+  const tabFor = node => views.get(node?.closest(".visual-before, .visual-body"));
   const visibleTab = () => tabFor(drawer.querySelector(".visual-body"));
   function matchingWidget(node) {
     const msg = node.closest(".chat-msg.ai:not(.live)");
@@ -237,24 +237,26 @@ const chatVisual = (() => {
     root.insertAdjacentHTML("afterbegin", `<div class="visual-actions">
       <button type="button" class="btn sm" data-visual-revise>${I.edit}${esc(tr("チャットで変更"))}</button>
       ${tab.previous ? `<button type="button" class="btn sm" data-visual-undo>${I.undo}${esc(tr("前の表示に戻す"))}</button>` : ""}
+      ${tab.previous ? `<button type="button" class="btn sm" data-visual-compare aria-pressed="false">${I.split}<span>${esc(tr("変更前と比較"))}</span></button>` : ""}
     </div>`);
+    root.insertAdjacentHTML("beforeend", '<div class="visual-pair"><div class="visual-current"></div></div>');
+    renderCurrent(root.querySelector(".visual-current"), tab, back);
+    if (tab.previous) {
+      const toggle = root.querySelector("[data-visual-compare]");
+      toggle.onclick = () => setComparison(root, tab, !comparing.has(tab.previous));
+      if (comparing.has(tab.previous)) setComparison(root, tab, true);
+    }
+    drawer.scrollTop = 0;
+  }
+
+  function renderCurrent(root, tab, back) {
     const header = drawer.querySelector(".mdoc-bar");
     const close = header.querySelector(".mdoc-close");
     header.insertAdjacentHTML("afterbegin", back);
     if (tab.table) root.append(tab.table.cloneNode(true));
     else {
-      const pre = document.createElement("pre"), code = document.createElement("code");
-      code.className = "language-" + tab.lang;
-      code.textContent = tab.src + "\n";
-      pre.append(code);
-      root.append(pre);
-      // Use the same parsers, diagram rendering, export buttons and isolated frames as the reply.
-      cpvEnhance(root).catch(() => { root.textContent = tab.src; });
-      const bar = root.querySelector(".cpv-bar");
-      if (bar) {
-        // Keep the panel's code switch separate from the inline preview cache.
-        bar.closest(".cpv").dataset.cpvKey = "visual-panel";
-        bar.querySelector('[data-cpv-tab="preview"]')?.click();
+      const bar = renderBlock(root, tab);
+      if (bar && !tab.previous) {
         bar.querySelector(".cpv-lang")?.remove();
         bar.prepend(header.querySelector("[data-visual-back]"));
         bar.append(close);
@@ -270,12 +272,90 @@ const chatVisual = (() => {
         cwMarkChosen(box, msg);
       }
     }
+    restoreScroll(root, tab);
+  }
+
+  function renderBlock(root, tab, previous = false) {
+    const pre = document.createElement("pre"), code = document.createElement("code");
+    code.className = "language-" + tab.lang;
+    code.textContent = tab.src + "\n";
+    pre.append(code);
+    root.append(pre);
+    // Use the same parsers, diagram rendering, export buttons and isolated frames as the reply.
+    cpvEnhance(root).catch(() => { root.textContent = tab.src; });
+    const bar = root.querySelector(".cpv-bar");
+    if (bar) {
+      // Keep the panel's code switch separate from the inline preview cache.
+      bar.closest(".cpv").dataset.cpvKey = previous ? "visual-before" : "visual-panel";
+      bar.querySelector('[data-cpv-tab="preview"]')?.click();
+    }
+    return bar;
+  }
+
+  function restoreScroll(root, tab) {
     const table = root.querySelector(".chat-table");
     if (table) {
       table.scrollLeft = tab.left;
       table.onscroll = () => { tab.left = table.scrollLeft; };
     }
-    drawer.scrollTop = 0;
+  }
+
+  // Compare displayed cells by position, including rows or columns present on just one side.
+  function markChanges(pair) {
+    const [before, after] = pair.querySelectorAll("table");
+    if (!before || !after) return;
+    let count = 0;
+    const left = Array.from(before.rows), right = Array.from(after.rows);
+    for (let i = 0; i < Math.max(left.length, right.length); i++) {
+      const a = left[i]?.cells || [], b = right[i]?.cells || [];
+      for (let j = 0; j < Math.max(a.length, b.length); j++) {
+        if (a[j]?.textContent === b[j]?.textContent) continue;
+        a[j]?.classList.add("visual-changed");
+        b[j]?.classList.add("visual-changed");
+        count++;
+      }
+    }
+    const note = document.createElement("div");
+    note.className = "visual-diff-note sub";
+    note.textContent = tr("同じ位置で比べたセルの違い　{0}件", { 0: count });
+    pair.before(note);
+  }
+
+  // Key the open state to this particular revision. A new reply or undo ends it.
+  const comparing = new WeakSet();
+  function setComparison(root, tab, on) {
+    const pair = root.querySelector(".visual-pair");
+    const button = root.querySelector("[data-visual-compare]");
+    button.setAttribute("aria-pressed", String(on));
+    button.querySelector("span").textContent = tr(on ? "比較を閉じる" : "変更前と比較");
+    if (on) {
+      comparing.add(tab.previous);
+      const before = document.createElement("div");
+      before.className = "visual-before";
+      pair.prepend(before);
+      // Keep history frozen even when a map moves or a widget posts control values.
+      const copy = { ...tab.previous };
+      views.set(before, copy);
+      if (copy.table) before.append(copy.table.cloneNode(true));
+      else renderBlock(before, copy, true);
+      restoreScroll(before, copy);
+      const frame = before.querySelector("iframe.cw-frame");
+      if (frame) frame.inert = true;
+      for (const el of pair.children) {
+        const label = document.createElement("div");
+        label.className = "visual-caption";
+        label.textContent = tr(el === before ? (tab.lang === "widget" ? "変更前（閲覧のみ）" : "変更前") : "変更後");
+        el.prepend(label);
+      }
+      if (["table", "csv", "tsv"].includes(tab.lang)) markChanges(pair);
+    } else {
+      comparing.delete(tab.previous);
+      pair.querySelector(".visual-before").remove();
+      pair.querySelector(".visual-caption").remove();
+      root.querySelector(".visual-diff-note")?.remove();
+      for (const cell of pair.querySelectorAll(".visual-changed")) cell.classList.remove("visual-changed");
+    }
+    for (const box of pair.querySelectorAll(".cmap-box")) box.cmap?.invalidateSize();
   }
 
   function mapReady(box, map) {
@@ -316,7 +396,7 @@ const chatVisual = (() => {
     tab.fields = state;
     if (tab !== visibleTab()) return;
     const other = side ? findSource(tab)?.closest(".cpv")?.querySelector("iframe.cw-frame")
-      : drawer.querySelector(".visual-body iframe.cw-frame");
+      : drawer.querySelector(".visual-current iframe.cw-frame");
     if (other && CW_SRC.get(other) === tab.src) {
       // The inline frame can outlive its tab (manual close or the eight-tab limit).
       inputs.set(other, state);
