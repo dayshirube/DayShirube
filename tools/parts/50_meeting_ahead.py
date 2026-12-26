@@ -39,21 +39,24 @@ def meeting_editor(req):
 def meeting_ahead_loop(backup_lock):
     import meeting_ahead
     import time
+    import work_ahead
     from file_lock import exclusive
 
     def enabled():
         return not local_off("routines") and not net_quiet()
 
-    path = GEN / "meeting-ahead.json"
+    # Keep the original lock for upgrades. Run at most one model at a time.
+    workers = [(meeting_ahead, "meeting-ahead.json", meeting_snapshot),
+               (work_ahead, "work-ahead.json", work_ahead_snapshot)]
     with exclusive(GEN / "meeting-ahead.lock"):
         while True:
             time.sleep(30)
-            if not path.is_file():
-                continue
-            try:
-                if meeting_ahead.tick(path, worklog_lock, meeting_snapshot,
-                                      lambda agent: _routine_ready({"agent": agent}), enabled):
-                    with backup_lock:
-                        backup("Meeting draft ready")
-            except Exception as exc:
-                print("Meeting preparation:", type(exc).__name__, file=sys.stderr)
+            for worker, filename, snapshot in workers:
+                try:
+                    saved = worker.tick(GEN / filename, worklog_lock, snapshot,
+                                        lambda agent: _routine_ready({"agent": agent}), enabled)
+                    if saved and worker is meeting_ahead:
+                        with backup_lock:
+                            backup("Meeting draft ready")
+                except Exception as exc:
+                    print("Draft preparation:", worker.__name__, type(exc).__name__, file=sys.stderr)

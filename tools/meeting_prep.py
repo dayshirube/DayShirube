@@ -3,30 +3,10 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import datetime, timedelta, date
-import hashlib
 import json
-import os
 from pathlib import Path
-import tempfile
 
-STALE = "予定か記録が変わりました。読み直してください。"
-
-
-def stamp(value):
-    raw = json.dumps(value, sort_keys=True, default=str, ensure_ascii=False)
-    return hashlib.sha256(raw.encode()).hexdigest()
-
-
-def save(path, state):
-    fd, name = tempfile.mkstemp(dir=path.parent, prefix=".prep-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(state, stream, ensure_ascii=False, indent=2)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, path)
-    finally:
-        Path(name).unlink(missing_ok=True)
+from autonomy import STALE, save, stamp
 
 
 def upcoming(now, profile, meetings_for):

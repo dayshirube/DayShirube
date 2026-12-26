@@ -1,0 +1,157 @@
+/* Task rules stay on this PC. Only plain text can come back from the model. */
+"use strict";
+(() => {
+  const send = args => api("/api/work-ahead",args);
+  const scopes = {due:"明日までの約束・期限超過",waiting:"催促の候補",open:"未着手・進行中",done:"直近7日間に更新した完了タスク"};
+  const examples = {due:"期限に間に合わせる段取り",waiting:"返答をお願いする文面",open:"優先順と最初の一手",done:"成果報告の下書き"};
+  const statuses = {reviewed:"確認済み",unchanged:"変更なし",scheduled:"準備を予約済み",prepared:"AIの下書き",pending:"判断待ち",changed:"要再確認",
+    running:"AIが準備中",failed:"準備できませんでした",unavailable:"AIを利用できません",cancelled:"停止済み",empty:"対象なし"};
+  const inScope = p => !state.proj.size || state.proj.has(p.id);
+  const agentName = name => name==="codex"?"Codex":"Claude Code";
+  const label = rule => [rule.project.name,tr(scopes[rule.kind]),agentName(rule.agent)].join(" · ");
+  const states = {todo:"未着手",doing:"進行中",waiting:"待ち",done:"完了"};
+  const rows = items => items.map(t=>`<div class="qr-row"><div><small>${esc(t.id+" · "+tr(states[t.status])+(t.due?" · "+t.due:""))}</small>${esc(t.title)}</div></div>`).join("");
+  const button = (id,title,main=false) => `<button type="button" class="btn sm${main?" primary":""}" data-ahead="${id}">${tr(title)}</button>`;
+  const submit = title => `<button type="submit" class="btn primary">${tr(title)}</button>`;
+
+  class WorkAhead extends HTMLElement {
+    connectedCallback() {
+      this.onclick=()=>{if(!document.querySelector(".prep-dialog")) open(this);};
+      this.refresh();
+    }
+    disconnectedCallback() { clearTimeout(this.timer); }
+    async refresh() {
+      const generation=this.generation;
+      try {
+        const data=await send({action:"read"});
+        if(this.isConnected && this.generation===generation) this.update(data);
+      } catch {
+        if(this.isConnected && this.generation===generation) this.innerHTML=button("list","業務の先回り");
+      }
+    }
+    update(data) {
+      this.generation=(this.generation||0)+1;
+      clearTimeout(this.timer);
+      const count=data.results.filter(d=>inScope(d.rule.project)).length;
+      this.innerHTML=button("list",count?"AIの下書き":"業務の先回り",!!count);
+      if(count) this.firstElementChild.append(" · "+count);
+      if(data.jobs.length && this.isConnected) this.timer=setTimeout(()=>this.refresh(),60000);
+    }
+  }
+
+  function open(host) {
+    const dlg=document.createElement("dialog");
+    dlg.className="qr-dialog prep-dialog ahead-dialog";
+    dlg.setAttribute("aria-labelledby","ahead-title");
+    dlg.innerHTML=`<form><header><h3 id="ahead-title" tabindex="-1">${tr("業務の先回り")}</h3><p></p></header>
+      <div class="qr-body"></div><p role="alert" class="qr-error" hidden></p><footer></footer></form>`;
+    const form=dlg.querySelector("form"), body=dlg.querySelector(".qr-body"), error=dlg.querySelector(".qr-error");
+    let data, handlers={}, busy=false;
+    function show(hint,html,footer,actions) {
+      error.hidden=true;
+      dlg.querySelector("header p").textContent=hint;
+      body.innerHTML=html;
+      body.scrollTop=0;
+      dlg.querySelector("footer").innerHTML=button("close","閉じる")+footer;
+      handlers={...actions,list,close:()=>dlg.close()};
+      dlg.querySelector("h3").focus({preventScroll:true});
+    }
+    async function request(args,next=list) {
+      if(busy)return;
+      busy=true;
+      form.inert=true;
+      try {
+        const result=await send({...args,revision:data?.revision});
+        if(args.action!=="preview"){
+          data=result;
+          host.update(data);
+        }
+        if(dlg.open) next(result);
+      } catch(ex) {
+        error.hidden=false;
+        error.textContent=tr(ex.message)+" ";
+        error.insertAdjacentHTML("beforeend",button("reload","読み直す"));
+      } finally { busy=false;form.inert=false; }
+    }
+    function list() {
+      const actions={add:()=>edit()};
+      const results=data.results.filter(d=>inScope(d.rule.project)).map((d,i)=>{
+        actions["view"+i]=()=>review(d);
+        return `<div class="qr-row"><div><small>${esc(d.day+" · "+label(d.rule))}</small>
+          ${esc(d.valid?d.text.slice(0,90):tr("要再確認"))}</div>${button("view"+i,"開く",true)}</div>`;
+      }).join("");
+      const jobs=data.jobs.filter(j=>inScope(j.project)).map((j,i)=>{
+        actions["stop"+i]=()=>request({action:"stop",id:j.grant});
+        return `<div class="qr-row"><div><small>${esc(label(j))}</small>${esc(j.brief||tr(examples[j.kind]))}
+          <small>${tr(j.workdays?"営業日のみ":"毎日")} · ${esc(j.at)} · ${tr(statuses[j.state])}</small></div>${button("stop"+i,"停止する")}</div>`;
+      }).join("");
+      const canAdd=data.groups.some(inScope);
+      show(tr("条件に合う仕事があれば、AIが下書きを用意します。"),
+        (data.paused?`<strong>${tr("一時停止中")}</strong>`:"")+
+        (data.full?`<p>${tr("未確認の案が4件あります。確認するまで新しい準備を待ちます。")}</p>`:"")+
+        (results?`<section><strong>${tr("AIの下書き")}</strong>${results}</section>`:"")+
+        (jobs?`<section><strong>${tr("設定")}</strong>${jobs}</section>`:"")+
+        (!jobs && !results?`<section>${Object.keys(scopes).map(k=>`<div class="qr-row"><div><small>${tr(scopes[k])}</small>${tr(examples[k])}</div></div>`).join("")}</section>`:"")+
+        (!canAdd?`<p>${tr("対象なし")}</p>`:""),canAdd?button("add","追加",true):"",actions);
+    }
+    function edit(previous) {
+      const groups=data.groups.filter(inScope);
+      show(tr("対象と時刻を選び、作ってほしい内容を指定します。"),`
+        <label class="qr-note">${tr("大枠")}<select class="ds-input" name="project" required>
+          ${groups.map((g,i)=>`<option value="${i}">${esc(g.name)}</option>`).join("")}</select></label>
+        <label class="qr-note">${tr("対象の仕事")}<select class="ds-input" name="kind">
+          ${Object.keys(scopes).map(k=>`<option value="${k}">${tr(scopes[k])}</option>`).join("")}</select></label>
+        <label class="qr-note">${tr("作ってほしい下書き（任意）")}<textarea class="ds-input" maxlength="400" name="brief"></textarea></label>
+        <div class="prep-min">
+          <label class="qr-note">AI<select class="ds-input" name="agent"><option value="codex">Codex</option><option value="claude">Claude Code</option></select></label>
+          <label class="qr-note">${tr("準備を始める時刻")}<input class="ds-input" type="time" name="at" required value="09:00"></label>
+        </div>
+        <label><input type="checkbox" name="workdays" checked> ${tr("営業日のみ")}</label>`,
+        button("list","一覧")+submit("対象を確認"),{submit:()=>{
+          const f=form.elements;
+          const args={project:groups[+f.project.value],kind:f.kind.value,agent:f.agent.value,
+            brief:f.brief.value,at:f.at.value,workdays:f.workdays.checked};
+          request({action:"preview",...args},p=>confirmRule(args,p));
+        }});
+      const f=form.elements;
+      if(previous) {
+        for(const k of ["brief","at","kind","agent"]) f[k].value=previous[k];
+        f.project.value=groups.findIndex(g=>g.id===previous.project.id);
+        f.workdays.checked=previous.workdays;
+      }
+      f.kind.onchange=()=>{f.brief.placeholder=tr(examples[f.kind.value]);};
+      f.kind.onchange();
+    }
+    function confirmRule(rule,p) {
+      show(label(rule),`<strong>${esc(rule.brief||tr(examples[rule.kind]))}</strong>
+        <div>${tr(rule.workdays?"営業日のみ":"毎日")} · ${esc(rule.at)}</div>
+        <p>${tr("指定時刻以降に1日1回まで。条件に合う最大6件の題名・状態・約束の期限と依頼文をAIに渡します。")}</p>
+        <p>${tr("定額プランの利用枠を使います。自動送信やタスク変更はしません。")}</p>
+        <strong>${tr("今の対象")}</strong>${rows(p.rows)||tr("対象なし")}`,
+        button("edit","条件を変える")+button("allow","先回りを許可",true),
+        {edit:()=>edit(rule),allow:()=>request({action:"allow",...rule,preview:p.preview})});
+    }
+    function review(d) {
+      const actions={dismiss:()=>request({action:"dismiss",id:d.id}),copy:()=>copyText(d.text,tr("コピーしました"))};
+      show(label(d.rule),`${!d.valid?`<p class="ahead-warning">${tr("元の仕事が変わりました。内容を見直してください。")}</p>`:""}
+        <strong>${esc(d.rule.brief||tr(examples[d.rule.kind]))}</strong>
+        <div class="ahead-draft">${esc(d.text)}</div>
+        <details><summary>${tr("元の記録")} · ${d.rows.length}</summary>${rows(d.rows)}</details>`,
+        button("list","一覧")+button("dismiss","案を破棄")+(d.valid?button("copy","コピー",true):""),actions);
+    }
+    form.onsubmit=e=>{e.preventDefault();if(!busy)handlers.submit?.();};
+    form.onclick=e=>{
+      const key=e.target.closest("[data-ahead]")?.dataset.ahead;
+      if(!key || busy)return;
+      if(key==="reload")request({action:"read"});
+      else handlers[key]?.();
+    };
+    dlg.onclose=()=>{dlg.remove();host.querySelector("button")?.focus();};
+    dlg.oncancel=e=>{if(busy)e.preventDefault();};
+    document.body.append(dlg);
+    dlg.showModal();
+    show("","","",{});
+    request({action:"read"});
+  }
+  customElements.define("work-ahead",WorkAhead);
+})();

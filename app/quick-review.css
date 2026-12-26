@@ -105,3 +105,12 @@ meeting-prep > .prep-bar {
 .prep-dialog .prep-min input { min-width: 0; width: 100%; box-sizing: border-box; }
 .prep-dialog .prep-doc { white-space: pre-wrap; user-select: text; }
 .prep-dialog summary { cursor: pointer; }
+.ahead-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; }
+.ahead-actions > * { min-width: 0; max-width: 100%; }
+.ahead-actions work-ahead { margin-bottom: 12px; }
+.ahead-actions work-ahead:empty { display: none; }
+.ahead-dialog textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; }
+.ahead-dialog .qr-note { display: grid; gap: 5px; min-width: 0; }
+.ahead-dialog .qr-body > section { display: grid; gap: 8px; min-width: 0; }
+.ahead-dialog .ahead-draft { white-space: pre-wrap; user-select: text; line-height: 1.65; }
+.ahead-dialog .ahead-warning { font-weight: 650; color: var(--ink); }

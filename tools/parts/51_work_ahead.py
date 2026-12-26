@@ -1,0 +1,17 @@
+"""PC-only task recipes use the core's holiday and follow-up rules."""
+from __future__ import annotations
+
+
+def work_ahead_snapshot(now):
+    profile = load_profile()
+    off = holidays(profile)
+    day = now.date()
+    return dict(projects=load_projects(), language=load_ui()["language"], workday=is_workday(day, off),
+                nudge=lambda t: waiting_info(t, day, off, profile)["nudge"])
+
+
+def work_ahead_editor(req):
+    import work_ahead
+    now = dt.datetime.now()
+    return work_ahead.editor(GEN / "work-ahead.json", req, work_ahead_snapshot(now), now,
+                             local_off("routines") or net_quiet())

@@ -310,16 +310,17 @@ document.addEventListener("click", (e) => { const b = e.target instanceof Elemen
 
 // Only load the local editor on a writable work day.
 function meetingPrepSlot() {
-  if (!customElements.get("meeting-prep") && !document.querySelector("script[data-prep-loader]")) {
+  for (const name of ["meeting-prep", "work-ahead"]) {
+    if (customElements.get(name) || document.querySelector(`script[data-prep-loader="${name}"]`)) continue;
     const labels = document.createElement("script");
     labels.async = false;
-    labels.src = "js/locales/meeting-prep.js";
+    labels.src = "js/locales/"+name+".js";
     const script = document.createElement("script");
     script.async = false;
-    script.dataset.prepLoader = "";
-    script.src = "js/features/meeting-prep.js";
+    script.dataset.prepLoader = name;
+    script.src = "js/features/"+name+".js";
     script.onerror = () => script.remove();
     document.head.append(labels,script);
   }
-  return "<meeting-prep></meeting-prep>";
+  return '<div class="ahead-actions"><meeting-prep></meeting-prep><work-ahead></work-ahead></div>';
 }

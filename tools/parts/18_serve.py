@@ -2554,21 +2554,24 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, {"launcher": result})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
-            if self.path == "/api/meeting-prep":
+            if self.path in ("/api/meeting-prep", "/api/work-ahead"):
                 if not self._term_ok() or self.headers.get("X-Screen-AI"):
                     return self._json(403, {"error": "forbidden"})
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    work = self.path == "/api/work-ahead"
                     with worklog_lock():
-                        result = meeting_editor(req)
-                    if req.get("action") not in ("read", "schedule", "cancel_schedule"):
+                        result = work_ahead_editor(req) if work else meeting_editor(req)
+                    if not work and req.get("action") not in ("read", "schedule", "cancel_schedule"):
                         with _BACKUP_LOCK:
                             backup("Meeting preparation")
                     return self._json(200, result)
                 except ValueError as ex:
                     return self._json(400, {"error": str(ex)})
                 except Exception:
-                    return self._json(400, {"error": "会議の準備を読み書きできませんでした。"})
+                    message = ("予定か記録が変わりました。読み直してください。" if self.path == "/api/work-ahead"
+                               else "会議の準備を読み書きできませんでした。")
+                    return self._json(400, {"error": message})
             if self.path == "/api/work":   # take back a change from the history, or make it again (parts/41_operations.py)
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -2724,7 +2727,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         import cli_updates
         threading.Thread(target=cli_updates.loop, args=(GEN, net_quiet), name="cli-updates", daemon=True).start()
-        threading.Thread(target=meeting_ahead_loop, args=(_BACKUP_LOCK,), name="meeting-preparation", daemon=True).start()
+        threading.Thread(target=meeting_ahead_loop, args=(_BACKUP_LOCK,), name="autonomous-drafts", daemon=True).start()
         threading.Thread(target=routines_loop, name="routines", daemon=True).start()   # work the person turned on in Settings > Automatic (parts/42_routines.py)
         threading.Thread(target=spare_loop, name="spare-queue", daemon=True).start()   # read-only work on quota about to expire (parts/38_spare_queue.py)
         threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()

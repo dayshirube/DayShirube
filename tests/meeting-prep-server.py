@@ -51,6 +51,19 @@ with tempfile.TemporaryDirectory() as directory:
             return original({"action":"read"})
         return result
 
+    import work_ahead
+    work_editor = tasks.work_ahead_editor
+
+    def simulate_work(req):
+        result = work_editor(req)
+        if req.get("action") == "allow":
+            work_ahead.tick(tasks.GEN / "work-ahead.json", nullcontext, tasks.work_ahead_snapshot,
+                            lambda a:True, lambda:True,
+                            run=lambda job:"Search and Sort are ready. <b>Check the filter</b>")
+            return work_editor({"action":"read"})
+        return result
+
+    tasks.work_ahead_editor = simulate_work
     tasks.meeting_editor = editor
     tasks.meeting_ahead_loop = lambda *a: None
     tasks.plan_notify_loop = lambda: None

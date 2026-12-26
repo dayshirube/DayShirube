@@ -87,7 +87,7 @@ class MeetingPrep(TestCase):
         before = self.store.read_bytes()
         with self.assertRaises(ValueError):
             self.call("prepare", **args)
-        with patch.object(prep.os, "replace", side_effect=OSError), self.assertRaises(OSError):
+        with patch("os.replace", side_effect=OSError), self.assertRaises(OSError):
             self.change("adopt", pick=0)
         self.jobs[0]["tasks"][0]["title"] = "Changed"
         with self.assertRaises(ValueError):
