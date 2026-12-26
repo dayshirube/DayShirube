@@ -8,11 +8,13 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import time
 from typing import Callable
 
 import autonomy as core
 import codenotes
 import work_office as office
+import work_media as media
 
 INVALID = "編集できる資料を選ぶか、新しいファイル名を指定してください。"
 CHANGED = "資料が変わりました。読み直すか、別名で保存してください。"
@@ -25,6 +27,8 @@ EXTENSIONS = {".md", ".markdown", ".txt", *office.FORMATS}
 
 def format_name(path):
     ext = Path(path).suffix.lower()
+    if ext in media.FORMATS:
+        return media.FORMATS[ext]
     return office.FORMATS.get(ext, "text" if ext == ".txt" else "Markdown")
 
 
@@ -38,6 +42,11 @@ def clean(text):
             and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", text))
 
 
+def validate_text(text):
+    if not clean(text) or re.search(r"https?://", text, re.I) or active_content(text):
+        raise ValueError(UNSAFE)
+
+
 @dataclass
 class Documents:
     root: Path
@@ -46,7 +55,7 @@ class Documents:
     invalidate: Callable
     folders: Callable
 
-    def target(self, mode, name, folders=None):
+    def target(self, mode, name, folders=None, *, source=False):
         if (mode not in ("new", "edit") or not isinstance(name, str) or not name.strip()
                 or any(not part or part.startswith(".") or part != part.strip()
                        for part in name.split("/"))
@@ -57,7 +66,8 @@ class Documents:
         if mode == "new" and not rel.suffix:
             rel = rel.with_suffix(".md")
         p = self.root / rel
-        if (rel.is_absolute() or rel.suffix.lower() not in EXTENSIONS
+        allowed = EXTENSIONS.union(media.FORMATS) if source and mode == "edit" else EXTENSIONS
+        if (rel.is_absolute() or rel.suffix.lower() not in allowed
                 or rel.stem.lower() in {"agents", "claude", "skill", "gemini"}
                 or codenotes.is_secret(p) or self.root.parent.is_symlink()
                 or self.root.is_symlink() or p.resolve() != self.root.resolve() / rel
@@ -70,19 +80,20 @@ class Documents:
             raise ValueError(INVALID)
         return p
 
-    def choices(self):
+    def choices(self, *, sources=False):
         if self.root.is_symlink() or self.root.parent.is_symlink():
             return []
         items = []
         folders = self.folders()
+        allowed = EXTENSIONS.union(media.FORMATS) if sources else EXTENSIONS
         for folder, dirs, names in os.walk(self.root):
             dirs[:] = [d for d in dirs if not d.startswith(".")]
             for name in names:
-                if Path(name).suffix.lower() not in EXTENSIONS:
+                if Path(name).suffix.lower() not in allowed:
                     continue
                 rel = str((Path(folder) / name).relative_to(self.root))
                 try:
-                    self.target("edit", rel, folders)
+                    self.target("edit", rel, folders, source=sources)
                 except (ValueError, OSError, RuntimeError):
                     continue
                 items.append(rel)
@@ -104,8 +115,7 @@ class Documents:
                     text = raw.decode("utf-8")
                 except UnicodeError:
                     raise ValueError(UNSAFE) from None
-            if not clean(text) or re.search(r"https?://", text, re.I) or active_content(text):
-                raise ValueError(UNSAFE)
+            validate_text(text)
             target["version"] = hashlib.sha256(raw).hexdigest()
         return dict(file=target, original=text.replace("\r\n", "\n"))
 
@@ -132,13 +142,26 @@ class Documents:
             raise ValueError(SOURCE_ERROR)
         seen = set()
         sources = []
+        deadline = time.monotonic() + media.TIMEOUT
         for item in items:
             if checked and (not isinstance(item, dict) or item.get("mode") != "edit"):
                 raise ValueError(SOURCE_ERROR)
             path = item.get("path") if checked else item
             if not isinstance(path, str) or path in seen:
                 raise ValueError(SOURCE_ERROR)
-            current = self.preview("edit", path)
+            ext = Path(path).suffix.lower()
+            if ext in media.FORMATS:
+                p = self.target("edit", path, source=True)
+                with p.open("rb") as stream:
+                    raw = stream.read(media.MAX_BYTES + 1)
+                version = hashlib.sha256(raw).hexdigest()
+                if checked and item.get("version") != version:
+                    raise ValueError(CHANGED)
+                text = media.read(raw, ext, version, LIMIT, deadline, validate_text)
+                file = dict(mode="edit", path=path, version=version, textVersion=core.stamp(text))
+                current = dict(file=file, original=text)
+            else:
+                current = self.preview("edit", path)
             if checked and item != current["file"]:
                 raise ValueError(CHANGED)
             if not current["original"].strip():
@@ -155,8 +178,11 @@ class Documents:
             if destination["mode"] != "new" or destination["path"].casefold() == name.casefold():
                 raise ValueError(INVALID)
             try:
-                p = self.target("edit", name)
-                limit = office.MAX_BYTES if p.suffix.lower() in office.FORMATS else 4 * LIMIT
+                p = self.target("edit", name, source=True)
+                ext = p.suffix.lower()
+                limit = office.MAX_BYTES if ext in office.FORMATS else 4 * LIMIT
+                if ext in media.FORMATS:
+                    limit = media.MAX_BYTES
                 with p.open("rb") as stream:
                     versions.append(hashlib.sha256(stream.read(limit+1)).hexdigest())
             except (OSError, RuntimeError, ValueError):

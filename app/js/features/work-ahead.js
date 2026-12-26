@@ -245,7 +245,8 @@
       function sourcePreview(items) {
         if(!items?.length)return "";
         return `<section class="ahead-sources"><strong>${tr("AIに渡す参照資料")}</strong>
-          ${items.map(({file,original},i)=>`<details>
+          ${items.some(s=>s.file.textVersion)?`<p>${tr("PDF・画像は文字だけを渡します。読み間違いがないか確認してください。")}</p>`:""}
+          ${items.map(({file,original},i)=>`<details${file.textVersion?" open":""}>
             <summary>[${i+1}] ${esc(file.path)}</summary>${documentText(file,original)}
           </details>`).join("")}</section>`;
       }
@@ -282,7 +283,11 @@
             const destination={mode,path};
             if(saveAs)return reviewFile(destination);
             if(selected.size)destination.sources=[...selected];
-            request({action:"file_preview",id,...destination},preview=>execution(id,true,{note:current,preview}));
+            const check=form.querySelector('[data-ahead="checkFile"]');
+            const label=check.textContent;
+            if(selected.size)check.textContent=tr("資料を読み取り中…");
+            request({action:"file_preview",id,...destination},preview=>execution(id,true,{note:current,preview}))
+              .finally(()=>{check.textContent=label;});
           };
           show(header,`<strong>${esc(d.idea)}</strong>
             ${editing?"":`<label class="qr-note">${tr("保存形式")}<select class="ds-input" name="format">${options}</select></label>`}
@@ -290,7 +295,7 @@
               ${empty?tr("編集できる資料がありません。"):field}</label>
             ${creating && (files.length||selected.size)?`<section class="ahead-sources">
               <div class="ahead-source-title"><strong>${tr("参照資料（任意）")}</strong><span aria-live="polite"></span></div>
-              <small>${tr("複数選ぶと、内容をまとめて新しい資料を作ります。")}</small>
+              <small>${tr("複数選ぶと、内容をまとめて新しい資料を作ります。")} ${tr("PDF・PNG・JPEGは文字のみ参照できます。")}</small>
               ${files.length>6?`<input class="ds-input" type="search" name="filter" aria-label="${tr("ファイル名で絞り込む")}" placeholder="${tr("ファイル名で絞り込む")}">`:""}
               <div class="ahead-source-options">${[...new Set([...selected,...files])].map(name=>`<label>
                 <input type="checkbox" name="source" value="${esc(name)}" ${selected.has(name)?"checked":""}>
@@ -333,7 +338,7 @@
             if(restore)path.value=restore.file.path;
           }
         };
-        if(!saveAs)request({action:"file_list",id},render);
+        if(!saveAs)request({action:"file_list",id,purpose:mode==="new"?"source":"edit"},render);
         else render({});
       }
       const preview=options.preview;

@@ -820,3 +820,67 @@ class WorkAhead(TestCase):
                 self.edit("execute",id=key,**{"sources":[source],**kwargs})
         self.assertNotIn("execution",self.edit()["history"][0])
         self.agent.assert_not_called()
+
+    def test_media_sources_only_and_text_confirmation(self):
+        import work_media as media
+        docs = self.documents()
+        key = self.execution_idea()
+        names = ["scan.PDF", "survey.png", "photo.jpeg"]
+        for name in names:
+            (docs / name).write_bytes(name.encode())
+        (docs / "private.private.pdf").write_text("private")
+        (docs / "shortcut.jpg").symlink_to(docs / names[2])
+        self.assertEqual(self.edit("file_list", id=key)["files"], [])
+        self.assertEqual(self.edit("file_list", id=key, purpose="source")["files"], sorted(names))
+        for name in names:
+            with self.assertRaises(ValueError):
+                self.edit("file_preview", id=key, mode="edit", path=name)
+            with self.assertRaises(ValueError):
+                self.edit("file_preview", id=key, mode="new", path="out" + Path(name).suffix)
+        media._expire()
+        self.addCleanup(media._expire)
+        with patch.object(media, "extract", side_effect=["First", "Second", "Third"]) as reader:
+            draft = self.edit("file_preview", id=key, mode="new", path="report", sources=names)
+            refs = [s["file"] for s in draft["sources"]]
+            self.assertEqual([s["original"] for s in draft["sources"]], ["First", "Second", "Third"])
+            args = dict(id=key, file=draft["file"], sources=refs)
+            with self.assertRaises(ValueError):
+                self.edit("execute", **dict(args, sources=[dict(refs[0], textVersion="other")]))
+            self.edit("execute", **args)
+            self.assertEqual(reader.call_count, 3)
+        self.assertNotIn("Second", self.path.read_text())
+        # A different OCR result after restart must never replace the confirmed one.
+        media._expire()
+        with patch.object(media, "extract", return_value="Different"):
+            self.assertTrue(self.tick())
+        self.agent.assert_not_called()
+        self.assertEqual(self.edit()["executions"][0]["state"], "changed")
+
+    def test_media_unsafe_unreadable_or_changed(self):
+        import work_media as media
+        docs = self.documents()
+        key = self.execution_idea()
+        source = docs / "image.png"
+        source.write_bytes(b"Not a PNG")
+        def preview():
+            return self.edit("file_preview", id=key, mode="new", path="report", sources=[source.name])
+        with self.assertRaises(ValueError):
+            preview()
+        for value in ("https://example.test", "<b>", "a"*8001):
+            with patch.object(media, "extract", return_value=value), self.assertRaises(ValueError):
+                preview()
+        with patch.object(media, "extract", return_value="Report 2026"):
+            draft = preview()
+            args = dict(id=key, file=draft["file"], sources=[draft["sources"][0]["file"]])
+            source.write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                self.edit("execute", **args)
+            source.write_bytes(b"Not a PNG")
+            self.edit("execute", **args)
+            self.assertTrue(self.tick())
+            sent = self.agent.call_args.args[0].source["payload"]["sources"]
+            self.assertEqual(sent, [dict(number=1, format="PNG", text="Report 2026")])
+            self.assertEqual(self.edit("review_file", id=key)["changedSources"], [])
+            source.unlink()
+            self.assertEqual(self.edit("review_file", id=key)["changedSources"], [1])
+        media._expire()

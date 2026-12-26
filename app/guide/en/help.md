@@ -20,9 +20,13 @@ Choose **Create a document** when reviewing the request. Select **File format** 
 
 When creating a document, select up to five **Source documents (optional)**. For example, combine feedback in Word, ratings in Excel and a PowerPoint demo. In your note, ask for a single report on ratings and improvements for the product team. You can also leave the selection empty.
 
-![Choosing Word, Excel and PowerPoint sources for a report](images/work-sources.png)
+![Reviewing Office sources and text recognized in a scanned PDF and an image](images/work-sources.png)
 
-Choose **Review** and expand each document to see the text the AI will receive. The numbers follow selection order and are available in history. Sources use the same formats as editable files, up to 8,000 characters each. Images and formula cells are excluded. The original files stay unchanged.
+Choose **Review** and expand each document to see the text the AI will receive. The numbers follow selection order and are available in history. Each source can contain up to 8,000 characters. Embedded Office images and formula cells are excluded. The original files stay unchanged.
+
+You can also select PDFs (up to 20 pages) and PNG or JPEG images, up to 10 MB each. Your computer reads the text layer of each PDF page and recognizes text in scans and images when there is no text layer. Only the extracted text goes to the AI. Photos and chart layouts are omitted. The text opens automatically for review. Check details such as amounts and dates.
+
+Mac uses built-in tools. Other computers need Poppler for PDFs and Tesseract with language data for scans and images. If any page has no readable text, remove that source or provide the relevant text in a separate file.
 
 If a source changes before execution, reselect it and review its contents. If it changes after generation, its number appears in the save preview. The result still reflects the earlier version.
 

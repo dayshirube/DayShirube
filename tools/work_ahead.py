@@ -115,7 +115,8 @@ def editor(path, req, view, now, paused):
                 raise ValueError(core.STALE)
             docs = view["documents"]
             if action == "file_list":
-                return dict(files=docs.choices(), sourceLimit=work_files.SOURCE_LIMIT)
+                return dict(files=docs.choices(sources=req.get("purpose") == "source"),
+                            sourceLimit=work_files.SOURCE_LIMIT)
             if action == "file_preview":
                 preview = docs.preview(req.get("mode"), req.get("path"))
                 if "sources" in req:
