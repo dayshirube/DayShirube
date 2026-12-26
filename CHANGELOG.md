@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- 直し: push の前の確認が、試験用に予約された末尾（`.example`）の架空のアドレスを個人の情報として止めないようにした
 - Use shared Google and ICS busy times for planning, warn before displacing commitments, and offer reviewable AI task drafts on desktop.
 - 直し: push の前の確認（`prepush --push`）が、確認の途中でほかの会話が作ったコミットまで送ることがあったのを直し、確認したコミットまでだけを送るようにした
 - 人にレビューや承認を頼む前に、main からの遅れ・ぶつかり・コミットし忘れを AI が確かめるようにした（`tasks.py pr-check`。Claude は確かめるまで PR を出せない）。コード画面の［変更］に［ブランチ全体］を足し、PR に入る差分を全部見られるようにした
