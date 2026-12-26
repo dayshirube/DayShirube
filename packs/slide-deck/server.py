@@ -81,5 +81,20 @@ def slide_deck_clipboard(req):
     return {"image": "media/clipboard/" + name}
 
 
-pack_register("slide-deck", post={"/api/slide-deck/clipboard": slide_deck_clipboard},
+def slide_deck_proof(req):
+    """Compare the numbers of a deck with the material they came from. Only files the screen may open are read."""
+    key = req.get("key") if isinstance(req, dict) else None
+    if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_-]{1,40}", key):
+        raise ValueError("bad deck id")
+    folder = str(APP / "packs" / "slide-deck" / "skills" / "slide-deck")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import proof
+
+    record = ROOT / "data" / "pack-store" / "slide-deck" / "group-decks" / f"{key}.json"
+    deck = json.loads(record.read_text(encoding="utf-8")).get("deck") or {}
+    return proof.check(deck, proof.Library(ROOT, doc_safe_any))
+
+
+pack_register("slide-deck", post={"/api/slide-deck/clipboard": slide_deck_clipboard, "/api/slide-deck/proof": slide_deck_proof},
               jpeg={"/api/pack-image/slide-deck": slide_deck_image}, cli={"slides": slide_deck_cli})

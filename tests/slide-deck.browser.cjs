@@ -1085,7 +1085,7 @@ async function availablePort() {
     await root.locator("[data-act=draft]").click();
     const draft = page.locator("#screenChat textarea").last();
     await draft.waitFor();
-    assert.match(await draft.inputValue(), /まず構成案/);
+    assert.match(await draft.inputValue(), /材料（資料・メモ・タスク）：/);
     await shot("draft");
 
     // English, in a new browser: the headless shell runs as one process and holds one context

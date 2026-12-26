@@ -5,6 +5,7 @@
 - **画面は `app/js/` の機能ごとのファイル**、サーバーと CLI は `tools/`（`tasks.py` の中身は `tools/parts/` の機能ごとのファイル）。1つのファイルに機能を足し続けない。
 - 「12/21 09:05」のような短い日時は `app/js/core/i18n.js` の `uiStamp(秒か Date)`、時刻だけなら `uiClock()` を使います（PC・スマホ共通。表示言語に合わせる）。
 - 画面文言の翻訳は `app/js/core/i18n.js` の `tr()` と `app/js/locales/en.js` を使います。英語で数が1のときの言い方は、訳の表に `原文#one` のキーで足します（`tr()` が `count` が1のときに先に探す）。PC・スマホは `data/ui.yaml` の言語を共有します。初回案内は `tools/onboarding.py`、スマホの端末登録は `tools/remote.py` で言語を選びます。画面操作の状態は ID や属性で判定します。
+- サーバーは日本語でエラーを返します。`api()`・`apiGet()` が `tr()` を通すので、その文を訳のファイルに足せば選んだ言語で出ます。文の一部で動きを分けるときは、訳される `e.message` ではなく `e.raw`（元の文）を見ます。
 - 新しい機能は、①当てはまる `app/js/features/*.js` に足すか、②新しいファイルを作って `index.html` に1行足す。
 - 拡張に見せるものは `window.Bridge`（`app/js/core/extensions.js`）だけ。名前の一覧は `docs/extension-api.json` で、消すと `tests/test_extension_contract.py` が失敗する。ここを変えるときは拡張 API の版と CHANGELOG を見る。
 
@@ -44,7 +45,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `js/mobile/` | `mobile.js`・`chat.js`・`day.js`・`task.js`・`memo.js`・`doc.js`・`update.js`・`cache.js` | スマホの画面（`m.html`・`mobile.css`）。PC の画面の部品は使わず、これだけで完結。`mobile.js` は土台（API・知らせ・下から出るシート・描画）と今日タブ、`chat.js` はチャット、`day.js` は今日の予定の計算（固定会議・作業できる時間・今の時間帯）、`task.js` はタスクの行と詳細、`memo.js` はメモ、`doc.js` は資料タブ（一覧・検索）と資料を読むシート（チャット・タスクのリンクから）、`update.js` は本体の新しいコードへの切り替え待ちの知らせ、`cache.js` は端末に覚えておく控え（開いたらすぐ出し、裏で取り直す。いちばん先に読む）。`mobile.js` のあとに `update.js` を読む。例外として、生成 UI・注記・タスクの札は PC と共通の `js/features/chat-widgets.js`・`chat-inline.js`・`chat-widgets.css` を読み、スマホで違うところだけ `inline.js` が `CIN_HOST` で差し替える（スマホの入口で通すファイルは `tools/remote.py` の `ALLOW_GET`） |
 | | `nav.js`・`pack.js` | 下タブの選択・並べ替えと「その他」、利用中のパックの隔離枠とスマホ側の窓口 |
 | `js/views/` | `today.js` `today-actual.js` `today-worklog.js` `week.js` `calendar.js` `long.js` `board.js` `projects.js` `people.js` `retro.js` `timeline-edit.js` | タスク管理の画面 |
-| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `docs-word-math.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `guide-scenes.js` `guide-search.js` `apps.js` `pc.js` `pc-disk.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
+| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `docs-word-math.js` `docs-word-finish.js` `sheet-view.js` `number-origin.js` `doc-proof.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `guide-scenes.js` `guide-search.js` `apps.js` `pc.js` `pc-disk.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
 
 画面を足すとき（本体）:
 

@@ -57,6 +57,11 @@
   python3 tools/tasks.py pcsync [init <URL>|now|pull|push]  PC 間の同期（非公開のリモートを介して2台以上で使う）の状態 / つなぐ / 今すぐ取り込んで送る
   python3 tools/tasks.py drawio assets [図]    draw.io の素材庫（diagram-assets/）にある素材の名前 / build <図.drawio>: image=asset:<名前> を埋め込んで確かめる / check <図>: 確かめるだけ / png <図>: 画像にする（見た目の見直し）
   python3 tools/tasks.py doc shot <資料>         資料を資料の画面の見た目で PNG にする（AI が見直す。編集モードが動いているとき。--width・--scale・--out）
+  python3 tools/tasks.py doc word <資料.md>      資料の画面の［Word］と同じ Word を同じフォルダに保存する（編集モードが動いているとき。--overwrite で置き換え）
+  python3 tools/tasks.py doc material <資料・フォルダ・番号・URL…> [--find 語…]  材料を行番号つきでまとめて読む（文書を作る前）
+  python3 tools/tasks.py doc check <資料.md>     文書の数字を、書いてある出どころ（末尾の <!-- doc --> の refs）と照らし合わせる
+  python3 tools/tasks.py doc sync <資料.md|ファイル.xlsx> [--dry]  Excel とつないだ文書の数字を、今の Excel の値に直す
+  python3 tools/tasks.py sheet make <内容.yaml|-> <保存先.xlsx> | show <xlsx> | set <xlsx> 期間=4 … | check <xlsx>  数式入りの Excel を作る・読む・値を変える・点検する
   python3 tools/tasks.py doc cites <資料>        資料の出典（リンク）を1つずつ開き、開けるか・ページの題名を一覧にする。URL の無い出典も知らせる
   python3 tools/tasks.py doc difference <基準値> <比較値>  同じ単位の数値の差（比較値 − 基準値）を表示する
   python3 tools/tasks.py doc slides <資料.md>    スライドの素材を用意する（見出しごとの骨組み slides.json と、埋め込みの SVG・draw.io・Mermaid・HTML を余白を切った画像に。--out）
@@ -200,6 +205,8 @@ def _load_pack_servers() -> None:
 
 
 _load_pack_servers()
+# Routes of the app itself: the viewer opens documents without any pack, and no pack has this name, so they stay on
+pack_register("core", get={"/api/document-sheet": document_sheet}, post={"/api/document-proof": document_proof, "/api/document-sync": document_sync})   # noqa: F821 (parts/53_doc_proof.py)
 
 
 def main(argv):
@@ -353,6 +360,8 @@ def main(argv):
         return achieve_cli(argv[2:])
     elif cmd == "backlog":  # backlog [propose --from <file>]: suggestions for old backlog tasks (parts/45_backlog.py)
         return backlog_cli(argv[2:])
+    elif cmd == "loose-ends":  # loose-ends [task|later|drop <conversation>]: talks that stopped halfway (parts/52_loose_ends.py)
+        return loose_ends_cli(argv[2:])
     elif cmd == "decision":  # decision add|replace|drop|find|list|missed (parts/39_decisions.py)
         return decision_cli(argv[2:])
     elif cmd == "contact":  # contact add|list|remove: who you talked to (parts/40_contacts.py)
@@ -404,11 +413,17 @@ def main(argv):
         if argv[2:3] == ["difference"]:
             import doc_difference
             return doc_difference.cli(argv[3:])
+        if argv[2:3] in (["material"], ["check"], ["sync"]):   # read the material, compare the numbers of a document with it
+            import doc_proof
+            return doc_proof.cli(argv[2:], ROOT)
         if argv[2:3] == ["slides"]:
             import doc_slides
             return doc_slides.cli(argv[3:])
         import doc_shot
-        return doc_shot.cli(argv[2:])
+        return doc_shot.cli_word(argv[3:]) if argv[2:3] == ["word"] else doc_shot.cli(argv[2:])
+    elif cmd == "sheet":  # sheet make <spec.yaml|-> <out.xlsx> | show | set | check: Excel files with formulas (tools/sheet_book.py)
+        import sheet_book
+        return sheet_book.cli(argv[2:], ROOT)
     elif cmd == "drawio":  # drawio assets [図] | build <図.drawio> | check <図>: draw.io の図の素材庫と、AI が書いた図の仕上げ（tools/drawio.py）
         import drawio
         return drawio.cli(argv[2:], drawio_asset_dirs)

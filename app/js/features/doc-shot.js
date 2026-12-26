@@ -31,8 +31,13 @@
       b?.querySelectorAll(".mermaid-err").forEach((e) => problems.push("Mermaid の図を描けません: " + (e.dataset.src || e.textContent || "").trim().split("\n")[0].slice(0, 80)));
       b?.querySelectorAll(".readonly-note").forEach((e) => problems.push(e.textContent.trim().slice(0, 120)));
       b?.querySelectorAll("img").forEach((im) => { if (!im.naturalWidth) problems.push("画像を読めません: " + (im.getAttribute("alt") || im.getAttribute("src"))); else if (!im.getBoundingClientRect().width) problems.push("画像の幅が 0: " + (im.getAttribute("alt") || im.getAttribute("src"))); });
+      let word = null;
+      if (b && new URLSearchParams(location.search).has("word")) {   // tasks.py doc word: save the Word file instead of a picture
+        try { word = await docWordSave(new URLSearchParams(location.search).get("word") === "overwrite"); }
+        catch (e) { problems.push("Word を作れませんでした: " + (e?.message || e)); }
+      }
       const d = document.getElementById("drawer");
-      done({ height: Math.ceil(d ? d.scrollHeight : document.body.scrollHeight), problems });
+      done({ height: Math.ceil(d ? d.scrollHeight : document.body.scrollHeight), problems, word });
     } catch (e) {
       done({ height: 0, problems: ["資料を開けませんでした: " + (e?.message || e)] });
     }

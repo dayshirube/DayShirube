@@ -10,8 +10,8 @@ window.slideHistory = (() => {
   const contents = page => Object.fromEntries(Object.entries(page).filter(([k]) => !SKIPPED.includes(k)));
   const ordered = (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1)) : v;
   const blank = (k, v) => v == null || v === "" || (k === "canvas" && !v.added?.length && !Object.keys(v.edits || {}).length);
-  // The same text for pages that look and read the same.
-  const key = page => JSON.stringify(Object.fromEntries(Object.entries(contents(page)).filter(([k, v]) => !blank(k, v))), ordered);
+  // The same text for pages that look and read the same (refs only say where the numbers come from).
+  const key = page => JSON.stringify(Object.fromEntries(Object.entries(contents(page)).filter(([k, v]) => k !== "refs" && !blank(k, v))), ordered);
   const same = (a, b, field) => key({ [field]: a[field] }) === key({ [field]: b[field] });
 
   const load = deck => call("get", { key: deck }).catch(() => null);

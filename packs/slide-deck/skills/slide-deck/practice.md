@@ -54,7 +54,7 @@
 
 ## 検査を変えたとき
 
-このフォルダで `python3 -B test_deck.py`、`node test_waterfall.cjs`、`node test_diagrams.cjs`、`node test_typeset.cjs` を実行する。書き出しの上限を変える場合は `build.cjs` と `deck.py` の両方を確認する。自動テストは一時フォルダだけを使い、画像の確認や別の AI との比較は行わない。
+このフォルダで `python3 -B test_deck.py`、`python3 -B test_proof.py`、`node test_waterfall.cjs`、`node test_diagrams.cjs`、`node test_typeset.cjs` を実行する。書き出しの上限を変える場合は `build.cjs` と `deck.py` の両方を確認する。自動テストは一時フォルダだけを使い、画像の確認や別の AI との比較は行わない。
 
 ## 決裁資料を別の担当で比較するとき
 

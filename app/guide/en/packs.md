@@ -147,6 +147,19 @@ Set **Color by** to **Organization / location** or **Team** to give members of t
 
 Select a person to highlight their connections. The number next to each name below the diagram counts shared records. Select a line or a linked name to see those records in **One person**. For larger groups, use **+** to zoom in or choose a name from **People**.
 
+## Create documents from your material
+
+Ask in a chat for a report, a proposal or a set of instructions. With notes, Excel files or tasks as material, the AI goes all the way to a Word file.
+
+> Write a proposal for the department heads from this meeting note and the cost estimate in Excel
+
+- **Check the numbers**: select a number with a dotted underline to open its source at the matching words. **Where the numbers come from**, above the title, lists them all and shows how many need a look. The check covers whether the number and the words exist, so read the text yourself for overstatements.
+- **Hand it over in Word**: choose **Word** from the export icon. The file has a cover, a table of contents, page numbers and tidy tables. To fill in the page numbers of the contents, right-click the contents in Word and choose **Update Field**.
+- **Make Excel files**: ask “Make an estimate in Excel from these conditions” and you get a table with live formulas. Change the period or a price, and the amounts change too.
+- **Look at Excel files**: each sheet is shown on the screen. Yellow cells are inputs, and a blue corner marks a formula. Select one to see what it is calculated from.
+- **Change Excel files**: ask “Make the period six months” in a chat, and everything that depends on it changes too. To edit it yourself, use **Open in app**.
+- **Connect a document to Excel**: ask “Write a proposal connected to this Excel file”, and the document tells you when the numbers in Excel have changed. **Update the document from Excel** changes them all at once. Only the numbers change, so read the headings and conclusions again, or choose **Ask AI to review the wording**.
+
 ## Open documents from a task
 
 On desktop, the Document creation pack shows up to three **Related documents** in task details. Each title includes a reason, such as a work link, resume note, next action or progress log. Use **Show more** for the rest.
@@ -166,10 +179,13 @@ On desktop, the Document creation pack shows up to three **Related documents** i
 
 Tell the chat at the bottom right the topic, audience, purpose and length.
 
-> Make slides for a department meeting, to get a trial budget approved for our new service. I have 10 minutes.
+> Make slides for a department meeting, to get a trial budget approved for our new service. I have 10 minutes. Use my notes "Current state" and "Cost estimate".
+
+With material (files, notes or tasks), the AI goes all the way to the export. Without it, the AI shows an outline first.
 
 - **Change something**: select it, press **Ask AI**, and write something like “Make this heading shorter.”
 - **Edit it yourself**: press **Edit** and double-click the text. It’s saved automatically.
+- **Check the numbers**: under **Where the numbers come from** on the right, select a source to open it at the original words. If something says **Check**, select **Ask AI to check**. This confirms that the words and numbers exist, so read the source yourself to see whether the slide overstates it.
 - **Go back**: use **Undo**, or **Restore earlier version** above the slide (up to 20 for each slide).
 - **Reorder**: drag in the list on the left.
 - **Present**: press **▶**. Use **Present from here** to start partway, and Esc to finish.

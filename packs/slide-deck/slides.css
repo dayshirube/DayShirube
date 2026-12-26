@@ -88,6 +88,10 @@
 .sld-c input { margin-top: 3px; }
 .sld-add { display: flex; gap: 6px; }
 .sld-add .ds-input { flex: 1; min-width: 0; }
+/* Where the numbers come from */
+.sld-proof { display: grid; gap: 10px; }
+.sld-proof[hidden] { display: none; }
+.sld-proof > .ds-btn { justify-self: start; }
 .sld-notes { display: block; width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 6px 8px; border-radius: 10px; text-align: left; font-size: calc(13px * var(--fs, 1)); line-height: 1.7; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .sld-notes:hover { background: var(--surface-2); }
 .sld-qas summary { cursor: pointer; font-weight: 600; font-size: calc(13.5px * var(--fs, 1)); }
