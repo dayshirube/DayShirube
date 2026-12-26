@@ -18,7 +18,7 @@ const launch = require("./browser-launch.cjs");
       return route.fulfill({status:400,json:{error:"予定が変わりました。新しい案を確認してください"}});
     });
     await page.goto((process.argv[4] || "http://127.0.0.1:8976")+"/?today=2026-11-23&now=10:45#/today");
-    await page.locator("[data-midday]").waitFor();
+    await page.locator("[data-midday]").waitFor({state:"attached"});
     const model = await page.evaluate(() => {
       const day = iso(TODAY);
       const past = Array.from({length:12},(_,i) => ({id:"WEB-"+(i+10), status:"done",last_touched:"2026-11-21",

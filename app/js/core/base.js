@@ -120,15 +120,16 @@ const calendarNotice = () => tr("外部予定は未確認です。カレンダ�
 function capPanel(full, i = 2) {
   const c = D.capacity; if (!c || !c.rows) return "";
   const rows = full ? c.rows : c.rows.filter((r) => r.level !== "ok");
-  const consult = SERVED ? `<button class="btn sm${c.worst === "ok" ? "" : " primary"}" data-cap-consult title="${tr("チャットで AI と、削る・延ばす・人に頼むを考える（期限を延ばすなら報告先への相談の文面まで）")}">${tr("{0}負荷を相談", { 0: I.users })}</button>` : "";
+  // On Today it appears only when something does not fit, and never competes with the main button of the current block.
+  const consult = SERVED && (full || rows.length) ? `<button class="btn sm${c.worst === "ok" || !full ? "" : " primary"}" data-cap-consult title="${tr("チャットで AI と、削る・延ばす・人に頼むを考える（期限を延ばすなら報告先への相談の文面まで）")}">${tr("{0}負荷を相談", { 0: I.users })}</button>` : "";
   if (calendarPending()) return `<section class="panel reveal cap-panel"><div class="panel-head"><h2>${I.clock}${tr("負荷")}</h2></div>
     <p class="cap-missing" role="status">${I.alert}${calendarNotice()}</p>${capRows(rows.filter(r => r.level !== "ok"))}</section>`;
   if (!full && !rows.length) {   // 今日の画面では、収まっているときも1行だけ出す（忙しいときほど見えるように）
     if (c.missing?.length && c.checkpoints?.length) return `<section class="panel reveal cap-panel" style="--i:${i}">
-      <div class="panel-head"><h2>${I.clock}${tr("負荷")}</h2>${consult}</div>
+      <div class="panel-head"><h2>${I.clock}${tr("負荷")}</h2></div>
       <div class="sub">${tr("見積なし {count}件", {count:c.missing.length})}</div>${planningOutlook.forecast(c)}</section>`;
     const next = c.rows[0]; const minFree = c.rows.length ? Math.min(...c.rows.map((r) => r.plan_h - r.need_h)) : null;
-    return `<section class="panel reveal cap-panel cap-ok" style="--i:${i}"><div class="panel-head"><h2>${tr("{0}負荷", { 0: I.clock })} <span class="badge cap-lv lv-ok">${I.check}${tr("見積上は収まる")}</span></h2>${consult}</div>
+    return `<section class="panel reveal cap-panel cap-ok" style="--i:${i}"><div class="panel-head"><h2>${tr("{0}負荷", { 0: I.clock })} <span class="badge cap-lv lv-ok">${I.check}${tr("見積上は収まる")}</span></h2></div>
       <div class="sub">${next ? tr("期限のあるタスク（{0}件）は、余白を残した枠に収まっています。いちばん詰まっている期限でも残り {1}h", { 0: D.capacity.rows.reduce((a, r) => a + r.tasks.length, 0), 1: Math.round(minFree * 10) / 10 }) : tr("期限と見積のあるタスクはありません")}${c.missing?.length ? tr(" ／ 見積なし {0}件", { 0: c.missing.length }) : ""}</div>${planningOutlook.forecast(c)}</section>`;
   }
   const stale = c.as_of !== iso(TODAY) ? `<span class="sub">${tr("{0} 時点", { 0: esc(c.as_of) })}</span>` : `<span class="sub">${tr("期限までの見積合計と空き時間")}</span>`;

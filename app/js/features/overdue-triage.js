@@ -5,7 +5,6 @@
  * Uses the shared parts (DSUI.pick, .ds-chip, .ds-input). Plain JS (no build); top-level names are shared. */
 "use strict";
 
-const OVERDUE_LATER_KEY = "overdue-later";   // the day the band was put off ("あとで")
 
 function overdueStyle() {
   if (document.getElementById("overdue-triage-style")) return;
@@ -32,14 +31,12 @@ dialog.ask.ot-dlg { width: min(720px, calc(100vw - 32px)); }
   document.head.appendChild(s);
 }
 
-// Band on Today: only promise dates count as overdue; passed targets are mentioned softly.
-function overdueBand(ts) {
+// Inside the 期限超過 number on Today: only promise dates count as overdue; passed targets are mentioned softly.
+function overdueTriageButton(ts) {
   if (!EDIT) return "";
   const over = ts.filter(isOverdue).length, past = ts.filter(isPastTarget).length;
   if (!over && !past) return "";
-  if (localStorage.getItem(OVERDUE_LATER_KEY) === iso(TODAY)) return "";
-  const text = [over ? `<b>${tr("期限超過 {count}件", { count: over })}</b>` : "", past ? `<span class="sub">${tr("目安を過ぎた {count}件", { count: past })}</span>` : ""].filter(Boolean).join(" · ");
-  return `<div class="readonly-note reveal overdue-band" role="status" style="${over ? "background:var(--critical-soft)" : ""};align-items:center">${I.alert}<div style="flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px"><span>${text}</span><span style="display:flex;gap:8px;margin-left:auto"><button class="btn sm primary" data-overdue-triage>${planDraftIcon(I.check)}${tr("振り分ける")}</button><button class="btn sm" data-overdue-later>${tr("あとで")}</button></span></div></div>`;
+  return `${past ? `<span class="stat-note">${tr("目安を過ぎた {count}件", { count: past })}</span>` : ""}<button type="button" class="btn sm" data-overdue-triage>${tr("振り分ける")}</button>`;
 }
 
 // Menu of one row (DSUI.pick). Dates come from the server (GET /api/overdue "dates").
@@ -134,12 +131,7 @@ async function openOverdueTriage() {
 
 document.addEventListener("click", (e) => {
   if (!(e.target instanceof Element)) return;
-  if (e.target.closest("[data-overdue-later]")) {
-    localStorage.setItem(OVERDUE_LATER_KEY, iso(TODAY));
-    e.target.closest(".overdue-band")?.remove();
-    return;
-  }
-  // The band button, and the 期限超過 stat card when editing is on (otherwise the card scrolls to the focus list).
+  // The button, and the 期限超過 number itself when editing is on (otherwise it scrolls to the focus list).
   if (e.target.closest("[data-overdue-triage]") || (EDIT && e.target.closest('[data-jump="over"]') && TASKS.some((t) => isActive(t) && (isOverdue(t) || isPastTarget(t))))) {
     e.stopPropagation();
     openOverdueTriage();

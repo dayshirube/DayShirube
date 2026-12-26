@@ -54,7 +54,7 @@ async function apiAnswer(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1" }, body: JSON.stringify(body) } : { cache: "no-store", headers: { "X-Focus": "1" } });
   if (r.status === 401 && location.port !== "8765") { mcache.drop(); location.href = "pair"; throw new Error(tr("端末が登録されていません")); }   // 外からの入口（tools/remote.py）で鍵が無効になったとき
   const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok || j.error) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { code: j.code });
+  if (!r.ok || j.error) throw Object.assign(new Error(j.error ? tr(String(j.error)) : `HTTP ${r.status}`), { code: j.code, raw: j.error });   // raw: the server's own words (Japanese), for code that looks for a phrase
   return j;
 }
 

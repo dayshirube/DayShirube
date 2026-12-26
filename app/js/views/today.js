@@ -69,7 +69,7 @@ function nowPanel() {
   const reviewDone = !!plan?.review;
   const label = (b) => esc(planTitle(b.title.replace(/^(🎯|🗓|💬|📝)\s*/u, "")));
   const icon = (k) => ({ meeting: I.cal, comm: I.note, focus: I.target, review: I.log, weekly: I.note, lunch: I.moon }[k] || I.clock);
-  const acts = [];
+  const acts = [], more = [];   // acts: what to press now. more: the "…" menu
   const banded = plan?.blocks?.length && !isPlanDraft(plan) && morningPending();   // the morning band above already offers "AI と直す" (features/plan-draft.js)
   if (SERVED && workPlan && !morningDone && !banded && now < 13 * 60) acts.push(`<button class="btn sm ${cur ? "" : "primary"}" data-day-skill="morning" title="${tr("ワークスペースでチャットを開き、/morning で今日の計画を確認する")}">${I.play}${tr("朝の確認")}</button>`);
   if (cur && SERVED) {
@@ -77,22 +77,26 @@ function nowPanel() {
     else if (canStartWork(cur.task)) {
       acts.push(workStartButton(cur.task));
       const resume = VIEWS.browser?.workButton?.(cur.task, true);
-      if (resume) acts.push(resume);
+      if (resume) more.push(resume);
+      if (launchWork.entry(cur.task.id)) more.push(menuItem(I.pkg, tr("続き・仕事セット"), `data-lw="task" data-lw-id="${esc(cur.task.id)}"`));
     }
   }
   // 週報と KPT: 枠の時間になったら出し、KPT を書くまで（枠を過ぎても）出し続ける
   const wb = S.bl.find((b) => b.kind === "weekly");
   if (SERVED && wb && now >= wb.s && !weeklyDone()) acts.push(`<button class="btn sm ${cur === wb || now >= wb.e ? "primary" : ""}" data-day-skill="weekly" title="${tr("ワークスペースでチャットを開き、/weekly で週報を作って KPT で振り返る")}">${I.note}${tr("週報と KPT")}${now >= wb.e ? tr("（未実施）") : ""}</button>`);
-  if (EDIT && !reviewDone && plan?.blocks?.length) acts.push(`<button type="button" class="btn sm" data-midday>${I.clock}${tr("午後を組み直す")}</button>`);
-  if (EDIT && hasQuickReview(plan)) acts.push(`<button type="button" class="btn sm" data-quick-review>${I.check}${tr("1分の棚卸")}</button>`);
-  else if (SERVED && workPlan && !reviewDone && (cur?.kind === "review" || now >= Math.min(S.dayEnd - 30, S.reviewAt))) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
+  if (EDIT && !reviewDone && plan?.blocks?.length) more.push(menuItem(I.clock, tr("午後を組み直す"), "data-midday"));
+  const closing = cur?.kind === "review" || now >= Math.min(S.dayEnd - 30, S.reviewAt);
+  if (EDIT && hasQuickReview(plan)) (closing ? acts : more).push(menuItem(I.check, tr("1分の棚卸"), "data-quick-review", closing && !acts.length ? "primary" : ""));
+  else if (SERVED && workPlan && !reviewDone && closing) acts.push(`<button class="btn sm ${cur?.kind === "review" || now >= S.dayEnd ? "primary" : ""}" data-day-skill="review" title="${tr("ワークスペースでチャットを開き、/review で棚卸と翌営業日の計画を作る")}">${I.check}${tr("棚卸を始める")}</button>`);
   if (SERVED) acts.push(nextStepButton());
+  if (EDIT && !personalToday()) more.push("-", menuItem(I.cal, tr("会議の準備"), 'data-prep-open="meeting-prep"'), menuItem(I.spark, tr("業務の先回り"), 'data-prep-open="work-ahead"'));
+  acts.push(moreMenu("now-more", more));
   const taskChip = (t) => t ? `<button class="task-id" data-task="${esc(t.id)}" title="${tr("タスクを開く")}">${esc(t.id)}</button>${t.status === "done" ? `<span class="badge st-done">${tr("完了")}</span>` : ""}` : "";
   let main;
   if (cur) {
     const pct = Math.min(100, Math.round(((now - cur.s) / Math.max(1, cur.e - cur.s)) * 100));
-    main = `<div class="now-cur k-${cur.kind}"><div class="now-ico">${icon(cur.kind)}</div><div class="now-body">
-      <div class="now-time">${hmStr(cur.s)}–${hmStr(cur.e)}<span>${tr("あと{time}", { time: minsStr(cur.e - now) })}</span></div>
+    main = `<div class="now-cur k-${cur.kind}"><div class="now-body">
+      <div class="now-time">${icon(cur.kind)}${hmStr(cur.s)}–${hmStr(cur.e)}<span>${tr("あと{time}", { time: minsStr(cur.e - now) })}</span></div>
       <div class="now-title">${taskChip(cur.task)}<b>${label(cur)}</b></div>
       ${cur.action && cur.action !== "-" ? `<div class="now-act">${I.arrow}<span>${md(cur.action)}</span></div>` : ""}
       ${cur.kind === "focus" ? shortSteps.resume(cur.task) : ""}
@@ -103,10 +107,11 @@ function nowPanel() {
       : freeMsg;
     const limit = Math.min(30, S.dayEnd - now, next ? next.s - now - 5 : 30);
     const pick = !calendarPending() && workPlan && !reviewDone && now >= S.start && limit >= 5 ? shortSteps.picks(limit)[0] : null;
-    main = `<div class="now-cur k-free"><div class="now-ico">${I.clock}</div><div class="now-body"><div class="now-title"><b>${msg}</b></div>${pick ? shortSteps.card(pick) : ""}</div></div>`;
+    main = `<div class="now-cur k-free"><div class="now-body"><div class="now-title"><b>${msg}</b></div>${pick ? shortSteps.card(pick) : ""}</div></div>`;
   }
-  const nx = next ? `<div class="now-next"><small>${tr("次")}</small><span class="now-nt">${hmStr(next.s)}</span>${icon(next.kind)}${taskChip(next.task)}<span class="now-nl">${label(next)}</span><span class="sub">${tr("あと{time}", { time: minsStr(next.s - now) })}</span></div>` : "";
-  return `<section class="panel now-card" id="now-card"><div class="now-row">${main}${acts.length ? `<div class="now-acts">${acts.join("")}</div>` : ""}</div>${nextStepResult()}${nx}</section>`;
+  const nx = next ? `<div class="now-next"><small>${tr("次")}</small><span class="now-nt">${hmStr(next.s)}</span>${icon(next.kind)}${taskChip(next.task)}<span class="now-nl">${label(next)}</span>${cur && next.s === cur.e ? "" : `<span class="sub">${tr("あと{time}", { time: minsStr(next.s - now) })}</span>`}</div>` : "";   // back to back: the time left is already above
+  // Sits inside the blue card at the top (viewWorkToday). router.js replaces this element every minute.
+  return `<section class="now-card" id="now-card" aria-label="${tr("今の予定")}">${main}<div class="now-foot">${acts.length ? `<div class="now-acts">${acts.join("")}</div>` : ""}${nx}</div>${nextStepResult()}</section>`;
 }
 
 // ================= ビュー: 今日 =================
@@ -158,12 +163,14 @@ function viewWorkToday() {
   ];
   const freeMin = isWork(day) ? freeBlocks(mts).reduce((s, b) => s + b.e - b.s, 0) : 0;
   const past = day < TODAY;
+  const nowCard = isT ? nowPanel() : "";   // today: the current block is the headline, the date steps back to one small line
+  const goals = plan?.goals?.length ? `<div class="hero-goals">${isT ? `<h2>${tr("今日のゴール")}</h2>` : ""}<ol class="goals">${plan.goals.map((g, i) => `<li><b>${i + 1}</b><span>${md(g)}</span></li>`).join("")}</ol></div>` : "";
 
   return `
-  <section class="hero reveal">
+  <section class="hero day-hero reveal ${nowCard ? "has-now" : ""}">
     <div class="hero-row">
-      <div>
-        <div class="eyebrow">${greet}</div>
+      <div class="hero-day">
+        ${nowCard ? "" : `<div class="eyebrow">${greet}</div>`}
         <h1>${uiDayTitle(day)}${!isT ? `<span class="hero-kind ${kind.cls}">${kind.label}</span>` : ""}</h1>
         <div class="hero-tags">
           <span class="hero-tag">${office ? I.building + tr("出社日") : I.home + tr("在宅")}</span>
@@ -174,25 +181,23 @@ function viewWorkToday() {
       </div>
       <div class="clock" id="clock"></div>
     </div>
-    ${plan?.goals?.length ? `<ol class="goals">${plan.goals.map((g, i) => `<li><b>${i + 1}</b><span>${md(g)}</span></li>`).join("")}</ol>` : ""}
+    ${nowCard || goals ? `<div class="hero-main">${nowCard}${goals}</div>` : ""}
   </section>
   ${planMorningBand(plan, day)}
-  ${isT ? overdueBand(ts) : ""}
-  ${isT ? nowPanel() : ""}
   ${isT && EDIT ? meetingPrepSlot() : ""}
   ${(top => top ? `<div class="today-top-slot">${top}</div>` : "")(packSlot("today.top", day))}
 
-  <section class="stats">
-    ${stats.map((s, i) => `<div class="stat reveal ${s.cls}" style="--i:${i + 1}" data-jump="${s.k}">
-      <div class="stat-label">${s.icon}${s.label}</div><div class="stat-value" data-count="${s.v}">0<small>${tr("件")}</small></div></div>`).join("")}
-  </section>
+  <div class="day-stats-box"><section class="stats day-stats reveal" style="--i:1">
+    ${stats.map((s) => `<div class="stat ${s.cls} ${s.v ? "" : "is-zero"}" data-jump="${s.k}">
+      <div class="stat-label">${s.icon}${s.label}</div><div class="stat-value" data-count="${s.v}">0<small>${tr("件")}</small></div>${s.k === "over" && isT ? overdueTriageButton(ts) : ""}</div>`).join("")}
+  </section></div>
 
   <div class="grid-2">
     <section class="panel reveal tl-panel" style="--i:3">
-      <div class="panel-head"><h2>${I.clock}${tr("タイムライン")}</h2>${!past ? scheduleShotBtn(day) : ""}${planStateTags(plan, day)}</div>
+      <div class="panel-head"><h2>${I.clock}${tr("タイムライン")}</h2>${planStateTags(plan, day)}</div>
       ${dayStrip()}
       ${isTentative(plan) && !isPlanDraft(plan) ? `<div class="tl-tent">${I.alert}${tr("仮の予定です。前日の棚卸（/review）で確定します")}</div>` : ""}
-      ${EDIT && !past ? `<div class="tl-hint">${I.grip}${tr("ドラッグで移動・下端で長さ変更・クリックで編集・空きをクリックで追加")}</div>` : ""}
+      ${EDIT && !past ? `<div class="tl-hint">${I.grip}<span>${tr("ドラッグで移動・下端で長さ変更・クリックで編集・空きをクリックで追加")}</span>${scheduleShotBtn(day)}</div>` : ""}
       ${dualTimeline(plan, mts, day)}
       ${workDoneSec(day)}
       ${plan?.changes?.length ? `<div class="d-sec" style="margin-top:14px"><h4>${I.log}${tr("変更履歴")}</h4><ul class="d-list">${plan.changes.map((c) => `<li>${md(planChange(c))}</li>`).join("")}</ul></div>` : ""}
@@ -200,15 +205,15 @@ function viewWorkToday() {
       ${plan?.review ? `<div class="d-sec" style="margin-top:14px"><h4>${I.log}${tr("棚卸")}</h4><div class="d-list" style="white-space:pre-wrap;font-size:calc(13px * var(--fs, 1));background:var(--surface-2);padding:12px;border-radius:12px">${md(plan.review)}</div></div>` : ""}
     </section>
     <div class="stack" style="gap:20px">
+      <section class="panel reveal" style="--i:4" id="sec-focus">
+        <div class="panel-head"><h2>${I.target}${tr("今日のフォーカス")} <span class="count">${focus.length}</span></h2></div>
+        ${taskList(focus, { empty: tr("今日やるべきタスクはありません 🎉") })}
+      </section>
       ${googleCalendarDayPanel(googleCalendar, day)}
       ${icsDayPanel(icsCalendar, day)}
       ${capPanel(false, 4)}
       ${isT ? planningOutlook.goalPanel() : ""}
       ${packSlot("today.side", day)}
-      <section class="panel reveal" style="--i:4" id="sec-focus">
-        <div class="panel-head"><h2>${I.target}${tr("今日のフォーカス")} <span class="count">${focus.length}</span></h2></div>
-        ${taskList(focus, { empty: tr("今日やるべきタスクはありません 🎉") })}
-      </section>
       ${inbox.length ? `<section class="panel reveal" style="--i:5"><div class="panel-head"><h2>${I.plus}${tr("未整理")} <span class="count">${inbox.length}</span></h2><span class="sub">${tr("開いて「編集」で期限・次の一手を決める（棚卸でも整理）")}</span></div>${taskList(inbox)}</section>` : ""}
       ${packSlot("today.tasks", day)}
       ${waiting.length ? `<section class="panel reveal" style="--i:5" id="sec-waiting"><div class="panel-head"><h2>${I.pause}${tr("待ち・催促候補")} <span class="count">${waiting.length}</span></h2><span class="sub">${tr("{count}営業日 返答なしで催促候補", { count: P.nudge_days || 3 })}</span></div>${taskList(waiting)}</section>` : ""}
@@ -252,7 +257,7 @@ function timeline(plan, mts, day = TODAY) {
   // 表示範囲: 0:00〜24:00（右の実績の列と並べる。開いたときは今の時刻のあたりへスクロール。today-actual.js）
   const start = 0;
   const end = 24 * 60;
-  const PX = 1.25; // px / 分
+  const PX = ACT_PX; // px per minute, shared with the actuals column (today-actual.js)
   const scheduled = mts.map((m) => ({ s: m.s, e: m.e, title: m.title, type: m.off ? "leave" : "meeting" }));
   let blocks;
   if (plan?.blocks?.length) {
@@ -279,7 +284,11 @@ function timeline(plan, mts, day = TODAY) {
   layoutTimelineBlocks(blocks);
   const now = nowMin(); const isToday = same(day, TODAY) && (same(TODAY, pd(iso(new Date()))) || params.get("today"));
   let html = "";
-  for (let h = start; h <= end; h += 60) html += `<div class="tl-hour" style="top:${(h - start) * PX}px"><span>${fmtHM(h)}</span></div>`;
+  const nowShown = isToday && now >= start && now <= end;
+  // The current time takes the place of an hour label right next to it
+  for (let h = start; h <= end; h += 60) html += `<div class="tl-hour" style="top:${(h - start) * PX}px">${nowShown && Math.abs(now - h) < 12 ? "" : `<span>${fmtHM(h)}</span>`}</div>`;
+  // Drawn before the blocks, so the red line runs behind them and never crosses a title
+  if (nowShown) html += `<div class="tl-now" style="top:${(now - start) * PX}px"><span>${fmtHM(now)}</span></div>`;
   blocks.forEach((b, i) => {
     const h = (b.e - b.s) * PX - 3; const short = h < 66;
     const cur = isToday && now >= b.s && now < b.e && !/skipped/.test(b.type), past = isToday && now >= b.e;
@@ -291,11 +300,10 @@ function timeline(plan, mts, day = TODAY) {
       : b.task ? `data-task="${esc(b.task.id)}"` : "";
     const notes = /meeting/.test(b.type) ? (D.meeting_notes || []).filter((n) => n.date === iso(day) && n.start === fmtHM(b.s)) : [];
     const noteHtml = notes.map((n) => n.minutes ? `<button class="tl-note" data-doc="${esc(n.minutes)}" title="${tr("議事録を開く")}">${I.note}${tr("議事録")}</button>` : `<button class="tl-note" data-memo-go="${esc(n.memo)}" data-src="${esc(n.source || "")}" title="${n.source ? tr("この会議の {0} の要約（整理待ち）", { 0: recapLabel(n.source) }) : tr("この会議のメモ（未整理）")}">${I.edit}${n.source ? tr("要約") : tr("メモ")}</button>`).join("");
-    html += `<${tag} class="tl-block reveal ${b.type} ${short ? "short" : ""} ${cur ? "current" : ""} ${past ? "past" : ""}" data-s="${b.s0}" data-e="${b.e0}" style="top:${(b.s - start) * PX + 1}px;height:${h}px;${b.lanes > 1 ? `left:calc(${(b.lane / b.lanes) * 100}% + ${b.lane ? 3 : 0}px);right:auto;width:calc(${100 / b.lanes}% - ${b.lane ? 3 : 0}px - ${b.lane < b.lanes - 1 ? 3 : 0}px);` : ""}--i:${i};${b.task ? `--pc:${b.task.project.color}` : ""}" ${editAttrs} ${ed ? `data-bi="${b.bi}"` : ""} ${b.type === "free" ? `data-free="${b.s}-${b.e}"` : ""}>
+    html += `<${tag} class="tl-block reveal ${b.type} ${short ? "short" : ""} ${h < 26 ? "tiny" : ""} ${cur ? "current" : ""} ${past ? "past" : ""}" data-s="${b.s0}" data-e="${b.e0}" style="top:${(b.s - start) * PX + 1}px;height:${h}px;${b.lanes > 1 ? `left:calc(${(b.lane / b.lanes) * 100}% + ${b.lane ? 3 : 0}px);right:auto;width:calc(${100 / b.lanes}% - ${b.lane ? 3 : 0}px - ${b.lane < b.lanes - 1 ? 3 : 0}px);` : ""}--i:${i};${cur ? `--done:${Math.round(((now - b.s) / (b.e - b.s)) * 100)}%;` : ""}${b.task ? `--pc:${b.task.project.color}` : ""}" ${editAttrs} ${ed ? `data-bi="${b.bi}"` : ""} ${b.type === "free" ? `data-free="${b.s}-${b.e}"` : ""}>
       <span class="tl-time">${period}${b.task ? `<span class="task-id">${b.task.parentT ? `${esc(b.task.parentT.id)} › ` : ""}${esc(b.task.id)}</span>` : ""}</span>
       <span class="tl-title">${esc(planTitle(b.title))}${noteHtml}${ed && !b.task && !b.type && !/空き/.test(b.title) ? `<button class="tl-note tl-link" data-tl-link="${b.bi}" title="${tr("この枠にタスクを付ける（付けた枠の時間が、見積と実績に数えられます）")}">${I.plus}${tr("タスク")}</button>` : ""}</span>${b.action ? `<div class="tl-action">${md(b.action)}</div>` : ""}${ed ? `<i class="tl-resize" title="${tr("ドラッグで終了時刻を変更")}"></i>` : ""}</${tag}>`;
   });
-  if (isToday && now >= start && now <= end) html += `<div class="tl-now" style="top:${(now - start) * PX}px"></div>`;
   // 定時以降は薄い帯で「残業」と分かるようにする
   const we = hm(wh.end);
   if (end > we) html = `<div class="tl-overtime" style="top:${(we - start) * PX}px;height:${(end - we) * PX}px"><span>${tr("定時後")}</span></div>` + html;
@@ -308,6 +316,14 @@ const todayMore = (k) => TODAY_OPEN.has(k);
 const moreBtn = (k, n) => n > TODAY_FOLD ? `<button class="btn sm more-btn" data-today-more="${k}">${todayMore(k) ? tr("畳む") : tr("残り {count}件を表示", { count: n - TODAY_FOLD })}</button>` : "";
 document.addEventListener("click", (e) => { const b = e.target instanceof Element && e.target.closest("[data-today-more]"); if (!b) return; const k = b.dataset.todayMore; TODAY_OPEN.has(k) ? TODAY_OPEN.delete(k) : TODAY_OPEN.add(k); render(false); });
 
+// Meeting prep and work ahead show themselves on Today only when they hold something to check (quick-review.css).
+// Their lists open from the "…" menu of the current block.
+document.addEventListener("click", (e) => {
+  const name = e.target.closest?.("[data-prep-open]")?.dataset.prepOpen;
+  if (!name) return;
+  const list = document.querySelector(`${name} :is([data-prep="list"], [data-ahead="list"])`);
+  if (list) list.click(); else toast(tr("読み込み中…"));
+});
 // Only load the local editor on a writable work day.
 function meetingPrepSlot() {
   for (const name of ["meeting-prep", "work-ahead"]) {

@@ -250,7 +250,7 @@ setInterval(() => {
     tl.outerHTML = timeline(D.daily?.[iso(TODAY)], meetingsFor(TODAY));
   }
   const nc = $("#now-card");
-  if (nc) nc.outerHTML = nowPanel();
+  if (nc && !nc.querySelector(":popover-open")) nc.outerHTML = nowPanel();   // an open "…" menu waits for the next minute
   actualTick();
 }, 60000);
 

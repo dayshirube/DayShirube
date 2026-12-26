@@ -28,7 +28,7 @@ const launch = require("./browser-launch.cjs");
     });
     await page.goto(origin + "/?today=" + (sample || "2026-11-23") + "&now=10:45#/today");
     const $ = s => page.locator(s);
-    await $("[data-midday]").waitFor();
+    await $("[data-midday]").waitFor({state:"attached"});
     const items = await page.evaluate(() => {
       const ts = ["whole","step","partial","long","waiting","blocked","inbox"].map((id,i) => ({
         id, title:id, project:{status:"active"}, status:i===4?"waiting":"doing", inbox:i===6,
@@ -41,6 +41,15 @@ const launch = require("./browser-launch.cjs");
     assert.deepEqual(items[1],[0,1,2]);
     assert.ok(items[2].includes("&lt;em&gt;"));
     if (sample) await $("#now-card .step-resume").waitFor();
+    // The current block keeps its main buttons; the rest wait in the "…" menu, which Esc closes back to its button.
+    const more = $("#now-card [popovertarget=now-more]");
+    assert.ok(await $("#now-card .now-acts > button:visible").count() <= 3);
+    await more.click();
+    await $("#now-more [data-prep-open=meeting-prep]").waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await $("[data-midday]").isVisible(),false);
+    assert.ok(await more.evaluate(el => el === document.activeElement));
+    await more.click();
     await $("[data-midday]").click();
     const row = '[data-md-id="WEB-1"]';
     await $(row+" select").selectOption("left");

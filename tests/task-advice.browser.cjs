@@ -20,7 +20,7 @@ const launch = require("./browser-launch.cjs");
     });
     await page.goto((process.argv[4] || "http://127.0.0.1:8976") + "/?today=2026-11-23&now=10:45#/today");
     const $ = s => page.locator(s);
-    await $("[data-midday]").waitFor();
+    await $("[data-midday]").waitFor({state:"attached"});
     const outcome = await page.evaluate(async () => {
       await chatWhenReady();
       const date = iso(TODAY);

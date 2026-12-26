@@ -183,7 +183,7 @@
       await adopt(result);
       return state;
     } catch (e) {
-      if (e.message.includes("別の画面")) {
+      if (String(e.raw || e.message).includes("別の画面")) {
         await load();
         const conflict = new Error(tr("別の画面で同じ本が更新されました。最新の内容を確かめて、もう一度保存してください。"));
         conflict.code = "READING_CONFLICT";

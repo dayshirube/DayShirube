@@ -14,7 +14,18 @@ const launch = require("./browser-launch.cjs");
       localStorage.setItem("focus-edit","on");
       localStorage.setItem("focus-first-steps-hide","1");
     });
-    const click=k=>page.locator(`[data-prep="${k}"]`).first().click();
+    // With nothing to check, the list opens from the "…" menu of the current block.
+    const click=async k=>{
+      if(k==="list" && !await page.locator(".prep-dialog[open]").count()) {
+        const list=page.locator("meeting-prep [data-prep=list]");
+        await list.waitFor({state:"attached"});
+        if(!await list.isVisible()) {
+          await page.locator("[popovertarget=now-more]").click();
+          return page.locator("[data-prep-open=meeting-prep]").click();
+        }
+      }
+      return page.locator(`[data-prep="${k}"]`).first().click();
+    };
     const dialog=page.locator(".prep-dialog");
     await page.goto((process.argv[4]||"http://127.0.0.1:8976")+"/#/today");
     await click("list");

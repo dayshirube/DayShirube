@@ -56,10 +56,10 @@ Today’s schedule and what’s coming up.
 - On PC, automatic drafts wait until connected Google and ICS calendars have been checked. Free time is recalculated after the calendars refresh.
 - When starting a task would leave too little time for another commitment, you can see what to finish first. Cancel to keep the current status.
 - Look for **Suggested work for AI** in workload warnings or task details. Select **Review request** to edit the draft. The AI only starts when you send it.
-- On a PC, turn on editing in the work schedule. Choose **Replan afternoon** on a day with a plan. Mark only what changed as done, waiting, or minutes left. Review the shortfalls and carryovers before applying. **Undo** restores the schedule and task statuses together.
+- On a PC, turn on editing in the work schedule. On a day with a plan, choose **Replan afternoon** from **…** beside the current block. Mark only what changed as done, waiting, or minutes left. Review the shortfalls and carryovers before applying. **Undo** restores the schedule and task statuses together.
 - Interruption minutes go in the log. Reserve a new time range or set an earlier cutoff for this proposal. Move existing meetings on the timeline first.
 - Focus blocks show the start of your resume note. During gaps, a suggestion can take you up to five minutes before the next event. A stop time indicates partial work. In a new chat, choose 5, 15, or 30 minutes for more suggestions.
-- **One-minute review** records what you finished: press **Done** for each task. If tomorrow has no plan, it can draft one too. On a PC, it appears when editing is on.
+- **One-minute review** records what you finished: press **Done** for each task. If tomorrow has no plan, it can draft one too. On a PC with editing on, it is under **…** beside the current block, and moves out next to it near the end of the day.
 - You can also add events by telling the chat the date, time and title. Events outside working hours go to personal time.
 - Press the activity beside an event to open the AI chats from that time.
 

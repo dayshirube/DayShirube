@@ -7,7 +7,7 @@
 const DOCS = { list: null, rev: "", checking: null, branches: new Map(), loading: false, stack: [], mermaid: null };
 // Small pictures fill in by themselves, so they do not count as a wait (packWait in actions.js)
 const apiGet = (path) => /-(icon|thumb)\b/.test(path) ? apiGetAnswer(path) : packWait(apiGetAnswer(path));
-const apiGetAnswer = async (path) => { const r = await fetch(path, { headers: { "X-Focus": "1" } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; };
+const apiGetAnswer = async (path) => { const r = await fetch(path, { headers: { "X-Focus": "1" } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error ? tr(String(j.error)) : r.status), { raw: j.error }); return j; };
 // 一覧はサーバーが覚えている（tools/parts/12_docs.py の docs_api）。最初はそれをすぐもらい、古ければ裏で確かめ直す
 async function loadDocs() {
   if (DOCS.loading || DOCS.list || !SERVED) return;
@@ -645,7 +645,7 @@ async function openDocContent(path, { push = true, from = null, focus = true } =
   try { j = await apiGet("/api/md?path=" + encodeURIComponent(path)); }
   catch (e) {
     if (stillOpen()) {
-      const message = route() === "toolbox" && path.endsWith("/SKILL.md") && e.message.includes("登録フォルダの外")
+      const message = route() === "toolbox" && path.endsWith("/SKILL.md") && String(e.raw || e.message).includes("登録フォルダの外")
         ? tr("この手順書を開けませんでした。更新前のサーバーが動いている場合は、進行中のチャットが終わってからもう一度開いてください。")
         : e.message;
       openDrawer(shell(`<div class="readonly-note">${I.alert}<span>${esc(message)}</span></div>`), true);
@@ -753,7 +753,8 @@ const fixSvgXml = (x) => x.replace(/&nbsp;/g, "&#160;").replace(/<br>/g, "<br/>"
 // Mermaid を画像用に描画し直す（htmlLabels を切る＝foreignObject なし。あると canvas に描けない）。常に明るい配色
 async function mermaidExportSvg(src, container) {
   const m = await loadMermaid();
-  m.initialize({ ...(DOCS.mmCfg || { startOnLoad: false, securityLevel: "strict" }), theme: "default", htmlLabels: false, flowchart: { htmlLabels: false, padding: 12, wrappingWidth: 420 } });
+  m.initialize({ ...(DOCS.mmCfg || { startOnLoad: false, securityLevel: "strict" }), theme: "default", htmlLabels: false, flowchart: { htmlLabels: false, padding: 12, wrappingWidth: 420 },
+    themeCSS: ".edgeLabel rect { opacity: 1 !important; fill: #fff !important; }" });   // the line must not show through its words
   // 文字のラベルでは HTML の文字参照（&nbsp; など）がそのまま出るので、文字に直す。折り返し幅は画面の図に近づける
   src = mmPlainSrc(src);
   try { const id = "mmx" + Math.random().toString(36).slice(2, 8); const { svg } = await m.render(id, src, container); document.getElementById(id)?.remove(); document.getElementById("d" + id)?.remove(); return svg; }

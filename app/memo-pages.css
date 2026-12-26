@@ -46,19 +46,6 @@ span.memo-fold { cursor: default; }
     pointer-events: auto;
   }
 }
-/* Keep the popover above the scrolling list. */
-.memo-page-menu {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  width: min(200px, calc(100vw - 16px));
-  padding: 6px;
-  border: 0;
-  border-radius: 14px;
-  color: var(--ink);
-  background: var(--surface);
-  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--ring);
-}
 .memo-page-menu .chat-pick-opt { justify-content: flex-start; }
 .memo-page-menu svg { width: 15px; height: 15px; }
 /* 子ページ・このページへのリンク（本文の下） */

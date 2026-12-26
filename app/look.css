@@ -93,7 +93,7 @@
     --frost-face: color-mix(in srgb, var(--surface) 60%, transparent);
     --frost-shadow: var(--frost-edge), 0 10px 30px -14px #041a3640;
 
-    & :is(.start-wizard, .now-card, .stats > .stat, .bento > .panel, .board .b-card, .m-panel) {
+    & :is(.start-wizard, .stats > .stat, .bento > .panel, .board .b-card, .m-panel) {
       background: var(--frost-light), var(--frost-face);
       box-shadow: var(--frost-shadow);
     }
@@ -103,7 +103,7 @@
         radial-gradient(ellipse at top right, color-mix(in srgb, var(--hero-2) 72%, transparent), transparent 62%), #0b1c32d9;
       box-shadow: var(--frost-shadow);
     }
-    & :is(.start-wizard, .hero, .m-hero, .now-card, .stats > .stat, .board .b-col) {
+    & :is(.start-wizard, .hero, .m-hero, .stats > .stat, .board .b-col) {
       -webkit-backdrop-filter: blur(18px) saturate(145%);
       backdrop-filter: blur(18px) saturate(145%);
     }

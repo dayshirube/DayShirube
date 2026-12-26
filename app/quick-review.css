@@ -107,6 +107,8 @@ meeting-prep > .prep-bar {
 .prep-dialog summary { cursor: pointer; }
 .ahead-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; }
 .ahead-actions > * { min-width: 0; max-width: 100%; }
+/* With nothing to check, both stay in the "…" menu of the current block (views/today.js). */
+.ahead-actions:not(:has(.primary)), .ahead-actions > :not(:has(.primary)) { display: none; }
 .ahead-actions work-ahead { margin-bottom: 12px; }
 .ahead-actions work-ahead:empty { display: none; }
 .ahead-dialog textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; }

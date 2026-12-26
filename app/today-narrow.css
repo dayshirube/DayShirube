@@ -25,37 +25,36 @@
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 8px;
   }
   .view[data-route="today"] .hero-row > div:first-child { display: contents; }
+  .hero-main { gap: 14px; margin-top: 12px; }
   .view[data-route="today"] .hero .eyebrow,
   .view[data-route="today"] .clock small { display: none; }
   .view[data-route="today"] .hero h1 { grid-area: 1 / 1; font-size: calc(23px * var(--fs, 1)); margin: 0; }
+  .view[data-route="today"] .has-now h1 { font-size: calc(16px * var(--fs, 1)); }
+  .view[data-route="today"] .has-now .clock { font-size: calc(16px * var(--fs, 1)); }
+  .view[data-route="today"] .has-now .hero-tags { gap: 2px 12px; }
+  .view[data-route="today"] .has-now .hero-tag { padding: 0; }
   .view[data-route="today"] .clock { grid-area: 1 / 2; font-size: calc(24px * var(--fs, 1)); }
   .view[data-route="today"] .hero-tags { grid-column: 1 / -1; gap: 4px; margin-top: 4px; }
   .view[data-route="today"] .hero-tag { padding: 3px 7px; gap: 4px; font-size: calc(11.5px * var(--fs, 1)); }
   .view[data-route="today"] .hero-kind { margin-left: 5px; padding: 2px 6px; }
   .view[data-route="today"] .goals { gap: 4px; margin-top: 8px; }
-  .view[data-route="today"] .goals li { padding: 5px 8px; gap: 6px; }
+  .view[data-route="today"] .goals li { gap: 8px; }
   .view[data-route="today"] .goals li span { min-width: 0; overflow-wrap: anywhere; }
   .view[data-route="today"] .goals li b { width: 18px; height: 18px; }
   .pt-daybar { margin-top: 10px; }
 
-  .view[data-route="today"] .stats { gap: 6px; margin-bottom: 12px; }
+  .view[data-route="today"] .stats:not(.day-stats) { gap: 6px; margin-bottom: 12px; }
   .view[data-route="today"] .stat { padding: 8px 10px; }
   .view[data-route="today"] .stat-label svg { flex: none; }
   .view[data-route="today"] .stat-value { font-size: calc(22px * var(--fs, 1)); }
-  .view[data-route="today"] .stats:not(.pt-stats) .stat {
-    display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 44px;
-  }
-  .view[data-route="today"] .stats:not(.pt-stats) .stat-value { margin: 0; white-space: nowrap; }
   .pt-stat-sub { white-space: normal; overflow-wrap: anywhere; }
 
-  .now-card { margin-bottom: 12px; }
-  .now-row { gap: 8px; }
-  .now-cur { gap: 8px; }
-  .now-ico { width: 30px; height: 30px; }
-  .now-title { gap: 4px; font-size: calc(15px * var(--fs, 1)); }
-  .now-title b, .now-act span { min-width: 0; overflow-wrap: anywhere; }
-  .now-acts .btn { min-height: 40px; }
-  .now-next { flex-wrap: wrap; gap: 4px 6px; margin-top: 8px; padding-top: 6px; }
+  .now-title { font-size: calc(21px * var(--fs, 1)); }
+  .k-free .now-title { font-size: calc(17px * var(--fs, 1)); }
+  .now-act span { min-width: 0; overflow-wrap: anywhere; }
+  .now-acts > .btn { min-height: 40px; }
+  .now-acts > .more-btn-open { width: 40px; height: 40px; }
+  .now-next { flex-wrap: wrap; gap: 4px 6px; }
   .now-next .now-nl { flex: 1 1 104px; white-space: normal; overflow-wrap: anywhere; }
 
   .personal-date-nav { margin-bottom: 10px; }
@@ -78,7 +77,9 @@
   .view[data-route="today"] .tl-dual-grid { margin-left: var(--today-axis); gap: 6px; }
   .tl-actual-heading { display: none; }
   .tl-actual-heading-short { display: inline; }
-  .view[data-route="today"] .tl-hour { left: calc(-1 * var(--today-axis)); }
+  .view[data-route="today"] .tl-hour span { right: calc(100% + 4px); }
+  .view[data-route="today"] .tl-now { left: -1px; }
+  .view[data-route="today"] .tl-now > span { padding: 1px 2px; font-size: calc(10.5px * var(--fs, 1)); letter-spacing: -.02em; }
   .view[data-route="today"] .tl-scroll,
   .view[data-route="today"] .personal-tl-scroll { max-height: min(520px, 55svh); overscroll-behavior-y: auto; }
   .view[data-route="today"] .tl-block.short { gap: 4px; }
@@ -97,5 +98,21 @@
 
 /* 勤務枠のドラッグ操作を案内する文は、マウスで使うときに表示する。 */
 @media (max-width: 600px) and (pointer: coarse) {
-  .view[data-route="today"] .tl-hint { display: none; }
+  .view[data-route="today"] .tl-hint > :not(.tl-shot) { display: none; }
+}
+
+/* The blue card and the row of numbers follow their own width: small windows, or a chat open beside them. */
+.day-hero { container: day-hero / inline-size; }
+.day-stats-box { container: day-stats / inline-size; }
+@container day-hero (max-width: 700px) {
+  .now-card { flex-basis: 100%; }
+  .has-now .hero-goals { padding: 16px 0 0; border: 0; border-top: 1px solid var(--glass-edge); }
+}
+@container day-stats (max-width: 700px) {
+  /* The overdue number, with its button, takes the first line; the other three share the second */
+  .view[data-route="today"] .day-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .view[data-route="today"] .day-stats .stat { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 44px; padding: 8px 14px; }
+  .view[data-route="today"] .day-stats .stat:first-child { grid-column: 1 / -1; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: 4px 8px; }
+  .view[data-route="today"] .day-stats .stat:not(:first-child) .stat-label svg { display: none; }
+  .view[data-route="today"] .day-stats .stat-value { font-size: calc(18px * var(--fs, 1)); }
 }
