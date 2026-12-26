@@ -5,6 +5,10 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- Use shared Google and ICS busy times for planning, warn before displacing commitments, and offer reviewable AI task drafts on desktop.
+- 直し: push の前の確認（`prepush --push`）が、確認の途中でほかの会話が作ったコミットまで送ることがあったのを直し、確認したコミットまでだけを送るようにした
+- 人にレビューや承認を頼む前に、main からの遅れ・ぶつかり・コミットし忘れを AI が確かめるようにした（`tasks.py pr-check`。Claude は確かめるまで PR を出せない）。コード画面の［変更］に［ブランチ全体］を足し、PR に入る差分を全部見られるようにした
+- Fix deadline inheritance and remaining work across midday plans, add afternoon preview and undo, and surface short next steps with resume notes.
 - AI がタスクの話をするとき、番号だけでなく、何の仕事かを先に書くようにしました。
 - 古い版のデータを新しい版につなぎ直したとき、後から同梱に加わったパックまで自動で入らないようにした。以前から入っていたパックと記録のあるパックだけを引き継ぎ、ほかは「見つける」から追加する。
 - パックの点検で、書きかけのボタンのタグがあると処理が終わらなくなることがあったのを直した。

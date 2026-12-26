@@ -1,1 +1,0 @@
-- Use shared Google and ICS busy times for planning, warn before displacing commitments, and offer reviewable AI task drafts on desktop.
