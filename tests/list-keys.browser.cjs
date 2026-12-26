@@ -22,13 +22,17 @@ const launch = require("./browser-launch.cjs");
       await route.fulfill({ response: res, body });
     });
     const origin = process.argv[4] || "http://127.0.0.1:8976";
-    const visit = async route => {
-      await page.goto(origin + "/#/" + route);
+    // Clear the frame first: while it is out it moves to a new screen by itself, and the next arrow would start from there.
+    const visit = async (route, query = "", keepFrame = false) => {
+      if (!keepFrame) await page.evaluate(() => window.keyMove?.clear());
+      await page.goto(origin + "/" + query + "#/" + route);
       await page.locator('#view[data-route="' + route.split("?")[0] + '"]').waitFor();
     };
     const press = key => page.keyboard.press(key);
     const active = () => page.evaluate(() => document.activeElement.outerHTML.slice(0, 120));
-    const focused = async selector => assert.ok(await page.locator(selector + ":focus").count(), selector + " expected, got " + await active());
+    // The first arrow on a screen waits up to half a second for the screen to be drawn (enter() in key-move.js).
+    const focused = selector => page.locator(selector + ":focus").first().waitFor({state:"attached"})
+      .catch(async () => assert.fail(selector + " expected, got " + await active()));
     const openAndReturn = async selector => {
       await focused(selector);
       await press("Enter");
@@ -59,20 +63,27 @@ const launch = require("./browser-launch.cjs");
     await page.locator(".pcard-more").focus();
     await press("ArrowUp");
     await openAndReturn(".task.compact");
-    await visit("people");
-    await press("ArrowDown");
+    await visit("people", "", true);   // the frame follows without another key
+    await focused('.person-card[data-person="Alice"]');
     await press("ArrowRight");
     await openAndReturn('.person-card[data-person="Bob"]');
-    await visit("calendar");
-    await press("ArrowDown");
-    await focused(".cal-cell.today");
-    const day = () => page.locator(".cal-cell:focus").evaluate(el => [...el.parentElement.children].indexOf(el));
-    const i = await day();
-    const step = await page.locator(".cal-cell:focus").evaluate(el => el.dataset.day.slice(-2) > 15 ? -1 : 1);
-    await press(step > 0 ? "ArrowRight" : "ArrowLeft");
-    assert.equal(await day(), i + step);
-    await press(step > 0 ? "ArrowDown" : "ArrowUp");
-    assert.equal(await day(), i + step * 8);
+    // Fixed days: the edges of the week must not depend on when the test runs.
+    const day = n => focused(`.cal-cell[data-day="2026-12-${n}"]`);
+    for (const [today, ...moves] of [
+      ["16", ["ArrowRight", "17"], ["ArrowDown", "24"], ["ArrowLeft", "23"], ["ArrowUp", "16"]],
+      ["05", ["ArrowLeft", "04"], ["ArrowDown", "11"], ["ArrowRight", "12"]],   // Saturday, the right edge
+      ["27", ["ArrowRight", "28"], ["ArrowUp", "21"], ["ArrowLeft", "20"]],     // Sunday, the left edge
+    ]) {
+      await visit("calendar", "?today=2026-12-" + today);
+      await press("ArrowDown");
+      await focused(".cal-cell.today");
+      await day(today);
+      for (const [key, to] of moves) { await press(key); await day(to); }
+    }
+    await press("ArrowLeft");   // past the left edge is the sidebar, and back
+    await focused(".sidebar-dock *");
+    await press("ArrowRight");
+    await day("20");
     await openAndReturn(".cal-cell");
     assert.equal(await page.locator('.cal-cell[tabindex="0"]').count(), 1);
     await press("Escape");
