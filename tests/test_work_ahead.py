@@ -592,3 +592,110 @@ class WorkAhead(TestCase):
             self.assertEqual(self.edit()["executions"][0]["state"], "failed")
             self.assertFalse(self.tick())
         self.assertNotIn("example.org", self.path.read_text())
+
+    def documents(self):
+        docs = self.root / "data" / "docs"
+        docs.mkdir(parents=True)
+        folders = [dict(path=str(self.root), read_only=["data/docs/locked"])]
+        self.enterContext(patch.multiple(tasks, ROOT=self.root, DATA=docs.parent, load_folders=lambda:folders,
+                                         pack_hooks=lambda kind:[], docs_invalidate=Mock()))
+        return docs
+
+    def test_file_creation_requires_review_and_never_overwrites(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        dest = dict(id=key, mode="new", path="Report")
+        target = self.edit("file_preview", **dest)["file"]
+        self.assertEqual(target["path"], "Report.md")
+        self.edit("execute", id=key, file=target)
+        self.assertTrue(self.tick())
+        self.assertEqual(self.agent.call_args.args[0].source["payload"]["document"],
+                         dict(mode="new", original="", format="Markdown"))
+        preview = self.edit("review_file", id=key)
+        report = docs / "Report.md"
+        with self.assertRaises(ValueError):
+            self.edit("save_file", id=key, preview="wrong")
+        self.assertFalse(report.exists())
+        report.write_text("Earlier report")
+        with self.assertRaises(ValueError):
+            self.edit("save_file", id=key, preview=preview["preview"])
+        self.assertEqual(report.read_text(), "Earlier report")
+        dest["path"] = "Separate.md"
+        token = self.edit("review_file", **dest)["preview"]
+        self.edit("save_file", **dest, preview=token, output="forged")
+        self.assertEqual((docs / "Separate.md").read_text(), "Review: scope, quality.\n")
+        tasks.docs_invalidate.assert_called_once()
+        self.assertTrue(self.edit()["history"][0]["execution"]["saved"])
+        with self.assertRaises(ValueError):
+            self.edit("save_file", id=key, mode="new", path="another", preview=token)
+
+    def test_file_edit_delivers_only_previewed_text_and_keeps_crlf(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        (docs / "other.md").write_text("Unrelated document")
+        report = docs / "Review.md"
+        raw = b"# Summary\r\nPrevious text\r\n"
+        report.write_bytes(raw)
+        info = self.edit("file_preview", id=key, mode="edit", path=report.name)
+        self.edit("execute", id=key, file=info["file"])
+        self.assertNotIn("Previous text", self.path.read_text())
+        self.agent.side_effect = work.generate
+        reply = json.dumps(dict(state="handoff", output="# Summary\nNew text", remaining="Distribute it."))
+        with patch.object(autonomy, "generate", return_value=reply) as model:
+            self.assertTrue(self.tick())
+            _, payload, prompt = model.call_args.args
+            self.assertEqual(payload["document"]["original"], info["original"])
+            self.assertNotIn("Unrelated document", str(payload))
+            self.assertNotIn("Review.md", str(payload))
+            self.assertIn("complete document", prompt)
+        review = self.edit("review_file", id=key)
+        self.assertEqual(review["changes"], [dict(line=2, before="Previous text\n", after="New text\n")])
+        self.assertEqual(report.read_bytes(), raw)
+        self.edit("save_file", id=key, preview=review["preview"])
+        self.assertEqual(report.read_bytes(), b"# Summary\r\nNew text\r\n")
+        self.assertEqual(self.edit()["history"][0]["execution"]["remaining"], "Distribute it.")
+
+    def test_edit_conflicts_before_queue_before_model_and_after_review(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        report = docs / "log.txt"
+        def target():
+            return self.edit("file_preview", id=key, mode="edit", path=report.name)["file"]
+        report.write_text("v1")
+        stale = target()
+        report.write_text("v2")
+        with self.assertRaises(ValueError):
+            self.edit("execute", id=key, file=stale)
+        self.edit("execute", id=key, file=target())
+        report.write_text("v3")
+        self.assertTrue(self.tick())
+        self.agent.assert_not_called()
+        self.assertEqual(self.edit()["executions"][0]["state"], "changed")
+        self.edit("execute", id=key, file=target())
+        self.assertTrue(self.tick())
+        proof = self.edit("review_file", id=key)["preview"]
+        report.write_text("v4")
+        with self.assertRaises(ValueError):
+            self.edit("save_file", id=key, preview=proof)
+        self.assertEqual(report.read_text(), "v4")
+        self.assertNotIn("saved", self.edit()["history"][0]["execution"])
+
+    def test_file_paths_and_private_or_oversize_documents_are_rejected(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        (docs / "locked").mkdir()
+        (docs / "locked/report.md").write_text("Read only")
+        (docs / "alias").symlink_to(self.root)
+        (docs / "shortcut.md").symlink_to(docs / "locked/report.md")
+        self.assertEqual(self.edit("file_list", id=key)["files"], [])
+        for path in ("../escape.md", "/tmp/file.md", "alias/file.md", "locked/new.md", "SKILL.md",
+                     "AGENTS.md", ".env", "report.private.md", "shell.sh", ".hidden/test.md", "a\\b.md"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.edit("file_preview", id=key, mode="new", path=path)
+        for path in ("shortcut.md", "locked/report.md"):
+            with self.assertRaises(ValueError):
+                self.edit("file_preview", id=key, mode="edit", path=path)
+        for raw in (b"[REDACTED]", b"<img>", b"https://example.test", b"a"*8001, b"\xff", b"x\x00"):
+            (docs / "source.md").write_bytes(raw)
+            with self.assertRaises(ValueError):
+                self.edit("file_preview", id=key, mode="edit", path="source.md")

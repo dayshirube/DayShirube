@@ -16,7 +16,7 @@
   const votes = {accept:"案を採用",reject_task:"仕事の選び方が合わない",reject_format:"下書きの形式が合わない",reject:"どちらも合わない"};
   const sameGroup = (a,b) => a.id===b.id && a.file===b.file && a.name===b.name;
   const notice = "判断はこのPCに保存し、同じ大枠の次の提案に反映します。AIには好みの傾向だけを伝えます。";
-  const runLabels={queued:"実行待ち",running:"実行中",delivered:"成果物ができました",handoff:"本人の作業が残っています",
+  const runLabels={changed:"要再確認",queued:"実行待ち",running:"実行中",delivered:"成果物ができました",handoff:"本人の作業が残っています",
     needs_input:"補足が必要です",expired:"実行時間を超えました",failed:"実行できませんでした",unavailable:"AIを利用できません",cancelled:"停止済み"};
   const active=state=>state==="queued" || state==="running";
   const states = {todo:"未着手",doing:"進行中",waiting:"待ち",done:"完了"};
@@ -90,7 +90,7 @@
       form.inert=true;
       try {
         const result=await send({...args,revision:data?.revision});
-        if(args.action!=="preview"){
+        if(!["preview","file_list","file_preview","review_file"].includes(args.action)){
           data=result;
           host.update(data);
         }
@@ -204,37 +204,95 @@
         <section><strong>${tr("判断の履歴")}</strong>${recent}</section>`,
         button("list","一覧")+(profile.ids.length?button("reset","好みをリセット"):""),actions);
     }
-    function execution(id,editNote=false) {
+    function execution(id,editNote=false,options={}) {
       const d=data.history.find(x=>x.id===id && x.idea && x.vote==="accept" && inScope(x.rule.project));
       if(!d)return list();
       const record=d.execution, waiting=active(record?.state);
+      const header=agentName(d.rule.agent)+" · "+d.rule.project.name;
       const refresh=()=>request({action:"read"},()=>execution(id));
+      const draft=text=>`<div class="ahead-draft">${esc(text)}</div>`;
+      const location=file=>`<small>data/docs/${esc(file.path)}</small>`;
+      const note=()=>form.elements.note.value;
+      function reviewFile(destination={}) {
+        request({action:"review_file",id,...destination},result=>{
+          const editing=result.file.mode==="edit";
+          const changes=result.changes.map(c=>`<div class="qr-row"><div>
+            <small>${tr("変更前")} · L${c.line}</small>${draft(c.before||"—")}
+            <small>${tr("変更後")}</small>${draft(c.after||"—")}</div></div>`).join("");
+          const save=()=>request({action:"save_file",id,...destination,preview:result.preview},()=>execution(id));
+          show(header,`<section class="discovery-reason">${location(result.file)}
+              <strong>${tr(editing?"変更内容を確認":"資料を新規作成")}</strong></section>
+              ${editing?changes||tr("変更なし"):""}
+              ${editing?`<details><summary>${tr("保存する全文")}</summary>${draft(result.output)}</details>`:draft(result.output)}`,
+            button("back","戻る")+(editing && !changes?"":button("saveFile",editing?"変更を保存":"保存する",true)),
+            {back:()=>execution(id),saveFile:save});
+        });
+      }
+      function choose(mode,saveAs=false) {
+        const current=saveAs?"":note();
+        const render=({files})=>{
+          const editing=mode==="edit";
+          const field=editing?`<select name="path" class="ds-input">${files.map(f=>`<option>${esc(f)}</option>`).join("")}</select>`:
+            `<input class="ds-input" name="path" placeholder="example.md" maxlength="180" autocomplete="off">`;
+          const empty=editing && !files.length;
+          const confirm=()=>{
+            const destination={mode,path:form.elements.path.value.trim()};
+            if(saveAs)return reviewFile(destination);
+            request({action:"file_preview",id,...destination},preview=>execution(id,true,{note:current,preview}));
+          };
+          show(header,`<strong>${esc(d.idea)}</strong>
+            <label class="qr-note">${tr(editing?"ファイルを編集":"資料を新規作成")} · data/docs/
+              ${empty?tr("編集できる資料がありません。"):field}</label>
+            <small>${tr("Markdown・テキスト（UTF-8、8,000文字まで）")}</small>`,
+            button("back","戻る")+(empty?"":button("checkFile","内容を確認",true)),
+            {back:()=>execution(id,!saveAs,{note:current}),checkFile:confirm,submit:empty?null:confirm});
+        };
+        if(mode==="edit")request({action:"file_list",id},render);
+        else render({});
+      }
+      const preview=options.preview;
       const actions={
         back:()=>review(d),reloadRun:refresh,
-        execute:()=>request({action:"execute",id,note:form.elements.note.value},()=>execution(id)),
+        newFile:()=>choose("new"),editFile:()=>choose("edit"),
+        clearFile:()=>execution(id,true,{note:note()}),
+        execute:()=>request({action:"execute",id,note:note(),...(preview?{file:preview.file}:{})},()=>execution(id)),
         cancelRun:()=>request({action:"cancel_execution",id},()=>execution(id)),
         copyRun:()=>copyText(record.output,tr("コピーしました")),
+        reviewFile:()=>reviewFile(),saveAs:()=>choose("new",true),
+        openFile:()=>{dlg.close();openDoc(record.saved);},
         reviewed:()=>request({action:"read_execution",id}),
-        retry:()=>execution(id,true)
+        retry:()=>{
+          execution(id,true);
+          if(record.file && record.state==="needs_input"){
+            request({action:"file_preview",id,mode:record.file.mode,path:record.file.path},
+              preview=>execution(id,true,{preview}));
+          }
+        }
       };
-      const header=agentName(d.rule.agent)+" · "+d.rule.project.name;
       if(!record || editNote) {
         show(header,`<strong>${esc(d.idea)}</strong>
-          <div class="ahead-draft">${esc(d.text)}</div>
+          ${draft(d.text)}
           ${record?.remaining?`<strong>${esc(record.remaining)}</strong>`:""}
-          <label class="qr-note">${tr("補足（任意）")}<textarea class="ds-input" name="note" maxlength="600">${esc(record?.note||"")}</textarea></label>
-          <p>${tr("この題名・下書き・補足をAIに渡し、定額プランで1回だけ実行します。文章の作成までで、送信やタスク変更はしません。")}</p>`,
+          ${preview?`<section class="discovery-reason">${location(preview.file)}
+            <strong>${tr(preview.file.mode==="edit"?"ファイルを編集":"資料を新規作成")}</strong>
+            ${button("clearFile","戻る")}</section>${draft(preview.original)}`:
+            `<div>${button("newFile","資料を新規作成")} ${button("editFile","ファイルを編集")}</div>`}
+          <label class="qr-note">${tr("補足（任意）")}<textarea class="ds-input" name="note" maxlength="600">${esc(options.note??record?.note??"")}</textarea></label>
+          <p>${tr(preview?"題名・下書き・補足と表示した本文をAIに渡し、定額プランで1回実行します。保存前に確認できます。":"この題名・下書き・補足をAIに渡し、定額プランで1回だけ実行します。文章の作成までで、送信やタスク変更はしません。")}</p>`,
           button("back","戻る")+button("execute","この内容で実行",true),actions);
         return;
       }
       show(header,`<section class="discovery-reason"><small>${tr(runLabels[record.state])}</small>
-          <strong>${esc(d.idea)}</strong></section>
-        ${record.output?`<div class="ahead-draft">${esc(record.output)}</div>`:""}
+          <strong>${esc(d.idea)}</strong>
+          ${record.saved?`<small>${esc(record.saved)}</small>${button("openFile","資料を開く")}`:record.file?location(record.file):""}</section>
+        ${record.output?draft(record.output):""}
+        ${record.output && !record.saved?`<div>${record.file?button("reviewFile","変更内容を確認",true):""}
+          ${button("saveAs",record.file?"別名で保存":"資料として保存")}</div>`:""}
         ${record.remaining?`<div class="qr-row"><div><small>${tr("確認が必要")}</small>${esc(record.remaining)}</div></div>`:""}
         ${waiting?`<p>${tr("閉じても処理は続きます。実行開始後の取り消しは結果の保存だけを止めます。")}</p>`:""}
-        <details><summary>${tr("元の記録")}</summary><div class="ahead-draft">${esc(d.text)}</div><p>${esc(record.note)}</p></details>`,
+        <details><summary>${tr("元の記録")}</summary>${draft(d.text)}<p>${esc(record.note)}</p></details>`,
         button("back","戻る")+(waiting?button("cancelRun","依頼を取り消す")+button("reloadRun","再読み込み"):
-          (record.output?button("copyRun","成果物をコピー",true):d.canExecute?button("retry","再試行",true):"")+
+          (record.output?button("copyRun","成果物をコピー",!record.file):d.canExecute?button("retry","再試行",true):"")+
           (record.read?"":button("reviewed","確認済み"))),actions);
       if(waiting)poll=setTimeout(()=>{if(dlg.open && !busy)refresh();},5000);
     }

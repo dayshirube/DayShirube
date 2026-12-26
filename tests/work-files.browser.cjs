@@ -1,0 +1,82 @@
+// Server: tests/meeting-prep-server.py
+const assert = require("node:assert/strict");
+const launch = require("./browser-launch.cjs");
+(async()=>{
+  const browser=await launch();
+  try {
+    const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:"reduce"});
+    const errors=[];
+    const calls=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    page.on("request",r=>{
+      if(r.url().endsWith("/api/work-ahead"))calls.push(r.postDataJSON().action);
+      if(r.url().endsWith("/api/task"))errors.push("unexpected task write");
+    });
+    await page.addInitScript(()=>{
+      localStorage.setItem("focus-today-view","work");
+      localStorage.setItem("focus-edit","on");
+      localStorage.setItem("focus-first-steps-hide","1");
+    });
+    await page.goto((process.argv[4]||"http://127.0.0.1:8976")+"/#/today");
+    await page.locator("work-ahead button").first().waitFor({state:"attached"});
+    await page.evaluate(async()=>{
+      const call=body=>api("/api/work-ahead",body);
+      let data=await call({action:"read"});
+      for(const kind of ["discover","idea"]){
+        const rule={project:data.groups[0],kind,brief:"",agent:"codex",workdays:false,at:"00:00",revision:data.revision};
+        const preview=await call({action:"preview",...rule});
+        data=await call({action:"allow",...rule,preview:preview.preview});
+        if(kind==="discover")data=await call({action:"feedback",vote:"accept",id:data.results[0].id,revision:data.revision});
+      }
+    });
+    await page.reload();
+    const dlg=page.locator(".ahead-dialog"),tap=id=>dlg.locator("[data-ahead="+id+"]").click();
+    await page.locator("work-ahead [data-ahead=found]").click();
+    await tap("accept");
+    await tap("delegateWork");
+    await tap("newFile");
+    await dlg.locator("[name=path]").fill("Preview");
+    await tap("checkFile");
+    await dlg.getByText("data/docs/Preview.md").waitFor();
+    if(process.env.WORK_FILE_NEW){
+      await tap("execute");
+      await tap("reloadRun");
+      await tap("retry");
+      await dlg.getByText("data/docs/Preview.md").waitFor();
+      await dlg.locator("[name=note]").fill("First-time attendees");
+      await tap("execute");
+      await tap("reloadRun");
+      await tap("reviewFile");
+      await dlg.getByText("data/docs/Preview.md").waitFor();
+      assert(!calls.includes("save_file"));
+      await tap("saveFile");
+      await tap("openFile");
+      await page.getByText(/どの機能を試したい|Which feature would you try/).first().waitFor();
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    await tap("clearFile");
+    await tap("editFile");
+    await dlg.locator("[name=path]").selectOption("demo.md");
+    await tap("checkFile");
+    await dlg.getByText(/感想は|Comments/).first().waitFor();
+    assert(!calls.includes("execute"));
+    await tap("execute");
+    await tap("reloadRun");
+    await tap("reviewFile");
+    await dlg.locator("[data-ahead=saveFile]").waitFor();
+    assert(!calls.includes("save_file"));
+    assert.match(await dlg.innerText(),/1\. (感想は|Comments)/);
+    assert.match(await dlg.innerText(),/2\. (どの機能|Which feature)/);
+    if(process.env.FILE_SHOT)await dlg.screenshot({path:process.env.FILE_SHOT});
+    await page.setViewportSize({width:390,height:800});
+    assert(await dlg.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await tap("saveFile");
+    await dlg.locator("[data-ahead=openFile]").waitFor();
+    assert.equal(calls.filter(x=>x==="save_file").length,1);
+    assert.equal(await dlg.locator("[data-ahead=reviewFile]").count(),0);
+    await tap("openFile");
+    await page.getByText(/どの機能を試したい|Which feature would you try/).first().waitFor();
+    assert.deepEqual(errors,[]);
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

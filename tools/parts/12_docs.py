@@ -125,17 +125,21 @@ def doc_save_drawio(raw: str, rev: str, xml: str, svg: str = "") -> dict:
     return drawio.save(f, rev, xml, svg)
 
 
-def doc_editable(f: Path) -> bool:
-    """資料庫と read_only の配下は読み取り専用。コードは作業フォルダだけ編集できる。登録フォルダの外（AI が作ったファイル）は読むだけ"""
-    if not doc_in_roots(f):
-        return False
+def doc_editable(f: Path, *, folders=None) -> bool:
+    """Limit edits to writable roots and code edits to work folders. Reuse folder rules when listing documents."""
+    if folders is None:
+        if not doc_in_roots(f):
+            return False
+        folders = load_folders()
     work = False
-    for fo in load_folders():
+    for fo in folders:
         r = Path(fo["path"]).resolve()
         if r == f or r in f.parents:
             if is_doc_folder(fo) or any(f.is_relative_to(r / name) for name in (fo.get("read_only") or [])):
                 return False
             work = True
+    if not work and not f.is_relative_to(ROOT.resolve()):
+        return False
     suf = f.suffix.lower()
     return suf not in CODE_VIEW_EXT or (work and suf not in CODE_NO_EDIT)
 

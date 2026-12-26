@@ -108,7 +108,19 @@ def editor(path, req, view, now, paused):
     if action != "read":
         if req.get("revision") != core.stamp(data):
             raise ValueError(core.STALE)
-        if action in ("preview", "allow"):
+        if action in ("file_list", "file_preview", "review_file", "save_file"):
+            entry = history.get(req.get("id"))
+            if not entry or not execution.accepted(entry) or entry["rule"]["project"] not in groups(view["projects"]):
+                raise ValueError(core.STALE)
+            docs = view["documents"]
+            if action == "file_list":
+                return dict(files=docs.choices())
+            if action == "file_preview":
+                return docs.preview(req.get("mode"), req.get("path"))
+            result = docs.review(entry.get("execution", {}), req)
+            if action == "review_file":
+                return result
+        elif action in ("preview", "allow"):
             rule = recipe(req, view)
             rows = selected(rule, view, day, data)
             preview = core.stamp([rule, rows])
@@ -132,7 +144,7 @@ def editor(path, req, view, now, paused):
             history[key] = dict(drafts.pop(key), vote=vote, decided=now.isoformat(timespec="microseconds"))
             data["history"] = history
         elif action in ("execute", "cancel_execution", "read_execution") and req.get("id") in history:
-            execution.change(history[req["id"]], req, groups(view["projects"]), now, paused)
+            execution.change(history[req["id"]], req, groups(view["projects"]), now, paused, view.get("documents"))
         elif action == "undo_feedback" and req.get("id") in history:
             key = req["id"]
             if key in drafts or len(drafts) >= MAX_PENDING:

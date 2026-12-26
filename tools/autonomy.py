@@ -35,12 +35,12 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"rules": {}, "attempts": {}}
 
 
-def generate(agent, payload, prompt):
+def generate(agent, payload, prompt, *, max_chars=3000):
     """Use a tool-free subscriber session. Never fall back to a paid API or a different agent."""
     from secrets_vault import agent_env, redact
     import chat_suggest
     text = json.dumps(payload, ensure_ascii=False)
-    if len(text) > 3000 or redact(text) != text:
+    if len(text) > max_chars or redact(text) != text:
         return None
     env = agent_env()
     if agent == "codex":

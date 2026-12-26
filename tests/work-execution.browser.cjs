@@ -56,6 +56,13 @@ const launch = require("./browser-launch.cjs");
     await dlg.locator("[data-ahead=copyRun]").waitFor();
     assert.equal(await dlg.locator("[data-ahead=execute]").count(),0);
     assert.equal(calls.filter(x=>x==="execute").length,2);
+    await tap("saveAs");
+    await dlg.locator("[name=path]").fill("survey");
+    await tap("checkFile");
+    await tap("saveFile");
+    await dlg.locator("[data-ahead=openFile]").waitFor();
+    assert.match(await dlg.innerText(),/survey.md/);
+    assert.equal(calls.filter(x=>x==="execute").length,2);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -62,8 +62,25 @@ with tempfile.TemporaryDirectory() as directory:
     import work_ahead
     work_editor = tasks.work_ahead_editor
 
+    docs = tasks.DATA / "docs"
+    docs.mkdir(exist_ok=True)
+    (docs / "demo.md").write_text("# Product demo survey\n\n1. Comments?\n" if english else
+                                   "# 新商品デモのアンケート\n\n1. 感想は？\n", encoding="utf-8")
+
     def simulate_model(job):
         if job.rule["kind"] == "execution":
+            if job.source["payload"].get("document"):
+                original = job.source["payload"]["document"]["original"]
+                if job.source["payload"]["document"]["mode"] == "new":
+                    assert not original
+                    if not job.source["payload"]["instructions"]:
+                        return json.dumps(dict(state="needs_input", output="",
+                                               remaining="Who attended?" if english else "実演の参加者は？"))
+                else:
+                    assert "感想は" in original or "Comments" in original
+                output = ("# Product demo survey\n\n1. What stood out to you?\n2. Which feature would you try?" if english else
+                          "# 新商品デモのアンケート\n\n1. 実演で印象に残った点は何ですか？\n2. どの機能を試したいですか？")
+                return json.dumps(dict(state="delivered", output=output, remaining=""))
             if not job.source["payload"]["instructions"]:
                 return json.dumps(dict(state="needs_input", output="",
                                        remaining="Who attended?" if english else "実演の参加者を教えてください。"))

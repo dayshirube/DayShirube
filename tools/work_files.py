@@ -1,0 +1,139 @@
+"""Workspace documents for accepted ideas. The model never selects a destination."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+import hashlib
+import os
+from pathlib import Path
+import re
+import tempfile
+from typing import Callable
+
+import autonomy as core
+import codenotes
+
+INVALID = "編集できる資料を選ぶか、新しいファイル名を指定してください。"
+CHANGED = "資料が変わりました。読み直すか、別名で保存してください。"
+UNSAFE = "秘密・リンク・HTMLを含まない8,000文字以内のUTF-8の資料を選んでください。"
+LIMIT = 8000
+EXTENSIONS = {".md", ".markdown", ".txt"}
+
+
+def active_content(text):
+    return re.search(r"<[!/?a-zA-Z]|!\[|\]\s*\(", text)
+
+
+def clean(text):
+    from secrets_vault import redact
+    return (len(text) <= LIMIT and "[REDACTED]" not in text and redact(text) == text
+            and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", text))
+
+
+@dataclass
+class Documents:
+    root: Path
+    editable: Callable
+    save_text: Callable
+    invalidate: Callable
+    folders: Callable
+
+    def target(self, mode, name, folders=None):
+        if (mode not in ("new", "edit") or not isinstance(name, str) or not name.strip()
+                or any(not part or part.startswith(".") or part != part.strip()
+                       for part in name.split("/"))
+                or any(not c.isprintable() or c in ":\\" for c in name)
+                or not clean(name)):
+            raise ValueError(INVALID)
+        rel = Path(name)
+        if mode == "new" and not rel.suffix:
+            rel = rel.with_suffix(".md")
+        p = self.root / rel
+        if (rel.is_absolute() or rel.suffix.lower() not in EXTENSIONS
+                or rel.stem.lower() in {"agents", "claude", "skill", "gemini"}
+                or codenotes.is_secret(p) or self.root.parent.is_symlink()
+                or self.root.is_symlink() or p.resolve() != self.root.resolve() / rel
+                or p.is_symlink() or not self.editable(p.resolve(), folders=folders)):
+            raise ValueError(INVALID)
+        if mode == "new":
+            if p.exists() or (p.parent != self.root and not p.parent.is_dir()):
+                raise ValueError(INVALID)
+        elif not p.is_file() or p.stat().st_nlink != 1:
+            raise ValueError(INVALID)
+        return p
+
+    def choices(self):
+        if self.root.is_symlink() or self.root.parent.is_symlink():
+            return []
+        items = []
+        folders = self.folders()
+        for folder, dirs, names in os.walk(self.root):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for name in names:
+                if Path(name).suffix.lower() not in EXTENSIONS:
+                    continue
+                rel = str((Path(folder) / name).relative_to(self.root))
+                try:
+                    self.target("edit", rel, folders)
+                except (ValueError, OSError, RuntimeError):
+                    continue
+                items.append(rel)
+        return sorted(items)
+
+    def preview(self, mode, name):
+        p = self.target(mode, name)
+        target = dict(mode=mode, path=str(p.relative_to(self.root)))
+        text = ""
+        if mode == "edit":
+            with p.open("rb") as stream:
+                raw = stream.read(4 * LIMIT + 1)
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeError:
+                raise ValueError(UNSAFE) from None
+            if not clean(text) or re.search(r"https?://", text, re.I) or active_content(text):
+                raise ValueError(UNSAFE)
+            target["version"] = hashlib.sha256(raw).hexdigest()
+        return dict(file=target, original=text.replace("\r\n", "\n"))
+
+    def verify(self, file):
+        if not isinstance(file, dict):
+            raise ValueError(INVALID)
+        preview = self.preview(file.get("mode"), file.get("path"))
+        if file != preview["file"]:
+            raise ValueError(CHANGED)
+        return preview["original"]
+
+    def review(self, record, req):
+        if record.get("state") not in ("delivered", "handoff") or record.get("saved"):
+            raise ValueError(core.STALE)
+        if req.get("mode") == "new":
+            file = self.preview("new", req.get("path"))["file"]
+        else:
+            file = record.get("file")
+        old = self.verify(file)
+        new = record["output"].replace("\r\n", "\n")
+        if not clean(new) or not new.strip() or active_content(new):
+            raise ValueError(UNSAFE)
+        if not file["path"].lower().endswith(".txt") or old.endswith("\n"):
+            new = new.rstrip("\n") + "\n"
+        proof = core.stamp([file, new, record["token"]])
+        if req["action"] == "review_file":
+            before, after = old.splitlines(keepends=True), new.splitlines(keepends=True)
+            changes = [dict(line=i+1, before="".join(before[i:j]), after="".join(after[k:l]))
+                       for tag, i, j, k, l in SequenceMatcher(None, before, after).get_opcodes()
+                       if tag != "equal"]
+            return dict(file=file, preview=proof, output=new, changes=changes)
+        if req.get("preview") != proof:
+            raise ValueError(core.STALE)
+        p = self.target(file["mode"], file["path"])
+        if file["mode"] == "edit":
+            self.save_text(str(p), old, new)
+        else:
+            self.root.mkdir(exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=p.parent, mode="w", encoding="utf-8") as tmp:
+                tmp.write(new)
+                tmp.flush()
+                os.link(tmp.name, p)  # Publish only if the destination is still absent.
+        record["saved"] = str(p)
+        self.invalidate()
