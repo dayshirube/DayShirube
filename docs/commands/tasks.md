@@ -37,6 +37,9 @@ python3 tools/tasks.py decision replace D-012 D-004   # D-012 が D-004 を置�
 python3 tools/tasks.py decision find 認証              # 有効なものを先に。無効なものは置き換え先も出す
 python3 tools/tasks.py contact add 田中さん --date 2026-12-20 --kind call --note "予算の相談"   # 人と話した記録（メンバー画面に出る）
 python3 tools/tasks.py contact list 田中さん          # その人と話した記録。contact remove <ID> で取り消す
+python3 tools/tasks.py contact topic 田中さん "来期の予算を聞く"
+python3 tools/tasks.py contact brief 田中さん          # open は未完の話題・約束と採用した記憶、tasks は関連する宿題、verify は要確認
+python3 tools/tasks.py contact propose 田中さん memory "年間費用も併記する" "12/12 定例で本人が希望"  # 候補のみ。memory のほか topic / give / wait。末尾に任意で期限 YYYY-MM-DD
 python3 tools/tasks.py decision missed 7              # 直近7日の log から、台帳に入れ忘れていそうな決定
 ```
 

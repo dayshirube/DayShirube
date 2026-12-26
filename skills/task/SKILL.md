@@ -24,6 +24,7 @@ description: タスク・大枠（プロジェクト）・固定会議の追加�
 
 ## メンバー
 
+- 「今度〇〇さんに聞きたい」は `python3 tools/tasks.py contact topic "〇〇さん" "話題"`。一度きりの話題をタスク化しない。毎回なら report_for を使う。メンバーの振り返り・記憶の候補は rules/topics/tasks.md の「次回への引き継ぎ」に従う。
 - 「〇〇さんは△△の人」と言われたら `data/people.yaml` に追加・更新する（team / role / relation / handles / report_for / notes）。
 - タスクの `people` や大枠の `members` / `report_to` には `people.yaml` の name をそのまま使う。
 

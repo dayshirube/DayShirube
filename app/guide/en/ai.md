@@ -51,6 +51,18 @@ Mornings, wrapping up, meetings and writing.
 | “Write instructions for …” | Writes a document with diagrams and tables |
 | “I want to learn …” | Teaches you one on one and keeps it in your learning notes |
 
+## Check commitments before a meeting
+
+Open [People](#/people) and select the person you will meet.
+
+Filter by meetings in the **Next 7 days** (including today), whose turn it is, topics or suggestions to review. Counts are people. Use **+** on a card to add a topic without leaving the list. Search by name, alias, topic or commitment.
+
+Use **Add topic** on a person’s card to see a reminder on Today when you meet. Topics stay until you mark them as awaiting a reply or complete. Keep recurring topics in the person’s profile.
+
+Under **Check past action items**, open the minutes and choose whose turn it is or dismiss the item. Update linked commitments on the task itself. Record your conversation, then choose **Review with AI** to draft a request. Send it and reopen the card to review the evidence. Choose **Accept** to use a memory for meeting preparation and message drafts. You can edit or delete it later.
+
+![Topics, open commitments and suggestions to review](images/people-card.png)
+
 ## Getting better results
 
 Ask for one thing at a time, so results are easy to check.

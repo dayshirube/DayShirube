@@ -633,7 +633,16 @@ def serve(port: int = 8765) -> None:
                 elif u.path == "/api/person":   # 人の時間の流れ: 議事録・メモ・日々の計画に名前が出たところ（tools/people_index.py）
                     import people_index
                     minutes = list_minutes()["minutes"]
-                    self._json(200, {"items": people_index.timeline(q.get("name") or [], minutes, MEMO_DIR, DATA / "daily"),
+                    extra = {}
+                    if q.get("person"):
+                        import packs
+                        import people_followup
+                        if packs.active(ROOT, "people"):
+                            try:
+                                extra = people_followup.detail(DATA, q["person"][0], minutes, load_projects())
+                            except (ValueError, OSError, yaml.YAMLError):
+                                extra = {"followupError": True}
+                    self._json(200, {**extra, "items": people_index.timeline(q.get("name") or [], minutes, MEMO_DIR, DATA / "daily"),
                                      "last": people_index.last_minutes(q.get("name") or [], minutes)})
                 elif u.path == "/api/activity":   # その日の実績: AI と作業していた時間帯（今日タブの右の列。tools/activity.py）
                     self._json(200, {"blocks": day_activity_blocks(to_date((q.get("date") or [""])[0] or dt.date.today().isoformat()))})
@@ -1366,6 +1375,12 @@ def serve(port: int = 8765) -> None:
                             result = {"changed": people_edit.update_person(DATA, str(req.get("key") or ""), req)}
                         elif action == "talk":
                             result = people_edit.add_contact(DATA, req)
+                        elif action == "followup":
+                            import people_followup
+                            import packs
+                            if not packs.active(ROOT, "people"):
+                                raise ValueError("メンバーを有効にしてください")
+                            result = people_followup.change(DATA, req)
                         elif action == "untalk":
                             result = people_edit.remove_contact(DATA, str(req.get("id") or ""))
                         else:

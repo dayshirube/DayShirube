@@ -60,7 +60,7 @@ const contactAgo = (d) => { if (!d) return tr("記録なし"); const n = Math.ro
 const isFaded = (x) => { const d = lastContact(x); return !!d && (TODAY - d) / 864e5 >= (P.people_fade_days || 365); };
 
 // Soonest meeting first, then the most recent contact; people you lost touch with stay last
-const bySoon = (xs) => { const at = new Map(xs.map((x) => [x, nextMeet(x)?.d])); return byRecent(xs).sort((a, b) => (at.get(a) || 9e15) - (at.get(b) || 9e15)); };
+const bySoon = (xs, summaries) => { const at = new Map(xs.map((x) => [x, (summaries ? summaries.get(x).nm : nextMeet(x))?.d])); return byRecent(xs).sort((a, b) => (at.get(a) || 9e15) - (at.get(b) || 9e15)); };
 
 // 今の状態: 待ち（相手の番）・渡す（自分の番）・一緒の作業の件数と、関わる大枠
 function personState(x) {
@@ -99,3 +99,33 @@ function timelineList(evs, empty) {
 }
 const personTimelineHtml = (x, remote = []) => timelineList([...personFuture(x), ...contactsOf(x), ...remoteEvents(remote).filter((e) => !PT_WORK.has(e.kind))], tr("直近{0}日のやりとりはまだありません", { 0: PT_DAYS }));
 const personWorkHtml = (x, remote = []) => timelineList([...relatedWork(x), ...remoteEvents(remote).filter((e) => PT_WORK.has(e.kind))], tr("関係する作業はまだありません"));
+
+// Existing task state remains authoritative, even if several minutes mention it.
+function followupTasks(x, linked) {
+  const st = personState(x), out = [];
+  for (const t of st.waits) { const w = waitInfo(t); out.push(psTask(t, `<b>${tr("聞く")}</b>${esc(t.waiting_for || t.title)}`, w?.days != null ? tr("{0}日待ち", { 0: w.days }) : "", w?.nudge ? "is-hot" : "")); }
+  for (const t of st.gives.filter((t) => !st.waits.includes(t))) out.push(psTask(t, `<b>${tr("渡す")}</b>${esc(t.title)}`, t.dueD ? md_(t.dueD) : "", t.dueD && t.dueD < TODAY ? "is-hot" : ""));
+  for (const id of linked) {
+    const t = BY_ID[id];
+    if (t && isActive(t) && !st.waits.includes(t) && !st.gives.includes(t))
+      out.push(psTask(t, esc(t.title), t.dueD ? md_(t.dueD) : esc(id)));
+  }
+  return out;
+}
+
+function followupPromises(x, j) {
+  const tasks = followupTasks(x, j.linked || []);
+  const manual = (j.followups || []).filter((r) => !r.linked && r.state === "open" && ["give", "wait"].includes(r.kind));
+  return [...(tasks.length ? [psList(tasks, "pf-tasks ps-plain")] : []), ...manual.map(followupRow)];
+}
+
+function followupHistory(x, j) {
+  return (j.homework || []).map((r) => {
+    const data = { text: r.text, source: r.date + " · " + r.title, origin: r.origin };
+    return `<div class="pf-row"><button type="button" class="sa-row ps-min-head" data-sa-doc="${esc(r.path)}">${esc(data.source)}</button>
+      <div>${esc(r.text)}</div><div class="pf-actions">
+      ${followupButton("track", "自分の番", { ...data, kind: "give" })}
+      ${followupButton("track", "相手の番", { ...data, kind: "wait" })}
+      ${followupButton("dismiss", "見送る", { ...data, kind: r.kind })}</div></div>`;
+  });
+}

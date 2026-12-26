@@ -26,6 +26,7 @@ Claude Code のフック（自動の仕掛け）です。`tools/hooks/` ＋ ワ�
 
 - `people.yaml` の冒頭に、自分（`me`: 名前・所属・役割）と拠点・組織（`orgs`）を書きます。
 - 追加・更新は「田中さんは△△担当の先輩」のように伝えます。
+- `data/people-followup.json` は人別の話題・約束・記憶。誰の情報かを `who`、内容を `text`、種類を `kind`（topic / give / wait / memory）、状態を `state`（review / open / done）、根拠を `source`、記録日を `date`、期限を `due` に保存します。一覧には未完の話題・約束と人別の確認候補数を渡します。記憶・未採用の候補の本文と根拠は一覧や検索の対象外です。記憶の採用・削除は人のカードで行います。
 - メンバー画面の「最後の接点」は、過去の会議・予定（題・`report_to`・`attendees` に名前があるもの）、その人への催促、話した記録（`contacts.yaml`）、`last_contact` から出します。タスクの作業の記録は数えません。「次に会う」は 30 日先までの会議で、`report_to`・`attendees`（固定会議に書く）・題に名前があるものです。最後の接点から `profile.yaml` の `people_fade_days`（既定 365 日）たった人は薄く見せます。
 
 | 項目 | 意味 |
