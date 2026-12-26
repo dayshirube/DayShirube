@@ -86,25 +86,34 @@ function peopleToday(day) {
 }
 
 // A one-hop map keeps names legible at any team size. State is local to this tab.
-const PEOPLE_MAP = { center: "", peer: "", kind: "", page: 0 };
+const PEOPLE_MAP = { network: false, center: "", peer: "", kind: "", page: 0 };
 function peopleMap(index, list) {
   const s = PEOPLE_MAP;
   const kinds = { task: "タスク", project: "大枠", team: "チーム", meeting: "会議・予定", talk: "話したこと" };
   const available = state.proj.size ? ["task", "project"] : Object.keys(kinds);
   if (!available.includes(s.kind)) s.kind = "";
+  const option = (val, label, selected) => `<option value="${esc(val)}"${selected ? " selected" : ""}>${esc(label)}</option>`;
+  const note = state.proj.size ? tr("選んだ大枠とそのタスクだけを表示します。") : tr("会議と会話は直近90日分です。");
+  const modes = typeof peopleNetwork === "function" ? segBar("data-pm-view",
+    [["person", tr("1人を中心に")], ["network", tr("全員のネットワーク")]],
+    s.network ? "network" : "person", { label: tr("表示"), cls: "pm-views" }) : "";
+  const filter = `<label>${tr("共通点")}<select data-pm-kind>${option("", tr("すべて"), !s.kind)}${available.map(k => option(k, tr(kinds[k]), s.kind === k)).join("")}</select></label>`;
+  if (modes && s.network) return peopleNetwork(index, list, modes, filter, note);
   const { center, links } = peopleConnections(index, list, s.center, s.kind);
   const pages = Math.ceil(links.length / 6);
+  if (s.findPeer) {
+    s.page = Math.max(0, Math.floor(links.findIndex(l => l.other.key === s.peer) / 6));
+    s.findPeer = false;
+  }
   s.page = center.key === s.center ? Math.max(0, Math.min(s.page, pages - 1)) : 0;
   s.center = center.key;
   const batch = links.slice(s.page * 6, s.page * 6 + 6);
   const pair = batch.find(l => l.other.key === s.peer) || batch[0];
   s.peer = pair?.other.key || "";
-  const option = (val, label, selected) => `<option value="${esc(val)}"${selected ? " selected" : ""}>${esc(label)}</option>`;
-  const tools = `<div class="pm-tools">
+  const tools = `<div class="pm-tools">${modes}
     <label>${tr("中心の人")}<select data-pm-center>${list.map(x => option(x.key, x.name, x === center)).join("")}</select></label>
-    <label>${tr("共通点")}<select data-pm-kind>${option("", tr("すべて"), !s.kind)}${available.map(k => option(k, tr(kinds[k]), s.kind === k)).join("")}</select></label>
+    ${filter}
     <span class="sub">${tr("つながり {0}人", { 0: links.length })}</span></div>`;
-  const note = state.proj.size ? tr("選んだ大枠とそのタスクだけを表示します。") : tr("会議と会話は直近90日分です。");
   const pager = pages < 2 ? "" : `<div class="pm-pager">
     <button class="btn sm" data-pm-page="-1" ${!s.page ? "disabled" : ""}>${tr("前へ")}</button>
     <span>${s.page + 1} / ${pages}</span>
@@ -155,6 +164,14 @@ document.addEventListener("change", e => {
   if (e.target.matches("[data-pm-kind]")) changePeopleMap({ kind: e.target.value }, "[data-pm-kind]");
 });
 document.addEventListener("click", e => {
+  const mode = e.target.closest("[data-pm-view]");
+  if (mode) {
+    const network = mode.dataset.pmView === "network";
+    const center = !network && PEOPLE_MAP.highlight || PEOPLE_MAP.center;
+    const keep = center === PEOPLE_MAP.center;
+    changePeopleMap({ network, center, peer: keep ? PEOPLE_MAP.peer : "", page: keep ? PEOPLE_MAP.page : 0 }, ".pm-views .on");
+    return;
+  }
   const el = e.target.closest("[data-pm-peer],[data-pm-move],[data-pm-page]");
   if (!el) return;
   const { pmPeer, pmMove, pmPage } = el.dataset;

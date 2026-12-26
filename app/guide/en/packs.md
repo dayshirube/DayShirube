@@ -137,6 +137,14 @@ In **Discussions & tips** in [Packs](#/packs) on your PC, write down what’s ha
 
 > Anyone who can read the shared folder sees your posts, and anyone who can edit it can change them. Use it only with people you trust, and don’t write personal information. Withdrawing a post doesn’t remove it from files already saved.
 
+## Explore the whole network
+
+In [People](#/people), open **Connections** and choose **Everyone’s network**. The diagram includes everyone matching your filters. A line connects two people who share a record. Gray avatars have no shared records under the current filters.
+
+![Nine people, twelve connected pairs and one person with no shared records](images/people-network.png)
+
+Select a person to highlight their connections. The number next to each name below the diagram counts shared records. Select a line or a linked name to see those records in **One person**. For larger groups, use **+** to zoom in or choose a name from **People**.
+
 ## Open documents from a task
 
 On desktop, the Document creation pack shows up to three **Related documents** in task details. Each title includes a reason, such as a work link, resume note, next action or progress log. Use **Show more** for the rest.
