@@ -68,6 +68,7 @@
 - 「空いたらやる」を一時停止すると、こちらも止まります。
 - 1つ目のアカウントの Claude Code か Codex で動きます。Codex はウェブを調べません。
 - 人の名前は `people.yaml` にある分だけを見分けます。登録の無い名前は、依頼文の指示だけで防ぎます。
+- 途中で止まった会話の調べ物（[途中の話](loose-ends.md)）も、同じ権限と枠の条件で動きます。結果は「先に調べたこと」ではなく「途中の話」に出ます。
 - 決まりは `tools/look_ahead.py`、つなぎ込みは `tools/parts/48_look_ahead.py`、画面は `app/js/features/look-ahead.js` です。
 
 ## 権限

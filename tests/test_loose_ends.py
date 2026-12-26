@@ -8,6 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import loose_ends as le
+import spare_queue as sq
 
 NOW = dt.datetime(2026, 12, 27, 7, 0)
 
@@ -82,6 +83,30 @@ class ParseTest(unittest.TestCase):
                 le.parse(text, 1)
 
 
+class QuestionTest(unittest.TestCase):
+    def look(self, where, ask, kind="ai"):
+        rows = le.parse(json.dumps({"items": [{"n": 1, **found(kind), "look": {"where": where, "ask": ask}}]}), 1)
+        return rows[1]
+
+    def test_only_what_the_ai_can_go_on_with_is_researched(self):
+        self.assertIn("look", self.look("files", "Which files?"))
+        self.assertNotIn("look", self.look("files", "Which files?", kind="yours"))
+        for where, ask in (("shell", "x"), ("web", " ")):
+            self.assertNotIn("look", self.look(where, ask))
+
+    def test_the_folder_comes_from_the_conversation(self):
+        row = self.look("files", "Which files?")
+        self.assertEqual(le.question(row, "/w", True, [], [])["folder"], "/w")
+        self.assertIsNone(le.question(row, "", True, [], []))   # not a registered work folder
+
+    def test_a_web_question_names_nobody_and_needs_an_ai_with_the_web(self):
+        fine = self.look("web", "Compare the prices of hosted databases")
+        self.assertEqual(le.question(fine, "/w", True, ["Acme"], ["WEB-1"]), {"kind": "web", "folder": "", "ask": fine["look"]["ask"]})
+        self.assertIsNone(le.question(fine, "/w", False, [], []))
+        for ask in ("What Acme uses", "Read https://a.example/x", "Status of WEB-12", "x" * 900):
+            self.assertIsNone(le.question(self.look("web", ask), "/w", True, ["Acme"], ["WEB-1"]), ask[:20])
+
+
 class AskTest(unittest.TestCase):
     def setUp(self):
         self.rows = [session("a", 30), session("b", 40), session("c", 50)]
@@ -98,6 +123,19 @@ class AskTest(unittest.TestCase):
     def test_a_conversation_that_went_on_or_is_gone_is_not_asked_about(self):
         self.assertEqual(self.ids(rows=[session("a", 1), self.rows[1]]), ["b"])
         self.assertEqual(self.ids(rows=[self.rows[0]]), ["a"])
+
+    def test_finished_research_comes_first(self):
+        le.record(self.state, self.rows[0], found("ai"), "web", NOW, 7)
+        looks = {"a": {"id": 7, "state": "queued", "kind": "web", "message": "T\nQ", "result": ""}}
+        rows = le.waiting(self.state, self.rows, NOW, looks)
+        self.assertEqual([(x["chat"], x.get("look", {}).get("ask")) for x in rows], [("b", None), ("a", "Q")])
+        looks["a"].update(state="done", result="- one\n- two\n- three\n\n## More\nx")
+        rows = le.waiting(self.state, self.rows, NOW, looks)
+        self.assertEqual([x["chat"] for x in rows], ["a", "b"])
+        self.assertIn("      three", le.text_brief(rows))
+        self.assertIn("loose-ends show a", le.text_brief(rows))
+        for change in ({"id": 6}, {"state": "failed"}):   # from before the conversation went on, or without a result
+            self.assertNotIn("look", le.waiting(self.state, self.rows, NOW, {"a": {**looks["a"], **change}})[1])
 
     def test_later_comes_back(self):
         le.decide(self.state, "b", "later", NOW)
@@ -148,11 +186,13 @@ class ReadTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         now = dt.datetime.now()
         self.sessions = [{**session(f"s{i}", 0), "updated": (now - dt.timedelta(hours=30 + i)).isoformat()} for i in range(le.BATCH + 2)]
+        self.spare = sq.Spare(Path(self.tmp.name), binaries=lambda a: None, quotas=lambda a: None, folders=lambda: ["/w"], chats_running=lambda: False)
         source = (Path(le.__file__).parent / "parts" / "52_loose_ends.py").read_text(encoding="utf-8")
         self.ns = {"dt": dt, "Path": Path, "GEN": Path(self.tmp.name), "sys": sys, "work_folders": lambda: [{"path": "/w", "project": "web"}],
                    "chat_all_sessions": lambda rows=None: self.sessions, "claude_sessions_ready": lambda: ([], False),
                    "chat_history": lambda sid: [{"role": "user", "text": "Plan " + sid}, {"role": "assistant", "text": "Which one?"}],
-                   "_chat_session_id": lambda sid: sid}
+                   "_chat_session_id": lambda sid: sid, "spare_obj": lambda: self.spare, "_spare_folders": lambda: ["/w"], "local_off": lambda x: False,
+                   "_look_ahead_names": lambda: ["Acme"], "iter_tasks": lambda projects: [], "load_projects": lambda: []}
         exec(compile(source, "52_loose_ends.py", "exec"), self.ns)
 
     def answer(self, text):
@@ -167,6 +207,48 @@ class ReadTest(unittest.TestCase):
         self.assertEqual((len(status["items"]), status["total"], status["items"][0]["project"]), (le.SHOWN, le.BATCH + 2, "web"))
         self.assertFalse(self.ns["loose_ends_routine"]()["needed"]())
         self.assertEqual(self.ns["loose_ends_action"]({"chat": "s0", "action": "drop"})["total"], le.BATCH + 1)
+
+    def research(self, **cfg):
+        def ask(text):
+            rows = json.loads(text[text.index("会話:\n") + 4:])
+            self.assertTrue(all(x["folder"] for x in rows))
+            return json.dumps({"items": [{"n": x["n"], **found("ai"), "look": {"where": "files", "ask": "Which files matter?"}} for x in rows]})
+        self.ns["_loose_read"](ask, "ASK", self.ns["_loose_looks"](cfg, "claude"))
+        return self.spare.chat_results()
+
+    def done(self, chat):
+        self.spare._run_sql("UPDATE items SET state='done', result='- one', ended=? WHERE task=?", dt.datetime.now().timestamp(), chat)
+
+    def test_a_few_questions_are_queued_and_shown_with_the_conversation(self):
+        looks = self.research(model="sonnet", effort="low")
+        self.assertEqual([(k, x["kind"], x["state"]) for k, x in looks.items()], [("s0", "files", "queued"), ("s1", "files", "queued")])
+        self.assertEqual([x["model"] for x in self.spare._all("SELECT model FROM items")], ["sonnet"] * 2)
+        self.done("s1")
+        self.assertEqual(self.ns["loose_ends_status"]()["items"][0]["chat"], "s1")
+        self.assertEqual((self.spare.results(), self.spare.status()["ahead"], self.spare.ahead_waiting()), ([], [], 0))   # not a second time elsewhere
+
+    def test_the_answers_reach_the_research(self):
+        self.research()
+        act = self.ns["loose_ends_action"]
+        self.done("s0")
+        act({"chat": "s0", "action": "open"})
+        self.assertEqual(self.spare.chat_results()["s0"]["pick"], "used")
+        act({"chat": "s0", "action": "task", "task": "WEB-1"})
+        kept = self.spare.status()["ahead"]
+        self.assertEqual([(x["task"], x["message"].splitlines()[0]) for x in kept], [("WEB-1", "WEB-1 Garden plan")])   # stays with the task
+        act({"chat": "s1", "action": "drop"})
+        self.assertEqual((self.spare.chat_results(), self.spare.status()["items"]), ({}, []))   # never started
+
+    def test_a_conversation_that_went_on_ends_its_research(self):
+        self.research()
+        self.sessions[0]["updated"] = dt.datetime.now().isoformat()
+        self.ns["_loose_read"](self.answer, "ASK")
+        self.assertEqual(list(self.spare.chat_results()), ["s1"])
+
+    def test_nothing_is_queued_while_the_queue_is_paused_or_the_ai_is_another_account(self):
+        self.assertIsNone(self.ns["_loose_looks"]({}, "claude-2")(self.sessions[0], found("ai", look={"where": "files", "ask": "x"})))
+        self.spare.pause(True)
+        self.assertEqual(self.research(), {})
 
     def test_a_failed_batch_is_read_the_next_time(self):
         calls = []

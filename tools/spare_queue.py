@@ -7,7 +7,8 @@ the 5-hour quota is used, and no chat is running. At most two items start in any
 
 Research ahead of the person's work (source "ahead", tools/look_ahead.py) shares the queue and the read-only runs, but
 does not wait for the reset or for chats: the person chose its time in Settings > Automatic. Its first item (kind "pick")
-only names the questions, and those become items of their own.
+only names the questions, and those become items of their own. Research for a conversation that stopped halfway (source
+"chat", tools/loose_ends.py) runs the same way. Its result is shown with that conversation, not among the results here.
 
 Runs are read-only by permission, not by prompt: Claude gets only file reading tools confined to the chosen
 folder (or only web tools in an empty folder), and Codex runs in its read-only sandbox without web search.
@@ -45,6 +46,7 @@ AHEAD_SHOWN = 30 * 86400   # how long a task shows what was found out
 STOPPED = "止めました"
 FIRST = {"team-claude": "claude", "team-codex": "codex"}
 AGENTS = ("auto", "claude", "codex", "team", *FIRST)
+SOON = ("ahead", "chat")   # sources that do not wait for the reset
 
 
 def job_type(kind, message):
@@ -272,10 +274,14 @@ class Spare:
 
     # ---------- research ahead of work ----------
 
-    def look_ahead(self, prompt: str, tasks: list[dict], *, agent: str, model: str = "", effort: str = "") -> int:
-        """Ask the AI which of these tasks it can research. Returns the batch, for ahead_state()."""
+    @staticmethod
+    def _check_ai(agent: str, model: str, effort: str) -> None:
         if agent not in ("claude", "codex") or not re.fullmatch(r"(?!-)[\w.:\[\]/-]{0,80}", model) or not re.fullmatch(r"[a-z]{0,12}", effort):
             raise ValueError("AI の設定を確認してください")
+
+    def look_ahead(self, prompt: str, tasks: list[dict], *, agent: str, model: str = "", effort: str = "") -> int:
+        """Ask the AI which of these tasks it can research. Returns the batch, for ahead_state()."""
+        self._check_ai(agent, model, effort)
         now = time.time()
         with self._db() as db, db:
             batch = db.execute("INSERT INTO batches(at, tasks) VALUES (?, ?)", (now, json.dumps(tasks, ensure_ascii=False))).lastrowid
@@ -306,6 +312,36 @@ class Spare:
         if errors and len(errors) == len(items):
             return {"state": "failed", "error": errors[0], "found": row["found"]}
         return {"state": "done", "error": "", "found": row["found"]}
+
+    # ---------- research for a conversation that stopped halfway ----------
+
+    def look_chat(self, chat: str, title: str, ask: str, *, kind: str, folder: str, agent: str, model: str = "", effort: str = "") -> int:
+        """Queue one question about a conversation. An earlier one of the same conversation gives way."""
+        self._check_ai(agent, model, effort)
+        if kind not in KINDS or (kind == "web" and agent != "claude") or (kind == "files" and folder not in self.folders()):
+            raise ValueError("操作が不明です")
+        self.end_chat(chat, "skipped")
+        with self._db() as db, db:
+            return db.execute("""INSERT INTO items(message, kind, folder, agent, created, source, task, model, effort)
+                                 VALUES (?, ?, ?, ?, ?, 'chat', ?, ?, ?)""",
+                              (redact(f"{title}\n{ask}"), kind, folder if kind == "files" else "", agent, time.time(), chat, model, effort)).lastrowid
+
+    def chat_results(self) -> dict[str, dict]:
+        """conversation -> its latest question: {id, task, state, message, kind, result, pick}."""
+        return {r["task"]: r for r in self._all("SELECT id, task, state, message, kind, result, pick FROM items WHERE source='chat' AND pick!='skipped' ORDER BY id")}
+
+    def end_chat(self, chat: str, pick: str) -> None:
+        """used: the person took the result along, and can still read it. skipped: nothing more is started or shown."""
+        with self._db() as db, db:
+            if pick == "skipped":
+                db.execute("DELETE FROM items WHERE source='chat' AND task=? AND state IN ('queued','failed')", (chat,))
+            db.execute("UPDATE items SET pick=? WHERE source='chat' AND task=? AND pick='' AND (state='done' OR ?='skipped')", (pick, chat, pick))
+
+    def chat_to_task(self, chat: str, task: str) -> None:
+        """A task took the conversation over: it keeps the research, like research ahead of the task itself."""
+        with self._db() as db, db:
+            db.execute("""UPDATE items SET source='ahead', task=?, message=? || ' ' || message, pick=CASE state WHEN 'done' THEN 'used' ELSE '' END
+                          WHERE id=(SELECT MAX(id) FROM items WHERE source='chat' AND task=? AND pick!='skipped' AND state!='failed')""", (task, task, chat))
 
     def _pick_failed(self, item: dict, error: str) -> None:
         with self._db() as db, db:
@@ -356,7 +392,7 @@ class Spare:
             if not db.execute("UPDATE items SET state = 'running', ran_by = ?, started = ? WHERE id = ? AND state = 'queued'",
                               (agent, now, item["id"])).rowcount:
                 return None
-            if item["source"] != "ahead":   # only leftovers have a limit per day here
+            if item["source"] not in SOON:   # only leftovers have a limit per day here
                 db.execute("INSERT INTO starts VALUES (?)", (now,))
             for event in events:
                 db.execute("INSERT INTO activity(at,task,agent,event) VALUES (?,?,?,?)", (now, item["id"], agent, event))
@@ -417,8 +453,8 @@ class Spare:
         return any(r["value"] for r in self._all("SELECT value FROM settings WHERE key = 'paused'"))
 
     def results(self) -> list[dict]:
-        """Finished items the user has not decided on."""
-        return self._all("SELECT * FROM items WHERE state = 'done' AND pick = '' ORDER BY ended DESC")
+        """Finished items the user has not decided on. The ones of conversations are in chat_results()."""
+        return self._all("SELECT * FROM items WHERE state = 'done' AND pick = '' AND source != 'chat' ORDER BY ended DESC")
 
     def _waiting(self, item, reason, now):
         with self._db() as db, db:
@@ -484,7 +520,7 @@ class Spare:
             if self.running():
                 return None
             queued = self._all("SELECT * FROM items WHERE state = 'queued' ORDER BY id")
-            ahead, queued = [x for x in queued if x["source"] == "ahead"], [x for x in queued if x["source"] != "ahead"]
+            ahead, queued = [x for x in queued if x["source"] in SOON], [x for x in queued if x["source"] not in SOON]
             if ahead and not self.paused():
                 self.wait = ""
                 if started := self._tick_ahead(ahead, now):
@@ -557,7 +593,7 @@ class Spare:
 
     @staticmethod
     def _prompt(item: dict) -> str:
-        if item["source"] != "ahead":
+        if item["source"] not in SOON:
             return PROMPT.format(message=item["message"])
         if item["kind"] == "pick":
             return item["message"]

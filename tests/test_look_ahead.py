@@ -125,6 +125,22 @@ class RunTest(unittest.TestCase):
         self.assertTrue(self.step())   # although a chat is running and the week has just begun
         return batch
 
+    def test_research_for_a_conversation_runs_with_the_same_limits(self):
+        self.fake("- one\n- two\n- three")
+        self.quota["short"] = 0.6
+        self.spare.look_chat("c-1", "Garden plan", "Compare prices", kind="web", folder="", agent="claude")
+        self.assertIsNone(self.step())   # leaves the quota to the person
+        self.quota["short"] = 0.0
+        self.assertTrue(self.step())     # although a chat is running
+        (args, prompt), = self.calls()
+        self.assertEqual(args[args.index("--tools") + 1], "WebSearch,WebFetch")
+        self.assertIn("Compare prices", prompt)
+        self.assertNotIn("Garden plan", prompt)
+        self.assertEqual((self.spare.chat_results()["c-1"]["state"], self.spare.results()), ("done", []))
+        for wrong in ({"kind": "web", "agent": "codex"}, {"kind": "files", "agent": "claude", "folder": "/elsewhere"}, {"kind": "pick", "agent": "claude"}):
+            with self.assertRaises(ValueError):
+                self.spare.look_chat("c-1", "T", "Q", **{"folder": "", **wrong})
+
     def test_from_the_choice_to_the_result(self):
         batch = self.pick([{"task": "A-1", "where": "files", "ask": "Which one fits?"}, {"task": "A-2", "where": "web", "ask": "Compare prices"}])
         self.assertIsNone(self.spare.ahead_state(batch))
