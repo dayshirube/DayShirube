@@ -171,6 +171,17 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     await page.waitForFunction(() => window.away.join() === "1" && !document.querySelector('[data-guide-ui="1"]'));
     assert.equal(await page.evaluate(() => window.ended), 0, "handing over is not the end");
 
+    // The packs screen switches its pages with links in .pk-tabs: "go" presses them like any other tab
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML("beforeend", '<nav class="pk-tabs"><a href="#find" aria-current="page">見つける</a><a href="#create">作る</a></nav><p id="made"></p>');
+      addEventListener("hashchange", () => { if (location.hash === "#create") document.getElementById("made").innerHTML = '<input type="checkbox" id="made-switch">'; });
+      guideRunner.run({ steps: [{ go: ["作る"], target: { selector: "#made-switch" }, say: "このスイッチを押します", next: "click" }] }, {});
+    });
+    await page.locator("#made-switch").waitFor();
+    await top.getByText("このスイッチを押します").waitFor();
+    assert.equal(await page.locator("#made-switch").isChecked(), false, "the guide opens the page and leaves the switch to the person");
+    await page.evaluate(() => guideRunner.stop());
+
     assert.deepEqual(errors, []);
     console.log("chat guide: ok");
   } finally {
