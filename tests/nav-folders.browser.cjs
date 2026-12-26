@@ -123,9 +123,27 @@ const startFixture = require("./mobile-fixture.cjs");
     const info = nav.locator('[data-group="info"]');
     const toggle = info.locator(".nav-section-toggle");
     const add = info.locator(".nav-section-add");
+    const addOpacity = () => add.evaluate(async (button) => {
+      // Even reduced motion can leave opacity at its previous value for one frame.
+      await Promise.all(button.getAnimations().map((animation) => animation.finished));
+      return getComputedStyle(button).opacity;
+    });
     await openEdge();
+    await link("launcher").hover();
+    assert.equal(await addOpacity(), "0");
+    const bounds = await toggle.boundingBox();
+    await toggle.hover();
+    assert.equal(await addOpacity(), "1");
+    assert.deepEqual(await toggle.boundingBox(), bounds);
+    await add.hover();
+    assert.equal(await addOpacity(), "1");
     await toggle.click();
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    await link("today").hover();
+    assert.equal(await addOpacity(), "0");
+    await toggle.press("Tab");
+    assert.equal(await add.evaluate((button) => button.matches(":focus-visible")), true);
+    assert.equal(await addOpacity(), "1");
     assert.equal(await link("launcher").isVisible(), false);
     assert.equal(await link("today").isVisible(), true);
     // The sample views are registered after boot. Reload a built-in view so
@@ -148,6 +166,7 @@ const startFixture = require("./mobile-fixture.cjs");
     await toggle.press("Enter");
     assert.equal(await link("sample-trends").isVisible(), true);
     await toggle.press("Space");
+    await toggle.hover();
     await add.click();
     assert.equal(await editor.locator("h4").first().textContent(), "情報");
     await editor.locator('[value="launcher"]').check();

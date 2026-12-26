@@ -75,6 +75,11 @@
   :root[data-nav="icons"] .nav-folder-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
 }
 @media (min-width: 861px) and (hover: hover) {
+  /* Reserve the button's space and keep it reachable with Tab. */
+  .nav-group:not(:hover):not(:has(:focus-visible)) .nav-section-add {
+    opacity: 0;
+    pointer-events: none;
+  }
   body:has(.nav-folder-picker[open]) .sidebar-dock > .sidebar { opacity: 1; }
 }
 @media (max-width: 860px) {
