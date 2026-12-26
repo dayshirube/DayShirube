@@ -164,7 +164,9 @@ const chatVisual = (() => {
   // Keep only view data. Never copy the tab's history, pending requests or live frames.
   function capture(tab) {
     const { lang, title, message, position, src, table, fields, map, left, parent } = tab;
-    tab.versions[tab.revision] = { lang, title, message, position, src, table, fields, map, left, parent };
+    // Keep the annotations on the original revision, independent of the active view.
+    tab.versions[tab.revision] = { ...tab.versions[tab.revision],
+      lang, title, message, position, src, table, fields, map, left, parent };
   }
 
   function activate(tab, revision) {
@@ -345,6 +347,48 @@ const chatVisual = (() => {
 
   const versionLabel = index => tr("第{0}版", { 0: index + 1 });
 
+  function versionTitle(tab, index) {
+    const name = tab.versions[index].versionName;
+    return name ? versionLabel(index) + " · " + name : versionLabel(index);
+  }
+
+  function editVersion(root, tab, index, button) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "ask visual-edit";
+    dialog.setAttribute("aria-label", button.getAttribute("aria-label"));
+    dialog.innerHTML = `<form method="dialog">
+      <h3>${esc(versionLabel(index))}</h3>
+      <label>${esc(tr("版の名前"))}<input type="text" maxlength="60" autocomplete="off"></label>
+      <label>${esc(tr("変更理由"))}<textarea rows="3" maxlength="300"></textarea></label>
+      ${root.querySelector("[data-visual-save-history]") ?
+        `<p class="ask-hint">${esc(tr("タブを閉じた後も残すには、［履歴ごと保存］を使います。"))}</p>` : ""}
+      ${askActions(tr("適用"))}</form>`;
+    const name = dialog.querySelector("input"), reason = dialog.querySelector("textarea");
+    name.value = tab.versions[index].versionName || "";
+    reason.value = tab.versions[index].changeReason || "";
+    name.onkeydown = e => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        reason.focus();
+      }
+    };
+    dialog.onclose = () => {
+      dialog.remove();
+      if (dialog.returnValue !== "ok" || !button.isConnected) return;
+      const version = tab.versions[index];
+      version.versionName = name.value.trim();
+      version.changeReason = reason.value.trim();
+      // Update only labels so comparisons, widget inputs and scroll position survive.
+      for (const label of root.querySelectorAll(`[data-version-label="${index}"]`)) {
+        label.textContent = versionTitle(tab, index);
+      }
+      button.closest(".visual-revision").querySelector(".visual-reason").textContent = version.changeReason;
+    };
+    document.body.append(dialog);
+    showDismissibleDialog(dialog);
+    name.select();
+  }
+
   // Walk newest first. Keep a lane until its parent appears, then reuse it.
   function revisionGraph(versions, current) {
     const waiting = new Map(), free = [], lanes = [], route = new Set();
@@ -397,14 +441,16 @@ const chatVisual = (() => {
       const current = i === tab.revision;
       return `<div class="visual-revision" role="group" aria-label="${esc(versionLabel(i))}" ${current ? 'aria-current="true"' : ""}>
         <span aria-hidden="true" class="visual-node${graph.route.has(i) ? " on-route" : ""}" style="left:${graph.x[i]}px"></span>
-        <div class="visual-lineage"><b>${esc(versionLabel(i))}</b>
-          <small>${esc(i === 0 ? tr("初版") : tr("第{0}版から変更", { 0: v.parent + 1 }))}</small></div>
+        <div class="visual-lineage"><b data-version-label="${i}">${esc(versionTitle(tab, i))}</b>
+          <small>${esc(i === 0 ? tr("初版") : tr("第{0}版から変更", { 0: v.parent + 1 }))}</small>
+          <span class="visual-reason">${esc(v.changeReason || "")}</span></div>
+        ${iconBtn(I.edit, versionLabel(i) + " · " + tr("名前と変更理由を編集"), `data-version-edit="${i}"`)}
         ${current ? `<strong>${esc(tr("表示中"))}</strong>` :
           `<button type="button" class="btn sm" data-version-compare="${i}" aria-pressed="false">${esc(tr("比較"))}</button>
            <button type="button" class="btn sm" data-version-restore="${i}">${esc(tr("この版を開く"))}</button>`}
       </div>`;
     });
-    box.innerHTML = `<summary>${esc(tr("変更履歴 · {0}", { 0: tab.versions.length }))}<span>${esc(versionLabel(tab.revision))}</span></summary>
+    box.innerHTML = `<summary>${esc(tr("変更履歴 · {0}", { 0: tab.versions.length }))}<span data-version-label="${tab.revision}">${esc(versionTitle(tab, tab.revision))}</span></summary>
       <div class="visual-revisions"><div class="visual-tree" style="--tree-width:${graph.width}px">
         <svg aria-hidden="true"></svg>${rows.reverse().join("")}
       </div></div>`;
@@ -416,8 +462,10 @@ const chatVisual = (() => {
     box.onclick = e => {
       const button = e.target.closest("button");
       if (!button) return;
-      const {versionCompare, versionRestore} = button.dataset;
-      if (versionCompare != null) {
+      const {versionCompare, versionRestore, versionEdit} = button.dataset;
+      if (versionEdit != null) {
+        editVersion(root, tab, Number(versionEdit), button);
+      } else if (versionCompare != null) {
         const index = Number(versionCompare);
         setComparison(root, tab, tab.comparison === index ? null : index);
       } else if (versionRestore != null) {
@@ -468,7 +516,8 @@ const chatVisual = (() => {
         label.className = "visual-caption";
         const old = el === before;
         const caption = old ? (tab.lang === "widget" ? tr("比較対象（閲覧のみ）") : tr("比較対象")) : tr("表示中");
-        label.textContent = versionLabel(old ? index : tab.revision) + " · " + caption;
+        const revision = old ? index : tab.revision;
+        label.innerHTML = `<span><span data-version-label="${revision}">${esc(versionTitle(tab, revision))}</span> · ${esc(caption)}</span>`;
         el.prepend(label);
       }
       if (["table", "csv", "tsv"].includes(tab.lang)) markChanges(pair);

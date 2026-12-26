@@ -275,14 +275,24 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     const rows = historyBox.locator(".visual-revision");
     const restore = i => historyBox.locator(`[data-version-restore="${i}"]`);
     const diff = i => historyBox.locator(`[data-version-compare="${i}"]`);
+    const edit = i => historyBox.locator(`[data-version-edit="${i}"]`);
+    const editor = page.locator("dialog.visual-edit");
+    async function annotate(i, name, reason, cancel = false) {
+      await edit(i).click();
+      await editor.getByLabel(L("版の名前","Version name")).fill(name);
+      await editor.getByLabel(L("変更理由","Reason for change")).fill(reason);
+      if (cancel) await page.keyboard.press("Escape");
+      else await editor.locator('[value="ok"]').click();
+      await editor.waitFor({state:"detached"});
+    }
     // Match actual SVG endpoints to node centers, including after the buttons wrap.
     async function checkTree(parents, route) {
-      await historyBox.locator(".visual-tree path").first().waitFor({state:"attached"});
+      await historyBox.locator(".visual-tree > svg path").first().waitFor({state:"attached"});
       const result = await historyBox.evaluate(async (box, parents) => {
         await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
         const tree = box.querySelector(".visual-tree");
         const nodes = [...tree.querySelectorAll(".visual-node")].reverse();
-        const paths = [...tree.querySelectorAll("path")];
+        const paths = [...tree.querySelectorAll(":scope > svg path")];
         function connected(path, length, index) {
           const pt = path.getPointAtLength(length).matrixTransform(path.getScreenCTM());
           const r = nodes[index].getBoundingClientRect();
@@ -309,15 +319,29 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await beforeView.getByText(L("9月","September"),{exact:true}).waitFor();
     await diff(0).click();
     assert.equal(await beforeView.locator(".visual-changed").innerText(),"¥24,000");
+    const baseName = L("当初案","Baseline");
+    await annotate(0,baseName,"");
+    assert((await beforeView.locator(".visual-caption").innerText()).includes(baseName));
+    await annotate(2,L("単価改定","New rate"),L("新しい単価で再計算","Apply the new rate"));
     await ask.fill(L("今月の人数を40人にして。","Change this month to 40 users."));
     await revise.click();
+    assert(!(await ask.inputValue()).includes(L("単価改定","New rate")));
     await submit(L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 40人 |\n| 月額 | ¥20,000 | ¥36,000 |",
       "| Item | Last month | This month |\n| --- | --- | --- |\n| Users | 25 | 40 |\n| Cost | ¥20,000 | ¥36,000 |"));
     await currentView.getByText("¥36,000").waitFor();
     assert.equal(await beforeView.count(),0);
     assert.equal(await rows.count(),4);
     if (!await historyBox.evaluate(el=>el.open)) await historyBox.locator("summary").click();
+    assert.equal(await rows.first().locator(".visual-reason").textContent(),"");
+    assert(!(await rows.first().innerText()).includes(L("単価改定","New rate")));
     await diff(0).click();
+    const planName = L("増員案","Team expansion");
+    const reason = L("来月の採用を見込み、10人追加","Allow for 10 new hires next month");
+    await annotate(3,planName,reason);
+    await annotate(3,"discard","discard",true);
+    assert.equal(await rows.first().locator(".visual-reason").textContent(),reason);
+    assert((await historyBox.locator("summary").innerText()).includes(planName));
+    assert((await currentView.locator(".visual-caption").innerText()).includes(planName));
     assert.equal(await currentView.locator(".visual-changed").count(),2);
     if (process.env.HISTORY_SHOT) {
       await page.mouse.move(550,820);
@@ -331,6 +355,11 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     if (process.env.HISTORY_SHOT) await page.screenshot({path:process.env.HISTORY_SHOT+"-dark.png",animations:"disabled"});
     await page.setViewportSize({width:1440,height:900});
     await page.evaluate(() => { document.documentElement.dataset.theme="light"; });
+    await annotate(1,"<b>Trial</b>","Test\n<i>note</i>");
+    assert((await rows.nth(2).innerText()).includes("<b>Trial</b>"));
+    assert.equal(await rows.nth(2).locator(".visual-reason i").count(),0);
+    await annotate(1," ","");
+    assert.equal(await rows.nth(2).locator(".visual-reason").textContent(),"");
     await undo.click();
     await currentView.getByText("¥27,000").waitFor();
     await undo.click();
@@ -349,6 +378,7 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await checkTree([0,0,2,1],[0,1,4]);
     await restore(3).click();
     await currentView.getByText("¥36,000").waitFor();
+    assert.equal(await rows.nth(1).locator(".visual-reason").textContent(),reason);
     await checkTree([0,0,2,1],[0,2,3]);
     assert.equal(await tab.getAttribute("data-visual-id"),tableId);
     await buttons.nth(4).click();

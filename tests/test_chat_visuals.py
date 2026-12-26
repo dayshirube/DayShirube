@@ -53,6 +53,23 @@ class SavedViews(unittest.TestCase):
         self.call("delete", id=key)
         self.assertEqual(self.call("list")["items"], [])
 
+    def test_version_annotations(self):
+        versions = [{"src": "a", "parent": None, "versionName": "Base"},
+                    {"parent": 0, "versionName": "Option B", "changeReason": "Test\ncapacity"},
+                    {"src": "c", "parent": 0, "changeReason": "Lower cost"}]
+        key = self.save(lang="csv", src="b", revision=1, versions=versions)
+        self.assertEqual(self.call("get", id=key)["versions"], versions)
+        self.assertNotIn("Option B", str(self.call("list")))
+        with mock.patch.object(chat_visuals.secrets_vault, "redact_record", return_value={}):
+            with self.assertRaisesRegex(ValueError, "sensitive"):
+                self.save(lang="csv", src="b", revision=1, versions=versions)
+        for bad in ({"versionName": 3}, {"changeReason": []}, {"versionName": "a"*61},
+                    {"changeReason": "x"*301}):
+            for i in (0, 1):
+                with self.assertRaises(ValueError):
+                    self.save(lang="csv", src="b", revision=1,
+                              versions=[{**v, **(bad if n == i else {})} for n, v in enumerate(versions)])
+
     def test_validate_every_revision(self):
         for change in ({"parent": 1}, {"parent": False}, {"parent": -1}, {"lang": "map"},
                        {"versions": []}, {"fields": [["password", "x"]]}):

@@ -57,9 +57,15 @@ def _snapshot(req):
             elif type(parent) is not int or not 0 <= parent < index:
                 raise ValueError("invalid")
             # The current view stays at the top level so old readers can still display it.
-            if index == revision and row.keys() - {"parent"}:
+            if index == revision and row.keys() - {"parent", "versionName", "changeReason"}:
                 raise ValueError("invalid")
             content = {} if index == revision else _content(row, kind)
+            for field, limit in (("versionName", 60), ("changeReason", 300)):
+                text = row.get(field, "")
+                if not isinstance(text, str) or len(text) > limit:
+                    raise ValueError("invalid")
+                if text.strip():
+                    content[field] = " ".join(text.splitlines()).strip() if field == "versionName" else text.strip()
             history.append(dict(content, parent=parent))
         item.update(versions=history, revision=revision)
     if item != secrets_vault.redact_record(item):

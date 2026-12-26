@@ -181,7 +181,7 @@ body:has(#drawer.dock.open [data-chp="visual"]) .view[data-route="chat"] {
 .visual-history { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
 .visual-history > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; padding: 10px 12px; }
 .visual-history > summary::-webkit-details-marker { display: none; }
-.visual-history > summary span { margin-inline-start: auto; color: var(--accent); }
+.visual-history > summary span { margin-inline-start: auto; color: var(--accent); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .visual-revisions { max-height: min(32vh, 260px); overflow: auto; }
 .visual-tree { position: relative; min-width: calc(var(--tree-width) + 185px); isolation: isolate; }
 .visual-tree > svg { position: absolute; inset: 0 auto 0 0; width: var(--tree-width); height: 100%; pointer-events: none; z-index: 1; fill: none; stroke: var(--ink-3); stroke-width: 1.5; }
@@ -191,8 +191,10 @@ body:has(#drawer.dock.open [data-chp="visual"]) .view[data-route="chat"] {
 .visual-node.on-route { border-color: var(--accent); background: var(--accent); }
 .visual-revision[aria-current] .visual-node { outline: 2px solid var(--accent); border-color: var(--surface); width: 13px; height: 13px; }
 .visual-revision:has([aria-pressed="true"]) .visual-node { border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); border-color: var(--accent); background: var(--surface); width: 12px; height: 12px; }
-.visual-lineage { display: flex; flex: 1 1 90px; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.visual-lineage { display: flex; flex: 1 1 90px; min-width: 0; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
 .visual-lineage small { color: var(--ink-2); font-size: 12px; }
+.visual-reason { flex-basis: 100%; white-space: pre-wrap; font-size: 12px; color: var(--ink-2); }
+.visual-reason:empty { display: none; }
 .visual-revision[aria-current], .visual-revision button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .visual-history > button { margin: 8px 12px; }
 .visual-diff-note { margin-top: 12px; }
