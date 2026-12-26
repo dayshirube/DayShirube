@@ -17,7 +17,7 @@ def _routine_items() -> list[dict]:
     active = [p for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"]]
     local = [launcher_actions.routine()] if any(p["id"] == "pc" for p in active) else []
     return local + [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
-            for p in active for r in p.get("routines") or [] if f"{p['id']}/{r['id']}" != launcher_actions.WEEKLY] + [*advisory_review.items(APP, GEN), backlog_routine(), look_ahead_routine()]
+            for p in active for r in p.get("routines") or [] if f"{p['id']}/{r['id']}" != launcher_actions.WEEKLY] + [*advisory_review.items(APP, GEN), backlog_routine(), look_ahead_routine(), loose_ends_routine()]
 
 
 def _routine_agent(cfg: dict) -> str:
@@ -43,6 +43,8 @@ def _routine_launch(item: dict, cfg: dict, message: str) -> str:
     agent = _routine_agent(cfg)
     if item["key"] == "core/look-ahead":   # read-only runs in the queue, not a chat (parts/48_look_ahead.py)
         return look_ahead_start(cfg, agent, message)
+    if item["key"] == "core/loose-ends":   # an AI without tools, not a chat (parts/52_loose_ends.py)
+        return loose_ends_start(cfg, agent, message)
     title = f"{item['pack_name']}: {item['title']}"[:60]
     advisories = None
     if item["key"] == "core/advisories":
@@ -78,6 +80,8 @@ def _routine_watch(job_id: str | None) -> dict | None:
         return {"state": "done", "session": None, "error": ""}
     if str(job_id or "").startswith("core/look-ahead:"):
         return look_ahead_watch(job_id)
+    if str(job_id or "").startswith("core/loose-ends:"):
+        return loose_ends_watch(job_id)
     job = CHAT_JOBS.get(job_id or "")
     if not job:
         return {"state": "failed", "error": "DayShirube が終了したため、途中で止まりました"}

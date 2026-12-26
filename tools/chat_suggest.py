@@ -40,16 +40,17 @@ def _bridge_ai(ws: Path, text: str, instructions: str, job: str) -> str | None:
     return oneshot._text(resp)
 
 
-def _claude(exe: str, text: str, instructions: str, env: dict | None = None) -> str:
-    cmd = [exe, "-p", "--model", "haiku", "--output-format", "json", "--max-turns", "1",
+def _claude(exe: str, text: str, instructions: str, env: dict | None = None, *, model: str = "haiku", timeout: int = 60) -> str:
+    cmd = [exe, "-p", "--model", model, "--output-format", "json", "--max-turns", "1",
            "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--tools", ""]
-    r = subprocess.run(cmd, input=instructions + "\n\n" + text, capture_output=True, text=True, timeout=60, cwd=str(Path.home()), env=agent_env(env))
+    r = subprocess.run(cmd, input=instructions + "\n\n" + text, capture_output=True, text=True, timeout=timeout, cwd=str(Path.home()), env=agent_env(env))
     r.check_returncode()
     result = json.loads(r.stdout)
     return "" if result.get("is_error") else str(result.get("result") or "")
 
 
-def _codex(exe: str, text: str, instructions: str, *, isolated: bool, account=None) -> str:
+def _codex(exe: str, text: str, instructions: str, *, isolated: bool, account=None,
+           model: str = "", effort: str = "low", timeout: int = 90) -> str:
     with tempfile.TemporaryDirectory() as d:
         out = Path(d) / "last.txt"
         restrictions = (["--ignore-user-config", "--ignore-rules", "--disable", "shell_tool", "--disable", "apps",
@@ -59,8 +60,8 @@ def _codex(exe: str, text: str, instructions: str, *, isolated: bool, account=No
             from codex_connection import sqlite_args
             restrictions += AUTH_FILE + sqlite_args(exe, account.state_dir())
         cmd = [exe, "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-C", d,
-               *restrictions, "-c", 'model_reasoning_effort="low"', "-o", str(out), "-"]
-        subprocess.run(cmd, input=instructions + "\n\n" + text, capture_output=True, text=True, timeout=90, check=True,
+               *restrictions, *(["-m", model] if model else []), "-c", f'model_reasoning_effort="{effort}"', "-o", str(out), "-"]
+        subprocess.run(cmd, input=instructions + "\n\n" + text, capture_output=True, text=True, timeout=timeout, check=True,
                        env=agent_env(account.process_env() if account else None))
         return out.read_text(encoding="utf-8") if out.exists() else ""
 

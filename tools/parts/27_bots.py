@@ -180,7 +180,7 @@ def bots_cli(args: list[str]) -> int:
     if not builtin_active("bots"):
         if args and args[0] == "brief":
             import spare_queue
-            print(spare_queue.text_brief(spare_obj().results()) or "なし")
+            print("\n".join(filter(None, (spare_queue.text_brief(spare_obj().results()), loose_ends_brief()))) or "なし")
             return 0
         print("AI bot は停止中です")
         return 1
@@ -196,7 +196,7 @@ def bots_cli(args: list[str]) -> int:
         print("\n\n".join(bots.text_run(r) for r in runs) or "まだ決めていない案はありません")
     elif args[0] == "brief":
         import spare_queue
-        rows = spare_queue.text_brief(spare_obj().results())
+        rows = "\n".join(filter(None, (spare_queue.text_brief(spare_obj().results()), loose_ends_brief())))
         items = b.brief()
         print(bots.text_brief(items) if items or not rows else "bot から:")
         if rows:

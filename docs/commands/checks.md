@@ -101,6 +101,7 @@ python3 tools/tasks.py skill new <名前> --from <下書き> [--scope user|works
 python3 tools/tasks.py bots                 # AI bot の一覧と、今日動いた回数・次に動く時刻（docs/bots.md）
 python3 tools/tasks.py spare                # 空いたらやる（余った枠で読むだけの仕事）の一覧。add・show・decide・remove は docs/spare.md
 python3 tools/tasks.py routines             # 自動で始める仕事の一覧。on・off・set（日時と AI）は docs/routines.md
+python3 tools/tasks.py loose-ends           # 途中で止まっている話の一覧。task・later・drop は docs/loose-ends.md
 python3 tools/tasks.py bots run <id>        # bot を今すぐ1回動かす
 python3 tools/tasks.py bots inbox           # bot の案のうち、まだ決めていないもの
 python3 tools/tasks.py bots brief           # 朝のまとめに出す bot の結果と案（最大3件）
