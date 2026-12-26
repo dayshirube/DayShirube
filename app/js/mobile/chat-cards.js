@@ -10,6 +10,10 @@ const pd = (s) => { if (!s) return null; const [y, m, d] = String(s).slice(0, 10
 const fmtHM = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const splitKind = (title) => { const m = String(title || "").match(/^(🎯|🗓|💬|📝)\s*/u); return m ? [m[1], title.slice(m[0].length)] : ["", title || ""]; };
 const personalEntries = (day) => D?.personal_schedule?.[iso(day)] || [];
+// Events of the connected calendars, as in js/core/base.js: chat-schedule.js keeps them free, and nothing is tried while they are unread
+const calendarPending = (day) => { const c = D?.capacity?.external; return !!(c && (c.pending || day < c.first || day >= c.stop || Date.now() / 1000 > c.at + 1020)); };
+const calendarBusy = (day) => (D?.capacity?.external?.days?.[day] || []).map(([s, e]) => ({ s, e, kind: "meeting", title: tr("外部予定") }));
+const calendarNotice = () => tr("外部予定は未確認です。カレンダーの更新後にもう一度お試しください。");
 
 const mCards = (() => {
   const loads = new Map();
@@ -203,7 +207,7 @@ const mCards = (() => {
       <div class="m-card-seg" role="group" aria-label="${esc(tr("延長する時間"))}">${[15, 30, 60].map((n) => `<button type="button" data-extra="${n}">${tr("{count}分", { count: n })}</button>`).join("")}</div>
       <div data-result aria-live="polite"></div>`;
     const paint = () => {
-      const r = chatSchedule.simulate(blocks, target, extra, locks, outside, end, false), out = $("[data-result]", el);
+      const r = calendarPending(day) ? { error: calendarNotice() } : chatSchedule.simulate(blocks, target, extra, locks, outside, end, false), out = $("[data-result]", el);
       el.querySelectorAll("[data-extra]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.extra === extra)));
       if (r.error) { out.innerHTML = `<p class="m-card-warn">${esc(r.error)}</p>`; return; }
       const xs = r.changed.map((b) => ({ name: name(b), from: `${blocks[b.i].start}–${blocks[b.i].end}`, to: `${fmtHM(b.s)}–${fmtHM(b.e)}` }));

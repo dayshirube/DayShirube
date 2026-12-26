@@ -23,7 +23,9 @@ const day = "2026-12-14";
       projects: [{ id: "other", name: "別件", status: "doing", tasks: [] }, { id: "misc", name: "そのほか", status: "doing", tasks: [
         { id: "TEST-2", title: "Ａ社 12月分", status: "done", log: [{date:"2026-12-01",note:"[会議] 2026-12-01 定例｜完了"}] },
         { id: "TEST-1", title: "レビュー", status: "doing", due: "2026-12-15", log: [{ date: "2026-12-10", note: "公開日は一度白紙に戻す" }] }] }],
-      daily: { [day]: { blocks: [{ start: "13:00", end: "13:30", title: "🗓 打ち合わせ" }, { start: "13:30", end: "14:30", title: "🎯 提案書" }] } } };
+      capacity: { external: { at: Date.now() / 1000, first: day, stop: "2026-12-16", days: { "2026-12-15": [[825, 840]] } } },   // 13:45–14:00
+      daily: { ...Object.fromEntries(["2026-12-15", "2026-12-16"].map((d) => [d, { blocks: [{ start: "13:00", end: "13:30", title: "🗓 打ち合わせ" }] }])),
+        [day]: { blocks: [{ start: "13:00", end: "13:30", title: "🗓 打ち合わせ" }, { start: "13:30", end: "14:30", title: "🎯 提案書" }] } } };
     const reply = [
       fence("delegate", "to: codex\n表紙の画像を作って <img src=x>"),
       fence("taskreview", { items: [{ action: "add", project: "misc", title: "案内文を確認する", due: "2026-12-18", reason: "会議で依頼された" },
@@ -46,6 +48,7 @@ const day = "2026-12-14";
       fence("guide", { title: "通知を入れる", screen: "settings", steps: [{ target: "#x", say: "［通知］を押す" }] }),
       fence("packrelease", { report: "a.json", sha256: "a".repeat(64) }),
       fence("taskreview", "{broken"),
+      ...["2026-12-15", "2026-12-16"].map((date) => fence("dayplan", { date, start: "13:00", extra: 30 })),
     ].join("\n\n");
     const json = (body) => ({ json: body });
     await page.route("**/api/data", (r) => r.fulfill(json({ data })));
@@ -125,6 +128,7 @@ const day = "2026-12-14";
     await boxes.nth(0).check(); await boxes.nth(1).check();
     await shoot("taskreview", "taskreview");
     await go.click();
+    await review.locator(".done").nth(4).waitFor();   // the five are sent one after another
     await review.getByText("反映済み TEST-1").waitFor();
     assert.deepEqual(tasks.map(({ request_id, ...x }) => x), [
       { action: "add", project: "misc", title: "案内文を確認する", due: "2026-12-18", check_duplicate: true },
@@ -149,6 +153,11 @@ const day = "2026-12-14";
     await shoot("dayplan", "dayplan");
     await plan.getByRole("button", { name: "この変更を下書きに入れる" }).click();
     assert.match(await page.locator("#m-chat-in").inputValue(), /提案書　13:30–14:30 → 14:30–15:30/);
+
+    // Events of a connected calendar stay where they are, and nothing is tried for a day that was not read
+    await card("dayplan", 1).getByText("固定予定と重なります · 外部予定").waitFor();
+    await card("dayplan", 2).getByText("外部予定は未確認です").waitFor();
+    assert.equal(await card("dayplan", 2).locator("[data-go]").count(), 0);
 
     await card("map").locator(".leaflet-container").waitFor();
     assert.equal(await card("map").locator(".cmap-list li").count(), 1);
