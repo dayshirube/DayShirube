@@ -194,6 +194,9 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     const preview = i => tab.locator(`[data-preview-index="${i}"]`);
     const zoom = page.locator("dialog.visual-zoom");
     const zoomBody = zoom.locator(".visual-zoom-content");
+    const prevZoom = zoom.getByRole("button",{name:L("前の版","Previous version")});
+    const nextZoom = zoom.getByRole("button",{name:L("次の版","Next version")});
+    const zoomPosition = zoom.locator("[data-zoom-position]");
     async function closeZoom(key = false) {
       if (key) await page.keyboard.press("Escape");
       else await zoom.getByRole("button",{name:L("閉じる","Close")}).click();
@@ -220,6 +223,11 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await preview(1).getByText("1",{exact:true}).waitFor();
     await preview(1).press("Enter");
     assert.equal((await zoomBody.locator(".visual-sample-values").innerText()).trim(),"Users · 1");
+    await prevZoom.click();
+    assert.equal(await zoomBody.locator(".visual-sample-values").innerText(),"Users · 100");
+    await nextZoom.click();
+    assert.equal(await zoomBody.locator(".visual-sample-values").innerText(),"Users · 1");
+    assert.equal(await zoomBody.locator("iframe,input,script").count(),0);
     await closeZoom();
     assert.equal(await preview(0).locator(".visual-sample-values").innerText(),"100");
     await historyToggle.click();
@@ -416,11 +424,37 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await zoom.locator("p").innerText(),reason);
     assert.equal(await zoomBody.locator("tbody tr").count(),2);
     assert.equal(await zoomBody.locator("td").last().innerText(),"¥36,000");
+    assert(await nextZoom.isDisabled());
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await zoomPosition.innerText(),"4 / 4");
+    const dialogNode = await zoom.elementHandle();
+    await prevZoom.click();
+    assert((await zoom.locator("h2").innerText()).includes(rateName));
+    assert.equal(await zoom.locator("p").innerText(),rateReason);
+    assert.equal(await zoomBody.locator("td").last().innerText(),"¥27,000");
+    assert.equal(await zoomPosition.innerText(),"3 / 4");
+    assert(await prevZoom.isEnabled() && await nextZoom.isEnabled());
     if (process.env.ZOOM_SHOT) {
       await page.mouse.move(360,730);
+      await page.locator("#toast.show").waitFor({state:"hidden"});
       await page.screenshot({path:process.env.ZOOM_SHOT+".png",animations:"disabled"});
     }
+    // Version 3 branched from 1. The adjacent number is still 2.
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await zoomBody.locator("td").last().innerText(),"900");
+    assert(await zoom.locator("p").isHidden());
+    await prevZoom.click();
+    assert(await prevZoom.isDisabled());
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await zoomPosition.innerText(),"1 / 4");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await zoomPosition.innerText(),"2 / 4");
+    await nextZoom.click();
+    assert(await dialogNode.evaluate(el=>el.open && el.isConnected));
+    assert.equal(await zoomBody.locator("td").last().innerText(),"¥27,000");
     await closeZoom();
+    assert(await preview(3).evaluate(el=>el === document.activeElement));
+    assert((await currentView.locator(".visual-caption").innerText()).includes(planName));
     await page.setViewportSize({width:960,height:850});
     await page.evaluate(() => { document.documentElement.dataset.theme="dark"; });
     await checkTree([0,0,2],[0,2,3]);
@@ -432,6 +466,8 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await zoomBody.getByText("¥24,000").waitFor();
     assert((await zoom.locator("h2").innerText()).includes(baseName));
     if (process.env.ZOOM_SHOT) await page.screenshot({path:process.env.ZOOM_SHOT+"-dark.png",animations:"disabled"});
+    await nextZoom.click();
+    assert.equal(await zoomPosition.innerText(),"2 / 4");
     await page.mouse.click(4,4);
     await zoom.waitFor({state:"detached"});
     assert(Math.abs(await scroll() - position) < 2);
@@ -470,6 +506,12 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await rows.locator(".visual-preview").count(),5);
     await preview(4).getByText("1200").waitFor();
     await preview(3).getByText("¥36,000").waitFor();
+    await preview(3).click();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await zoomPosition.innerText(),"5 / 5");
+    assert.equal(await zoomBody.locator("td").last().innerText(),"1200");
+    await closeZoom(true);
+    await checkTree([0,0,2,1],[0,2,3]);
     assert.equal(await tab.getAttribute("data-visual-id"),tableId);
     await buttons.nth(4).click();
     await ask.fill("Change B");

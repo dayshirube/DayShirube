@@ -214,9 +214,11 @@ Keep the first line, add your request and send it. Include any settings you want
 
 If the reply includes a suggested version name and reason, it appears above the new version. Choose **Accept suggestion** or choose **Edit** and then **Apply**. **Dismiss** leaves the revised view intact. **Save with history** excludes pending suggestions.
 
-In **Version history**, click a preview in the branch diagram to enlarge that version. Tables show the rows and columns omitted from the small preview. Estimates show numbers and selections, maps show places, and galleries show captions. Closing the preview returns you to the same spot without changing the current version or comparison.
+In **Version history**, click a preview to enlarge it. Use the arrows at the top or the **← / →** keys to browse by version number across all branches. **3 / 4** means version 3 of 4. Closing the preview returns you to the same spot without changing the current version or comparison.
 
-![Enlarged table and reason for the team expansion](images/chat-visual-zoom.png)
+Tables show the rows and columns omitted from the small preview. Estimates show numbers and selections, maps show places, and galleries show captions.
+
+![Enlarged preview of version 3, New rate, with arrows to browse other versions](images/chat-visual-zoom.png)
 
 ![A suggested name and reason for version 4 with options to accept, edit or dismiss](images/chat-visual-suggestion.png)
 

@@ -525,9 +525,11 @@ const chatVisual = (() => {
       if (!button) return;
       const {previewIndex, versionCompare, versionRestore, versionEdit} = button.dataset;
       if (previewIndex != null) {
-        const i = Number(previewIndex);
-        const version = tab.versions[i];
-        chatVisualZoom(button, i === tab.revision ? tab : version, versionTitle(tab, i), version.changeReason);
+        // Browse in version-number order across branches, independent of the active tab.
+        const versions = tab.versions.map((v, i) => ({
+          ...v, heading: versionTitle(tab, i), fields: i === tab.revision ? tab.fields : v.fields
+        }));
+        chatVisualZoom(button, versions, Number(previewIndex));
       } else if (versionEdit != null) {
         editVersion(root, tab, Number(versionEdit), button);
       } else if (versionCompare != null) {

@@ -25,6 +25,7 @@ for (const [key, [en, ...rest]] of Object.entries({
     "Không tìm được một kết quả duy nhất. Đã giữ nguyên bản gốc.", "No hay una única vista coincidente. Se conservó la original.", "Não há uma visualização única correspondente. A original foi mantida.", "Keine eindeutige Ansicht gefunden. Das Original bleibt erhalten.", "Aucune vue unique correspondante. L’original est conservé."],
   "操作画面": ["Interactive view", "交互界面", "互動介面", "대화형 화면", "Màn hình tương tác", "Vista interactiva", "Vista interativa", "Interaktive Ansicht", "Vue interactive"],
   "変更履歴 · {0}": ["Version history · {0}", "版本历史 · {0}", "版本記錄 · {0}", "버전 기록 · {0}", "Lịch sử phiên bản · {0}", "Historial de versiones · {0}", "Histórico de versões · {0}", "Versionsverlauf · {0}", "Historique des versions · {0}"],
+  "次の版": ["Next version", "下一个版本", "下一個版本", "다음 버전", "Phiên bản tiếp theo", "Versión siguiente", "Próxima versão", "Nächste Version", "Version suivante"],
   "版の名前": ["Version name", "版本名称", "版本名稱", "버전 이름", "Tên phiên bản", "Nombre de la versión", "Nome da versão", "Versionsname", "Nom de la version"],
   "AIの提案": ["AI suggestion", "AI 建议", "AI 建議", "AI 제안", "Đề xuất của AI", "Sugerencia de IA", "Sugestão da IA", "KI-Vorschlag", "Suggestion de l’IA"],
   "この案を採用": ["Accept suggestion", "采纳建议", "採用建議", "제안 채택", "Chấp nhận đề xuất", "Aceptar sugerencia", "Aceitar sugestão", "Vorschlag übernehmen", "Accepter la suggestion"],

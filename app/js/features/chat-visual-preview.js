@@ -134,18 +134,56 @@ function chatVisualPreview(node, version, expanded = false) {
 }
 
 // Inspect the selected revision without activating it or changing the comparison.
-function chatVisualZoom(trigger, version, heading, reason) {
+function chatVisualZoom(trigger, versions, index) {
   const dialog = document.createElement("dialog");
   dialog.className = "visual-zoom";
-  dialog.setAttribute("aria-label", tr("プレビュー") + " · " + heading);
   dialog.innerHTML = `<header><div><small>${esc(tr("プレビュー"))}</small>
-    <h2>${esc(heading)}</h2></div>${iconBtn(I.x, tr("閉じる"), "autofocus")}</header>
+    <h2 aria-live="polite" aria-atomic="true"></h2></div>
+    <div class="visual-zoom-nav">
+      ${iconBtn(I.left, tr("前の版"), 'data-zoom-prev aria-keyshortcuts="ArrowLeft"')}
+      <span data-zoom-position></span>
+      ${iconBtn(I.right, tr("次の版"), 'data-zoom-next aria-keyshortcuts="ArrowRight"')}
+    </div>
+    ${iconBtn(I.x, tr("閉じる"), "data-zoom-close autofocus")}</header>
     <div class="visual-zoom-scroll" tabindex="0">
-      ${reason ? `<p>${esc(reason)}</p>` : ""}
-      <div class="visual-zoom-content"></div>
+      <p></p>
     </div>`;
-  chatVisualPreview(dialog.querySelector(".visual-zoom-content"), version, true);
-  dialog.querySelector("button").onclick = () => dialog.close();
+  const prev = dialog.querySelector("[data-zoom-prev]");
+  const next = dialog.querySelector("[data-zoom-next]");
+  const scroll = dialog.querySelector(".visual-zoom-scroll");
+  const reason = scroll.querySelector("p");
+  function display(i) {
+    const version = versions[i];
+    if (!version) return;
+    index = i;
+    dialog.setAttribute("aria-label", tr("プレビュー") + " · " + version.heading);
+    dialog.querySelector("h2").textContent = version.heading;
+    dialog.querySelector("[data-zoom-position]").textContent = (i + 1) + " / " + versions.length;
+    const focused = document.activeElement;
+    prev.disabled = i === 0;
+    next.disabled = i === versions.length - 1;
+    if (focused === prev && prev.disabled) next.focus({preventScroll:true});
+    if (focused === next && next.disabled) prev.focus({preventScroll:true});
+    reason.textContent = version.changeReason || "";
+    reason.hidden = !version.changeReason;
+    // Give each revision its own node so a late image error can't replace a newer preview.
+    const content = document.createElement("div");
+    content.className = "visual-zoom-content";
+    chatVisualPreview(content, version, true);
+    scroll.replaceChildren(reason, content);
+    scroll.scrollTo(0, 0);
+  }
+  display(index);
+  prev.onclick = () => display(index - 1);
+  next.onclick = () => display(index + 1);
+  dialog.onkeydown = e => {
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    e.stopPropagation();
+    display(index + (e.key === "ArrowLeft" ? -1 : 1));
+  };
+  dialog.querySelector("[data-zoom-close]").onclick = () => dialog.close();
   dialog.onclose = () => {
     dialog.remove();
     if (trigger.isConnected) trigger.focus({preventScroll:true});
