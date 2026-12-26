@@ -63,6 +63,15 @@ with tempfile.TemporaryDirectory() as directory:
     work_editor = tasks.work_ahead_editor
 
     def simulate_model(job):
+        if job.rule["kind"] == "execution":
+            if not job.source["payload"]["instructions"]:
+                return json.dumps(dict(state="needs_input", output="",
+                                       remaining="Who attended?" if english else "実演の参加者を教えてください。"))
+            return json.dumps(dict(state="handoff",
+                                   output="Product demo survey\n\n1. What stood out to you?\n2. Which feature would you like to try?\n3. What could we explain better?" if english else
+                                          "新商品デモのアンケート\n\n1. 最も印象に残った点は何ですか？\n2. 試してみたい機能はありますか？\n3. もっと説明がほしかった点を教えてください。",
+                                   remaining="Send the survey to attendees and collect their replies." if english else
+                                             "参加者にアンケートを配布し、回答を集めてください。"))
         if job.rule["kind"] == "idea":
             return json.dumps(dict(pick=1, kind="checklist",
                                    title="Collect feedback after the demo" if english else "実演後の感想を集める",
@@ -80,11 +89,11 @@ with tempfile.TemporaryDirectory() as directory:
 
     def simulate_work(req):
         result = work_editor(req)
-        if req.get("action") == "allow":
+        if req.get("action") in ("allow", "execute"):
             work_ahead.tick(tasks.GEN / "work-ahead.json", nullcontext, tasks.work_ahead_snapshot,
                             lambda a:True, lambda:True,
                             run=simulate_model)
-            return work_editor({"action":"read"})
+            return result if req["action"] == "execute" else work_editor({"action":"read"})
         return result
 
     tasks.work_ahead_editor = simulate_work

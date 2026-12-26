@@ -16,6 +16,9 @@
   const votes = {accept:"案を採用",reject_task:"仕事の選び方が合わない",reject_format:"下書きの形式が合わない",reject:"どちらも合わない"};
   const sameGroup = (a,b) => a.id===b.id && a.file===b.file && a.name===b.name;
   const notice = "判断はこのPCに保存し、同じ大枠の次の提案に反映します。AIには好みの傾向だけを伝えます。";
+  const runLabels={queued:"実行待ち",running:"実行中",delivered:"成果物ができました",handoff:"本人の作業が残っています",
+    needs_input:"補足が必要です",expired:"実行時間を超えました",failed:"実行できませんでした",unavailable:"AIを利用できません",cancelled:"停止済み"};
+  const active=state=>state==="queued" || state==="running";
   const states = {todo:"未着手",doing:"進行中",waiting:"待ち",done:"完了"};
   const facts = t => [...new Set([tr(states[t.status]),t.cue && tr(cues[t.cue]),t.due].filter(Boolean))].join(" · ");
   const rows = items => items.map(t=>`<div class="qr-row"><div><small>${esc(t.id+" · "+facts(t))}</small>${esc(t.title)}</div></div>`).join("");
@@ -52,7 +55,14 @@
           <small>${esc(tr(found.idea?scopes.idea:cues[found.rows[0].cue])+" · "+tr(formats[found.format]))}</small>
           <strong>${esc(found.idea||found.rows[0].title)}</strong></button>`);
       }
-      if(data.jobs.length && this.isConnected) this.timer=setTimeout(()=>this.refresh(),60000);
+      const runs=(data.executions||[]).filter(x=>inScope(x.project));
+      if(runs.length) {
+        const x=runs[0];
+        this.insertAdjacentHTML("beforeend",`<button type="button" class="ahead-found primary" data-ahead="execution" data-result="${esc(x.id)}">
+          <small>${tr(runLabels[x.state])}</small><strong>${esc(x.idea)}</strong></button>`);
+      }
+      const working=runs.some(x=>active(x.state));
+      if((data.jobs.length || working) && this.isConnected) this.timer=setTimeout(()=>this.refresh(),working?6000:60000);
     }
   }
 
@@ -63,8 +73,9 @@
     dlg.innerHTML=`<form><header><h3 id="ahead-title" tabindex="-1">${tr("業務の先回り")}</h3><p></p></header>
       <div class="qr-body"></div><p role="alert" class="qr-error" hidden></p><footer></footer></form>`;
     const form=dlg.querySelector("form"), body=dlg.querySelector(".qr-body"), error=dlg.querySelector(".qr-error");
-    let data, handlers={}, busy=false;
+    let data, handlers={}, busy=false, poll;
     function show(hint,html,footer,actions) {
+      clearTimeout(poll);
       error.hidden=true;
       dlg.querySelector("header p").textContent=hint;
       body.innerHTML=html;
@@ -97,6 +108,11 @@
         return `<div class="qr-row"><div><small>${esc(d.day+" · "+label(d.rule))}</small>
           ${esc(d.valid?(d.format?d.idea||d.rows[0].title:d.text.slice(0,90)):tr("要再確認"))}</div>${button("view"+i,"開く",true)}</div>`;
       }).join("");
+      const runs=data.executions.filter(x=>inScope(x.project)).map((x,i)=>{
+        actions["run"+i]=()=>execution(x.id);
+        return `<div class="qr-row"><div><small>${esc(x.project.name)} · ${tr(runLabels[x.state])}</small>
+          ${esc(x.idea)}</div>${button("run"+i,"開く",true)}</div>`;
+      }).join("");
       const jobs=data.jobs.filter(j=>inScope(j.project)).map((j,i)=>{
         actions["stop"+i]=()=>request({action:"stop",id:j.grant});
         return `<div class="qr-row"><div><small>${esc(label(j))}</small>${esc(j.brief||tr(examples[j.kind]))}
@@ -110,6 +126,7 @@
       show(tr("条件に合う仕事があれば、AIが下書きを用意します。"),
         (data.paused?`<strong>${tr("一時停止中")}</strong>`:"")+
         (data.full?`<p>${tr("未確認の案が4件あります。確認するまで新しい準備を待ちます。")}</p>`:"")+
+        (runs?`<section><strong>${tr("AIの実行状況")}</strong>${runs}</section>`:"")+
         (results?`<section><strong>${tr("AIの下書き")}</strong>${results}</section>`:"")+
         (jobs?`<section><strong>${tr("設定")}</strong>${jobs}</section>`:"")+
         profiles+
@@ -187,6 +204,40 @@
         <section><strong>${tr("判断の履歴")}</strong>${recent}</section>`,
         button("list","一覧")+(profile.ids.length?button("reset","好みをリセット"):""),actions);
     }
+    function execution(id,editNote=false) {
+      const d=data.history.find(x=>x.id===id && x.idea && x.vote==="accept" && inScope(x.rule.project));
+      if(!d)return list();
+      const record=d.execution, waiting=active(record?.state);
+      const refresh=()=>request({action:"read"},()=>execution(id));
+      const actions={
+        back:()=>review(d),reloadRun:refresh,
+        execute:()=>request({action:"execute",id,note:form.elements.note.value},()=>execution(id)),
+        cancelRun:()=>request({action:"cancel_execution",id},()=>execution(id)),
+        copyRun:()=>copyText(record.output,tr("コピーしました")),
+        reviewed:()=>request({action:"read_execution",id}),
+        retry:()=>execution(id,true)
+      };
+      const header=agentName(d.rule.agent)+" · "+d.rule.project.name;
+      if(!record || editNote) {
+        show(header,`<strong>${esc(d.idea)}</strong>
+          <div class="ahead-draft">${esc(d.text)}</div>
+          ${record?.remaining?`<strong>${esc(record.remaining)}</strong>`:""}
+          <label class="qr-note">${tr("補足（任意）")}<textarea class="ds-input" name="note" maxlength="600">${esc(record?.note||"")}</textarea></label>
+          <p>${tr("この題名・下書き・補足をAIに渡し、定額プランで1回だけ実行します。文章の作成までで、送信やタスク変更はしません。")}</p>`,
+          button("back","戻る")+button("execute","この内容で実行",true),actions);
+        return;
+      }
+      show(header,`<section class="discovery-reason"><small>${tr(runLabels[record.state])}</small>
+          <strong>${esc(d.idea)}</strong></section>
+        ${record.output?`<div class="ahead-draft">${esc(record.output)}</div>`:""}
+        ${record.remaining?`<div class="qr-row"><div><small>${tr("確認が必要")}</small>${esc(record.remaining)}</div></div>`:""}
+        ${waiting?`<p>${tr("閉じても処理は続きます。実行開始後の取り消しは結果の保存だけを止めます。")}</p>`:""}
+        <details><summary>${tr("元の記録")}</summary><div class="ahead-draft">${esc(d.text)}</div><p>${esc(record.note)}</p></details>`,
+        button("back","戻る")+(waiting?button("cancelRun","依頼を取り消す")+button("reloadRun","再読み込み"):
+          (record.output?button("copyRun","成果物をコピー",true):d.canExecute?button("retry","再試行",true):"")+
+          (record.read?"":button("reviewed","確認済み"))),actions);
+      if(waiting)poll=setTimeout(()=>{if(dlg.open && !busy)refresh();},5000);
+    }
     function review(d) {
       const actions={dismiss:()=>request({action:"dismiss",id:d.id}),copy:()=>copyText(d.text,tr("コピーしました"))};
       const project=d.rule.project, canVote=d.valid && automatic(d.rule.kind);
@@ -213,6 +264,7 @@
         show(tr("案を却下"),`<strong>${esc(d.idea||d.rows[0].title)}</strong><p>${tr(notice)}</p>
           <section>${reasons}</section>`,button("back","戻る"),choices);
       };
+      actions.delegateWork=()=>execution(d.id);
       actions.back=()=>learning(project);
       actions.undo=()=>request({action:"undo_feedback",id:d.id},()=>review(data.results.find(item=>item.id===d.id)));
       show(label(d.rule),`${d.vote?`<strong>${esc(d.decided.slice(0,10))} · ${tr(votes[d.vote])}</strong>`:!d.valid?`<p class="ahead-warning">${tr("元の仕事が変わりました。内容を見直してください。")}</p>`:""}
@@ -225,6 +277,8 @@
 
         <div class="ahead-draft">${esc(d.text)}</div>
         <details><summary>${tr("元の記録")} · ${d.rows.length}</summary>${rows(d.rows)}</details>
+        ${d.idea && d.vote==="accept"?`<div class="qr-row"><div>${tr(d.execution?runLabels[d.execution.state]:"AIに実行を任せる")}</div>
+          ${d.execution || d.canExecute?button("delegateWork",d.execution?"開く":"依頼内容を確認",true):tr(data.paused?"一時停止中":"対象なし")}</div>`:""}
         ${d.idea && (canVote || d.vote==="accept")?`<div class="qr-row"><div><small>${tr(d.canAdd===false?"同じ題名があるか、大枠を利用できません。":"採用後に内容を確認してタスクに追加できます。")}</small></div>
           ${d.canAdd?button("register","タスクを追加",true):""}</div>`:""}
         ${canVote?`<div class="qr-row"><div><small>${tr(notice)}</small></div>
@@ -239,14 +293,15 @@
       if(key==="reload")request({action:"read"});
       else handlers[key]?.();
     };
-    dlg.onclose=()=>{dlg.remove();host.querySelector("button")?.focus();};
+    dlg.onclose=()=>{clearTimeout(poll);dlg.remove();host.querySelector("button")?.focus();};
     dlg.oncancel=e=>{if(busy)e.preventDefault();};
     document.body.append(dlg);
     dlg.showModal();
     show("","","",{});
     request({action:"read"},()=>{
       const result=data.results.find(d=>d.id===resultId && inScope(d.rule.project));
-      if(result)review(result);
+      if(resultId && data.executions.some(x=>x.id===resultId))execution(resultId);
+      else if(result)review(result);
       else list();
     });
   }

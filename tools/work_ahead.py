@@ -9,6 +9,7 @@ import secrets
 import autonomy as core
 import work_discovery as discovery
 import work_ideas as ideas
+import work_execution as execution
 
 AUTOMATIC = ("discover", "idea")
 
@@ -130,11 +131,15 @@ def editor(path, req, view, now, paused):
                 raise ValueError(core.STALE)
             history[key] = dict(drafts.pop(key), vote=vote, decided=now.isoformat(timespec="microseconds"))
             data["history"] = history
+        elif action in ("execute", "cancel_execution", "read_execution") and req.get("id") in history:
+            execution.change(history[req["id"]], req, groups(view["projects"]), now, paused)
         elif action == "undo_feedback" and req.get("id") in history:
             key = req["id"]
             if key in drafts or len(drafts) >= MAX_PENDING:
                 raise ValueError("未確認の案が4件あります。確認するまで新しい準備を待ちます。")
             record = history.pop(key)
+            if record.get("execution", {}).get("state") in execution.ACTIVE:
+                record["execution"].update(state="cancelled", read=True)
             drafts[key] = {k:v for k,v in record.items() if k not in ("vote", "decided", "learn")}
         elif action == "reset_feedback":
             affected = [h for h in history.values() if h["rule"]["project"] == req.get("project")]
@@ -171,8 +176,12 @@ def editor(path, req, view, now, paused):
         jobs.append(dict(rule, state=state))
     results = [dict(d, id=k, valid=valid(d))
                for k, d in reversed(list(drafts.items()))]
+    executions = execution.summary(history, now)
     if action == "read" and req.get("summary") is True:
-        return dict(jobs=jobs, results=results)
+        overview = dict(jobs=jobs, results=results)
+        if executions:
+            overview["executions"] = executions
+        return overview
     projects = {core.stamp(entry["rule"]["project"]):entry["rule"]["project"] for entry in history.values()}
     profiles = [dict(project=p, **discovery.profile(data, p)) for p in projects.values()]
     decisions = [dict(entry, id=key) for key, entry in reversed(list(history.items()))]
@@ -181,16 +190,22 @@ def editor(path, req, view, now, paused):
     for entry in decisions:
         if entry.get("idea") and entry["vote"] == "accept":
             group = entry["rule"]["project"]
+            if entry.get("execution"):
+                record = entry["execution"]
+                entry["execution"] = dict(record, state=execution.status(record, now))
+            entry["canExecute"] = group in active_groups and not paused
             if group["id"] not in known_titles:
                 known_titles[group["id"]] = ideas.existing(view, group)
             entry["canAdd"] = (group in active_groups
                                and ideas.title_key(entry["idea"]) not in known_titles[group["id"]])
     return dict(revision=core.stamp(data), groups=active_groups, jobs=jobs, results=results,
-                history=decisions, profiles=profiles,
+                history=decisions, profiles=profiles, executions=executions,
                 paused=paused, full=len(drafts) >= MAX_PENDING)
 
 
 def generate(job):
+    if job.rule["kind"] == "execution":
+        return execution.generate(job)
     if job.rule["kind"] == "idea":
         return ideas.generate(job)
     if job.rule["kind"] == "discover":
@@ -205,6 +220,9 @@ def generate(job):
 
 
 def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.now):
+    if execution.tick(path, lock, snapshot, ready, enabled, groups, run, clock):
+        return True
+
     def available(data, now):
         drafts = data.get("drafts", {})
         if len(drafts) >= MAX_PENDING:

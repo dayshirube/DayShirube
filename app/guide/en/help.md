@@ -4,6 +4,18 @@ First, just tell the chat what’s wrong. AI will look into it.
 
 ## Common questions
 
+### Can AI carry out a new task it suggested?
+
+On Today on your PC, accept a draft from **New task suggestions**. You can also open a previously accepted suggestion in **Preferences and history**. You can delegate it before adding it to your tasks.
+
+Choose **Review request**, check the title and draft and optionally add a note. Avoid entering secrets. **Run once** asks the assistant that suggested the task to use your subscription allowance for one run. You can close the dialog while DayShirube is running.
+
+![AI prepares the survey and leaves distribution to you](images/work-execution.png)
+
+AI produces text. For example, it can prepare a survey and flag distribution and collection for you. It never sends messages or marks tasks complete. Use **Copy output** to reuse the text. **Checked** clears the notice from Today and keeps the result in history.
+
+If AI needs more information, choose **Try again** to update your note. Requests expire after 15 minutes in the queue or 5 minutes in progress. Retries always require your confirmation. **Cancel request** stops queued work. Once processing starts, cancellation only discards the result.
+
 ### Why don’t I see reporting lines in People?
 
 Edit the person who reports to a manager. Under **Direct managers (select all that apply)**, select one or more people and save. Each manager’s card now lists the person as a direct report. Change or clear the selection when the person moves teams. Job titles and project reporting contacts don’t create reporting lines.

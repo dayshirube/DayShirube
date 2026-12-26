@@ -487,3 +487,108 @@ class WorkAhead(TestCase):
         self.assertFalse(self.tick())
         self.assertEqual(self.edit()["jobs"][0]["state"], "changed")
         self.assertFalse(self.edit()["results"])
+
+    def execution_idea(self, vote="accept"):
+        self.enable_ideas()
+        self.assertTrue(self.tick())
+        idea, = self.edit()["results"]
+        self.edit("feedback", id=idea["id"], vote=vote)
+        self.agent.reset_mock()
+        self.agent.return_value = json.dumps(dict(state="delivered", output="Review: scope, quality.", remaining=""))
+        return idea["id"]
+
+    def test_execution_requires_an_accepted_idea_and_specific_authorization(self):
+        key = self.execution_idea("reject")
+        for entry in self.edit()["history"]:
+            with self.assertRaises(ValueError):
+                self.edit("execute", id=entry["id"])
+        self.edit("undo_feedback", id=key)
+        with self.assertRaises(ValueError):
+            self.edit("execute", id=key)
+        self.edit("feedback", id=key, vote="accept")
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+        for extra in (dict(note="x"*601), dict(note="[REDACTED]"), dict(revision="old")):
+            with self.assertRaises(ValueError):
+                self.edit("execute", id=key, **extra)
+        self.assertNotIn("execution", self.edit()["history"][0])
+
+    def test_execution_runs_once_with_only_confirmed_material(self):
+        key = self.execution_idea()
+        self.edit("execute", id=key, note="For reviewers")
+        with self.assertRaises(ValueError):
+            self.edit("execute", id=key)
+        self.assertFalse(self.tick(ready=False))
+        self.agent.side_effect = work.generate
+        with patch.object(autonomy, "generate", return_value=self.agent.return_value) as model:
+            self.assertTrue(self.tick())
+            self.assertFalse(self.tick())
+            model.assert_called_once()
+            agent, payload, prompt = model.call_args.args
+            self.assertEqual(agent, "codex")
+            self.assertEqual(payload, dict(task="Prepare review criteria", instructions="For reviewers",
+                                           material="What is still blocking approval?"))
+        summary = self.edit(summary=True)["executions"][0]
+        self.assertEqual(summary["state"], "delivered")
+        self.assertNotIn("output", summary)
+        self.assertEqual(len(self.projects[0]["tasks"]), 4)
+        self.edit("read_execution", id=key)
+        self.assertNotIn("executions", self.edit(summary=True))
+        self.assertEqual(self.edit()["history"][0]["execution"]["output"], "Review: scope, quality.")
+        with self.assertRaises(ValueError):
+            self.edit("execute", id=key)
+
+    def test_execution_needs_input_then_handoff(self):
+        key = self.execution_idea()
+        self.edit("execute", id=key)
+        self.agent.return_value = json.dumps(dict(state="needs_input", output="", remaining="Which product?"))
+        self.assertTrue(self.tick())
+        self.assertEqual(self.edit()["executions"][0]["state"], "needs_input")
+        self.assertFalse(self.tick())
+        self.edit("execute", id=key, note="Product A")
+        self.agent.return_value = json.dumps(dict(state="handoff", output="Survey", remaining="Send to reviewers."))
+        self.assertTrue(self.tick())
+        self.assertEqual(self.edit()["history"][0]["execution"]["remaining"], "Send to reviewers.")
+        self.assertEqual(self.agent.call_count, 2)
+
+    def test_execution_discard_cancelled_or_revoked_result(self):
+        key = self.execution_idea()
+        for action in ("cancel_execution", "undo_feedback"):
+            self.edit("execute", id=key)
+            def cancel(job):
+                self.assertEqual(self.edit()["executions"][0]["state"], "running")
+                self.edit(action, id=key)
+                return self.agent.return_value
+            self.agent.side_effect = cancel
+            self.assertTrue(self.tick())
+            self.assertFalse(self.edit()["executions"])
+            self.assertNotIn("Review: scope", self.path.read_text())
+
+    def test_execution_expiry_pause_and_inactive_project(self):
+        key = self.execution_idea()
+        self.edit("execute", id=key)
+        self.now += timedelta(minutes=16)
+        self.assertFalse(self.tick())
+        self.assertEqual(self.edit()["executions"][0]["state"], "expired")
+        self.edit("execute", id=key)
+        self.tick(enabled=False)
+        self.assertEqual(self.edit()["executions"][0]["state"], "cancelled")
+        self.edit("execute", id=key)
+        self.projects[0]["status"] = "done"
+        self.tick()
+        self.agent.assert_not_called()
+        with self.assertRaises(ValueError):
+            self.edit("execute", id=key)
+
+    def test_execution_invalid_result_not_saved_or_retried(self):
+        key = self.execution_idea()
+        for reply in ("bad", '{"state":"delivered","output":"","remaining":""}',
+                      '{"state":"handoff","output":"a","remaining":""}',
+                      '{"state":"delivered","output":"https://example.org","remaining":""}',
+                      '{"state":"delivered","output":"a","remaining":"","run":"send"}'):
+            self.edit("execute", id=key)
+            self.agent.return_value = reply
+            self.assertTrue(self.tick())
+            self.assertEqual(self.edit()["executions"][0]["state"], "failed")
+            self.assertFalse(self.tick())
+        self.assertNotIn("example.org", self.path.read_text())
