@@ -66,7 +66,7 @@ function autoState(x) {
   const text = { running: ["実行中です"], done: ["前回: {0} にできました"], made: ["前回: {0} の時点で、もうできていました"], stopped: ["前回: {0} に止めました"], failed: ["前回: {0} に失敗しました"] }[last?.state];
   const rows = [];
   if (x.changed) rows.push(`<span class="auto-bad">${I.alert}${tr("パックの依頼文が変わったので止めています。確かめてから、オンにし直してください")}</span>`);
-  if (text) rows.push(`<span${last.state === "failed" ? ' class="auto-bad"' : ""}>${esc(tr(text[0], { 0: autoWhen(last.at) }))}${last.state === "failed" && last.error ? ` — ${esc(tr(last.error))}` : ""}${chat}</span>`);
+  if (text) rows.push(`<span${last.state === "failed" ? ' class="auto-bad"' : ""}>${esc(tr(text[0], { 0: autoWhen(last.at) }))}${last.state === "failed" && last.error ? ` — ${esc(tr(last.error))}` : ""}${last.found == null ? "" : " — " + (last.found ? tr("{0}件を調べました。「今日」で読めます", { 0: last.found }) : tr("AI だけで調べられるものはありませんでした"))}${chat}</span>`);
   if (x.next && last?.state !== "running") rows.push(`<span>${tr("次回: {0}", { 0: autoWhen(x.next) })}</span>`);
   return rows.length ? `<div class="auto-state sub" role="status">${rows.join("")}</div>` : "";
 }

@@ -5,6 +5,10 @@ The queue lives in <workspace>/.bridge/spare.sqlite3 on this PC. serve calls Spa
 An item starts only when the weekly quota resets within 24 hours with at least 20% left, less than half of
 the 5-hour quota is used, and no chat is running. At most two items start in any 24 hours.
 
+Research ahead of the person's work (source "ahead", tools/look_ahead.py) shares the queue and the read-only runs, but
+does not wait for the reset or for chats: the person chose its time in Settings > Automatic. Its first item (kind "pick")
+only names the questions, and those become items of their own.
+
 Runs are read-only by permission, not by prompt: Claude gets only file reading tools confined to the chosen
 folder (or only web tools in an empty folder), and Codex runs in its read-only sandbox without web search.
 """
@@ -35,6 +39,10 @@ RUN_TIMEOUT = 20 * 60
 KEEP_SECONDS = 90 * 86400
 STATS_SECONDS = 14 * 86400
 KINDS = ("files", "web")
+PICK_WAIT = 3 * 3600       # give up when the quota did not allow choosing the questions by then
+AHEAD_WAIT = 24 * 3600     # and the same for researching one
+AHEAD_SHOWN = 30 * 86400   # how long a task shows what was found out
+STOPPED = "止めました"
 FIRST = {"team-claude": "claude", "team-codex": "codex"}
 AGENTS = ("auto", "claude", "codex", "team", *FIRST)
 
@@ -47,6 +55,10 @@ def job_type(kind, message):
         if re.search(pattern, message, re.I):
             return job
     return "research"
+
+# Nobody is there to ask before a file with keys is read (tools/key_files.py asks in chats).
+KEY_FILES = tuple(f"Read(**/{name})" for name in (".env", ".env.*", "*.env", "*.pem", "*.key", "*.p8", "*.p12", "*.pfx", "*.tfvars", "*.tfvars.json",
+                                                  "*.tfstate", "*.tfstate.backup", "id_rsa*", "id_ed25519*", ".netrc", "credentials.json", "*.private.*"))
 
 # An API key in the environment would bill the run instead of using the subscription.
 API_KEYS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY")
@@ -82,7 +94,13 @@ CREATE TABLE IF NOT EXISTS activity (
 );
 CREATE INDEX IF NOT EXISTS activity_time ON activity(at);
 CREATE TABLE IF NOT EXISTS starts (at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS looked (task TEXT PRIMARY KEY, stamp TEXT NOT NULL, at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS batches (
+    id INTEGER PRIMARY KEY, at REAL NOT NULL, tasks TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'picking',
+    found INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);"""
+ADDED = ("source", "task", "model", "effort", "batch")   # columns that came with the research ahead of work
 
 
 def _share(value) -> float | None:
@@ -133,11 +151,11 @@ def codex_quota(data: dict, now: float) -> dict | None:
     return week and {"left": week[0], "reset": week[1], "short": short_used, "observed": now}
 
 
-def blocked(quota: dict | None, now: float) -> str:
-    """Why this quota cannot be used now ("" when it can)."""
+def blocked(quota: dict | None, now: float, ahead: bool = False) -> str:
+    """Why this quota cannot be used now ("" when it can). ahead: the person chose the time, so any day of the week will do."""
     if not quota or not quota["reset"] > now or not 0 <= quota["left"] <= 1 or not 0 <= quota["short"] <= 1:
         return "unknown"
-    if quota["reset"] - now > WEEK_AHEAD:
+    if not ahead and quota["reset"] - now > WEEK_AHEAD:
         return "early"
     if quota["left"] < WEEK_LEFT:
         return "low"
@@ -162,15 +180,20 @@ def git_context(folder: str) -> str:
 
 
 def command(agent: str, exe: str, item: dict, cwd: str, answer: Path) -> list[str]:
+    model, effort = item.get("model") or "", item.get("effort") or ""
     if agent == "codex":
         from codex_connection import sqlite_args
         return [exe, "exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules",
                 "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
+                *(["-m", model] if model else []), *(["-c", f'model_reasoning_effort="{effort}"'] if effort else []),
                 *sqlite_args(exe), "-C", cwd, "-o", str(answer), "-"]
-    tools = ["WebSearch", "WebFetch"] if item["kind"] == "web" else ["Read", "Grep", "Glob"]
-    return [exe, "-p", "--output-format", "stream-json", "--verbose", "--max-turns", "60", "--model", "opus",
+    tools = {"web": ["WebSearch", "WebFetch"], "pick": []}.get(item["kind"], ["Read", "Grep", "Glob"])
+    return [exe, "-p", "--output-format", "stream-json", "--verbose", "--max-turns", "60", "--model", model or "opus",
+            *(["--effort", effort] if effort else []),
             "--no-session-persistence", "--restricted", "--setting-sources", "", "--strict-mcp-config",
-            "--disable-slash-commands", "--permission-mode", "dontAsk", "--tools", ",".join(tools), "--allowedTools", *tools]
+            "--disable-slash-commands", "--permission-mode", "dontAsk", "--tools", ",".join(tools),
+            *(["--allowedTools", *tools] if tools else []),
+            *(["--disallowedTools", *KEY_FILES] if "Read" in tools else [])]
 
 
 def usage_tokens(event):
@@ -187,8 +210,10 @@ def usage_tokens(event):
 
 
 class Spare:
-    def __init__(self, gen: Path, *, binaries, quotas, folders, chats_running, on_limits=None, deadlines=None):
-        """binaries: agent -> executable or None. quotas: agent -> quota or None. folders: () -> allowed paths."""
+    def __init__(self, gen: Path, *, binaries, quotas, folders, chats_running, on_limits=None, deadlines=None,
+                 ahead_quotas=None, on_pick=None):
+        """binaries: agent -> executable or None. quotas: agent -> quota or None. folders: () -> allowed paths.
+        ahead_quotas: like quotas, for research ahead of work. on_pick: (answer, tasks, agent) -> (questions, judged ids)."""
         self.file = Path(gen) / "spare.sqlite3"
         self.binaries, self.quotas, self.folders = binaries, quotas, folders
         self.chats_running, self.on_limits = chats_running, on_limits
@@ -197,6 +222,7 @@ class Spare:
         self.active: int | None = None
         self.stop_reason = ""
         self.deadlines = deadlines
+        self.ahead_quotas, self.on_pick = ahead_quotas or quotas, on_pick
         self.last_chat = time.time()   # a restart also counts as activity
         self.wait = ""
 
@@ -206,6 +232,14 @@ class Spare:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         db.executescript(SCHEMA)
+        have = {row["name"] for row in db.execute("PRAGMA table_info(items)")}
+        for name in ADDED:
+            if name not in have:
+                try:
+                    db.execute(f"ALTER TABLE items ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+                except sqlite3.OperationalError as ex:   # another process added it first
+                    if "duplicate" not in str(ex):
+                        raise
         return closing(db)
 
     def _all(self, sql: str, *args) -> list[dict]:
@@ -236,6 +270,101 @@ class Spare:
             return db.execute("INSERT INTO items(message, kind, folder, agent, created) VALUES (?, ?, ?, ?, ?)",
                               (redact(message), kind, folder, agent, time.time())).lastrowid
 
+    # ---------- research ahead of work ----------
+
+    def look_ahead(self, prompt: str, tasks: list[dict], *, agent: str, model: str = "", effort: str = "") -> int:
+        """Ask the AI which of these tasks it can research. Returns the batch, for ahead_state()."""
+        if agent not in ("claude", "codex") or not re.fullmatch(r"(?!-)[\w.:\[\]/-]{0,80}", model) or not re.fullmatch(r"[a-z]{0,12}", effort):
+            raise ValueError("AI の設定を確認してください")
+        now = time.time()
+        with self._db() as db, db:
+            batch = db.execute("INSERT INTO batches(at, tasks) VALUES (?, ?)", (now, json.dumps(tasks, ensure_ascii=False))).lastrowid
+            db.execute("""INSERT INTO items(message, kind, folder, agent, created, source, model, effort, batch)
+                          VALUES (?, 'pick', '', ?, ?, 'ahead', ?, ?, ?)""", (redact(prompt), agent, now, model, effort, str(batch)))
+        return batch
+
+    def looked(self, since: float) -> dict[str, str]:
+        return {r["task"]: r["stamp"] for r in self._all("SELECT task, stamp FROM looked WHERE at >= ?", since)}
+
+    def ahead_waiting(self) -> int:
+        """Questions still to be researched and results the person has not looked at."""
+        return self._all("SELECT COUNT(*) AS n FROM items WHERE source='ahead' AND pick='' AND state != 'failed'")[0]["n"]
+
+    def ahead_state(self, batch: int, now: float | None = None) -> dict | None:
+        """None while it goes on, else {state, error, found}. Questions that wait long for quota do not keep it open."""
+        row = next(iter(self._all("SELECT * FROM batches WHERE id = ?", batch)), None)
+        items = self._all("SELECT kind, state, error FROM items WHERE batch = ?", str(batch))
+        if not row:
+            return {"state": "failed", "error": "途中で止まりました"}
+        if row["state"] == "picking":
+            return None if items else {"state": "stopped", "error": ""}   # taken out of the queue by the person
+        if row["state"] == "failed":
+            return {"state": "stopped" if row["error"] == STOPPED else "failed", "error": row["error"]}
+        if any(x["state"] == "running" or x["state"] == "queued" and (now or time.time()) - row["at"] < 3600 for x in items):
+            return None
+        errors = [x["error"] for x in items if x["state"] == "failed"]
+        if errors and len(errors) == len(items):
+            return {"state": "failed", "error": errors[0], "found": row["found"]}
+        return {"state": "done", "error": "", "found": row["found"]}
+
+    def _pick_failed(self, item: dict, error: str) -> None:
+        with self._db() as db, db:
+            db.execute("UPDATE batches SET state='failed', error=? WHERE id=?", (error, int(item["batch"])))
+            db.execute("DELETE FROM items WHERE id=?", (item["id"],))
+
+    def _picked(self, item: dict, text: str, agent: str) -> None:
+        now = time.time()
+        tasks = json.loads(self._all("SELECT tasks FROM batches WHERE id=?", int(item["batch"]))[0]["tasks"])
+        jobs, judged = self.on_pick(text, tasks, agent)
+        stamps = {x["id"]: x["stamp"] for x in tasks}
+        with self._db() as db, db:
+            for job in jobs:
+                db.execute("""INSERT INTO items(message, kind, folder, agent, created, source, task, model, effort, batch)
+                              VALUES (?, ?, ?, ?, ?, 'ahead', ?, ?, ?, ?)""",
+                           (redact(f"{job['task']} {job['title']}\n{job['ask']}"), job["kind"], job["folder"], agent, now, job["task"],
+                            item["model"], item["effort"], item["batch"]))
+            db.executemany("INSERT OR REPLACE INTO looked VALUES (?,?,?)", [(i, stamps[i], now) for i in judged])
+            db.execute("DELETE FROM looked WHERE at < ?", (now - KEEP_SECONDS,))
+            db.execute("DELETE FROM batches WHERE at < ?", (now - KEEP_SECONDS,))
+            db.execute("UPDATE batches SET state='picked', found=? WHERE id=?", (len(jobs), int(item["batch"])))
+            db.execute("DELETE FROM items WHERE id=?", (item["id"],))
+
+    def _tick_ahead(self, queued: list[dict], now: float) -> int | None:
+        for item in queued:
+            if now - item["created"] > (PICK_WAIT if item["kind"] == "pick" else AHEAD_WAIT):
+                error = "利用枠が空かなかったので見送りました"
+                if item["kind"] == "pick":
+                    self._pick_failed(item, error)
+                else:
+                    self._run_sql("UPDATE items SET state='failed', error=?, ended=? WHERE id=?", error, now, item["id"])
+                continue
+            if item["kind"] == "files" and item["folder"] not in self.folders():
+                self._run_sql("UPDATE items SET state='failed', error=?, ended=? WHERE id=?", "登録済みの作業フォルダを選んでください", now, item["id"])
+                continue
+            agent = item["agent"]
+            reason = blocked(self.ahead_quotas(agent) if self.binaries(agent) else None, now, ahead=True)
+            if reason:   # the other questions of this run use the same AI
+                self.wait = reason
+                self._waiting(item, reason, now)
+                return None
+            return self._begin(item, agent, now, "ahead")
+        return None
+
+    def _begin(self, item: dict, agent: str, now: float, *events: str) -> int | None:
+        """Take the item out of the queue and start it. The caller holds the lock."""
+        with self._db() as db, db:
+            if not db.execute("UPDATE items SET state = 'running', ran_by = ?, started = ? WHERE id = ? AND state = 'queued'",
+                              (agent, now, item["id"])).rowcount:
+                return None
+            if item["source"] != "ahead":   # only leftovers have a limit per day here
+                db.execute("INSERT INTO starts VALUES (?)", (now,))
+            for event in events:
+                db.execute("INSERT INTO activity(at,task,agent,event) VALUES (?,?,?,?)", (now, item["id"], agent, event))
+            db.execute("DELETE FROM starts WHERE at < ?", (now - 7 * 86400,))
+        self.active, self.stop_reason = item["id"], ""
+        threading.Thread(target=self._run, args=(item, agent), name="spare-run", daemon=True).start()
+        return item["id"]
+
     def keep_draft(self, ident: int) -> None:
         """Finish without review, only while the second stage is idle."""
         if not self._run_sql("""UPDATE items SET state='done', ended=?, error='',
@@ -248,7 +377,7 @@ class Spare:
             raise ValueError("この項目は取り消せません")
 
     def retry(self, ident: int) -> None:
-        if not self._run_sql("UPDATE items SET state = 'queued', error = '', ran_by = '' WHERE id = ? AND state = 'failed'", ident):
+        if not self._run_sql("UPDATE items SET state = 'queued', error = '', ran_by = '', created = ? WHERE id = ? AND state = 'failed'", time.time(), ident):
             raise ValueError("この項目はやり直せません")
 
     def decide(self, ident: int, pick: str, rating: str = "", minutes=None) -> None:
@@ -321,9 +450,12 @@ class Spare:
                 "recent": self._all("SELECT DISTINCT substr(message,1,instr(message || ' ', ' ')-1) AS task FROM items "
                                     "WHERE state='done' AND ended>=? AND message GLOB '[A-Z]*-[0-9]* *'", since),
                 "paused": self.paused(), "wait": self.wait, "folders": self.folders(),
-                "items": self._all("SELECT id, message, kind, folder, agent, state, ran_by, error, result AS draft FROM items "
+                "items": self._all("SELECT id, CASE kind WHEN 'pick' THEN '' ELSE message END AS message, kind, folder, agent, state, ran_by, error, "
+                                   "result AS draft, source, task FROM items "
                                    "WHERE state != 'done' ORDER BY id"),
                 "results": self.results(),
+                "ahead": self._all("SELECT id, task, message, ended, result FROM items WHERE source = 'ahead' AND state = 'done' AND pick != 'skipped' "
+                                   "AND ended >= ? ORDER BY ended DESC LIMIT 30", time.time() - AHEAD_SHOWN),
                 "stats": {"done": len(done), "used": sum(r["pick"] == "used" for r in done)}}
 
     # ---------- running ----------
@@ -332,11 +464,14 @@ class Spare:
         return self.active is not None
 
     def running_items(self) -> list[dict]:
-        return self._all("SELECT id, message, ran_by, started FROM items WHERE state = 'running' ORDER BY started")
+        return self._all("SELECT id, CASE kind WHEN 'pick' THEN '調べ物を選ぶ' ELSE message END AS message, ran_by, started FROM items "
+                         "WHERE state = 'running' ORDER BY started")
 
     def recover(self) -> None:
         """After a restart nothing can still be running."""
         self._run_sql("DELETE FROM activity WHERE at < ?", time.time() - KEEP_SECONDS)
+        for item in self._all("SELECT id, batch FROM items WHERE state = 'running' AND kind = 'pick'"):
+            self._pick_failed(item, "途中で止まりました")
         self._run_sql("UPDATE items SET state = 'failed', error = '途中で止まりました', ended = ? WHERE state = 'running'", time.time())
         self._run_sql("DELETE FROM items WHERE state != 'queued' AND ended < ?", time.time() - KEEP_SECONDS)
 
@@ -349,6 +484,13 @@ class Spare:
             if self.running():
                 return None
             queued = self._all("SELECT * FROM items WHERE state = 'queued' ORDER BY id")
+            ahead, queued = [x for x in queued if x["source"] == "ahead"], [x for x in queued if x["source"] != "ahead"]
+            if ahead and not self.paused():
+                self.wait = ""
+                if started := self._tick_ahead(ahead, now):
+                    return started
+                if self.wait and not queued:
+                    return None
             self.wait = ("" if not queued else "paused" if self.paused()
                          else "chat" if now - self.last_chat < QUIET_SECONDS
                          else "max" if len(self._all("SELECT at FROM starts WHERE at > ?", now - 86400)) >= MAX_PER_DAY else "")
@@ -381,23 +523,11 @@ class Spare:
                 self.wait = next((r for r in ("short", "low", "early", "unknown") if r in reasons), "folder")
                 self._waiting(queued[0], self.wait, now)
                 return None
-            with self._db() as db, db:
-                if not db.execute("UPDATE items SET state = 'running', ran_by = ?, started = ? WHERE id = ? AND state = 'queued'",
-                                  (agent, now, item["id"])).rowcount:
-                    return None
-                db.execute("INSERT INTO starts VALUES (?)", (now,))
-                reason = "verify" if item["result"] else "earliest" if len(options)>1 else "ready"
-                if self.deadlines and len(queued) > 1 and item["message"].partition(" ")[0] in dates:
-                    db.execute("INSERT INTO activity(at,task,agent,event) VALUES (?,?,?,?)",
-                               (now, item["id"], agent, "deadline"))
-                db.execute("INSERT INTO activity(at,task,agent,event) VALUES (?,?,?,?)",
-                           (now, item["id"], agent, reason))
-                db.execute("DELETE FROM starts WHERE at < ?", (now - 7 * 86400,))
-            self.active, self.stop_reason = item["id"], ""
-        threading.Thread(target=self._run, args=(item, agent), name="spare-run", daemon=True).start()
-        return item["id"]
+            by_date = self.deadlines and len(queued) > 1 and item["message"].partition(" ")[0] in dates
+            return self._begin(item, agent, now, *(["deadline"] if by_date else []),
+                               "verify" if item["result"] else "earliest" if len(options) > 1 else "ready")
 
-    def stop(self, reason: str = "止めました") -> None:
+    def stop(self, reason: str = STOPPED) -> None:
         self.stop_reason = self.stop_reason or reason
         proc = self.proc
         if proc and proc.poll() is None:
@@ -425,12 +555,22 @@ class Spare:
             if quota["short"] >= SHORT_USED:
                 self.stop("5時間枠の半分に達したので止めました")
 
+    @staticmethod
+    def _prompt(item: dict) -> str:
+        if item["source"] != "ahead":
+            return PROMPT.format(message=item["message"])
+        if item["kind"] == "pick":
+            return item["message"]
+        import look_ahead
+        # A web search must not carry the title of the task: only the question was checked for names (look_ahead.private).
+        return look_ahead.PROMPT.format(message=item["message"].partition("\n")[2] if item["kind"] == "web" else item["message"])
+
     def _execute(self, item: dict, agent: str, folder: Path) -> str:
         answer = folder / "answer.md"
         work = folder / "work"
         work.mkdir()
         cwd = item["folder"] or str(work)
-        prompt = PROMPT.format(message=item["message"]) + (git_context(cwd) if item["kind"] == "files" else "")
+        prompt = self._prompt(item) + (git_context(cwd) if item["kind"] == "files" else "")
         exe = self.binaries(agent)
         env = {k: v for k, v in agent_env().items() if k not in API_KEYS}
         env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
@@ -500,6 +640,16 @@ Draft (possibly truncated):
         except Exception as ex:
             error = redact(str(ex))[:400]
         try:
+            if item["kind"] == "pick":
+                try:
+                    if state == "done":
+                        self._picked(item, result, agent)
+                    else:
+                        self._pick_failed(item, error)
+                except Exception as ex:
+                    state = "failed"
+                    self._pick_failed(item, redact(str(ex))[:400])
+                return
             if state == "done" and (item["agent"] == "team" or item["agent"] in FIRST):
                 other = "codex" if agent == "claude" else "claude"
                 self._run_sql("""UPDATE items SET state='queued', result=?, agent=?, ran_by='', started=NULL
@@ -533,7 +683,7 @@ def text_brief(rows: list[dict]) -> str:
     """Lines for the morning check. Each ends with the commands that record the answer."""
     out = []
     for r in rows:
-        out.append(f"- 空いたらやる #{r['id']}: {r['message'].splitlines()[0][:80]}")
+        out.append(f"- {'先に調べたこと' if r['source'] == 'ahead' else '空いたらやる'} #{r['id']}: {r['message'].splitlines()[0][:80]}")
         out += [f"    {line}" for line in conclusion(r["result"])]
         out.append(f"    全文: `tasks.py spare show {r['id']}` ／ 使う・見送る: `tasks.py spare decide {r['id']} yes|no`")
     return "\n".join(out)

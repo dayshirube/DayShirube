@@ -275,6 +275,16 @@ Turn on an item in [Settings → Auto](#/settings?tab=auto) and AI starts it at 
 
 You can also ask in the chat: “Make Daily Trends automatically at 6 on workdays.”
 
+## Have research done ahead of your work
+
+Turn on **Research ahead of your work** in [Settings → Auto](#/settings?tab=auto). AI picks up to two things from your tasks that it can find out alone and researches them without being asked. The suggested time is 17:00 on workdays, so results are ready when you next start work.
+
+- Results appear under **Researched ahead** on [Today](#/today). You also hear them when you say “good morning.”
+- **Continue in chat** starts a conversation based on the result. **Read** removes it from the list, and you can still read it in the task for 30 days. Choose **Not useful** if it doesn’t help.
+- AI only reads. It doesn’t change files or contact anyone.
+- Questions that include the names of your registered people or projects aren’t used for web research.
+- It takes a break when four results are waiting for you. When little allowance is left, it waits.
+
 ## Use spare allowance for research
 
 Research and reviews that aren’t urgent can run by themselves when a weekly allowance is likely to be left over. Say “review this when there’s quota to spare,” or add it to **When quota is spare** in [AI Agents](#/claude?tab=queue).

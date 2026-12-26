@@ -50,9 +50,10 @@ function spareResult(x) {
 
 function spareItem(x) {
   const run = x.state === "running", failed = x.state === "failed";
-  const place = x.kind === "web" ? tr("ウェブで調べる") : SPARE.data.folders.find((f) => f.path === x.folder)?.name || x.folder;
+  const place = x.kind === "pick" ? tr("タスクの一覧だけを読む") : x.kind === "web" ? tr("ウェブで調べる") : SPARE.data.folders.find((f) => f.path === x.folder)?.name || x.folder;
   const note = run ? tr("{0} で実行中", { 0: spareAgentName(x.ran_by) }) : failed ? tr(x.error) : `${place}・${spareAgentName(x.agent)}`;
-  return `<li class="bot-prop"><div><b>${esc(spareTitle(x))}</b><div class="sub">${x.draft ? tr("検証") + " · " : x.agent.startsWith("team") ? tr("調査") + " · " : ""}${esc(note)}</div>
+  const title = x.kind === "pick" ? tr("調べ物を選ぶ") : spareTitle(x);
+  return `<li class="bot-prop"><div><b>${esc(title)}</b><div class="sub">${x.source === "ahead" ? tr("先に調べる") + " · " : ""}${x.draft ? tr("検証") + " · " : x.agent.startsWith("team") ? tr("調査") + " · " : ""}${esc(note)}</div>
     ${x.draft ? `<details><summary>${tr("初回の調査")}</summary><div class="md-body">${spareMd(x.draft)}</div></details>` : ""}</div>
     <div class="bot-prop-act">${run ? `<button class="btn sm" data-spare-do="stop">${tr("止める")}</button>`
       : `${x.draft ? `<button class="btn sm" data-spare-do="keep_draft" data-id="${x.id}">${tr("初回の結果だけ使う")}</button>` : ""}${failed ? `<button class="btn sm" data-spare-do="retry" data-id="${x.id}">${tr("再試行")}</button>` : ""}
@@ -86,14 +87,14 @@ function sparePanel() {
     ${SPARE.open ? spareForm() : ""}
     ${wait ? `<p class="sub" role="status">${tr(wait)}</p>` : ""}
     ${d.items.length ? `<ul class="bot-props">${d.items.map(spareItem).join("")}</ul>` : ""}
-    ${d.results.length ? `<ul class="bot-props">${d.results.map(spareResult).join("")}</ul>` : ""}</section>`;
+    ${d.results.length ? `<ul class="bot-props">${d.results.map((x) => x.source === "ahead" ? lookAhead.result(x) : spareResult(x)).join("")}</ul>` : ""}</section>`;
 }
 
 packSlotAdd("today.side", (day) => {
   if (!same(day, TODAY)) return "";
   spareLoad();
-  const rows = SPARE.data?.results || [];
-  const suggestion = spareToday.panel();
+  const rows = (SPARE.data?.results || []).filter((x) => x.source !== "ahead");
+  const suggestion = lookAhead.panel() + spareToday.panel();
   if (!rows.length) return suggestion;
   return suggestion + `<section class="panel reveal" id="sec-spare-today"><div class="panel-head"><h2>${tr("空いた枠の結果")} <span class="count">${rows.length}</span></h2>
     <a class="sub" href="#/claude?tab=queue">${tr("すべて見る")}</a></div><ul class="bot-props">${rows.slice(0, 2).map(spareResult).join("")}</ul></section>`;

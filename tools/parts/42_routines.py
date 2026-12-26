@@ -14,7 +14,7 @@ def _routine_items() -> list[dict]:
     import advisory_review
     import packs
     return [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
-            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []] + [*advisory_review.items(APP, GEN), backlog_routine()]
+            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []] + [*advisory_review.items(APP, GEN), backlog_routine(), look_ahead_routine()]
 
 
 def _routine_agent(cfg: dict) -> str:
@@ -34,6 +34,8 @@ def _routine_launch(item: dict, cfg: dict, message: str) -> str:
     if not any(row["key"] == item["key"] and row["ask"] == item["ask"] for row in _routine_items()):
         raise ValueError("パックの利用状態が変わりました")
     agent = _routine_agent(cfg)
+    if item["key"] == "core/look-ahead":   # read-only runs in the queue, not a chat (parts/48_look_ahead.py)
+        return look_ahead_start(cfg, agent, message)
     title = f"{item['pack_name']}: {item['title']}"[:60]
     advisories = None
     if item["key"] == "core/advisories":
@@ -65,6 +67,8 @@ def stop_inactive_pack_work(items: list[dict]) -> None:
 
 
 def _routine_watch(job_id: str | None) -> dict | None:
+    if str(job_id or "").startswith("core/look-ahead:"):
+        return look_ahead_watch(job_id)
     job = CHAT_JOBS.get(job_id or "")
     if not job:
         return {"state": "failed", "error": "DayShirube が終了したため、途中で止まりました"}

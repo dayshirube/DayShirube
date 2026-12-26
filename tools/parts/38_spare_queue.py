@@ -16,16 +16,19 @@ def _spare_bin(agent: str) -> str | None:
     return codex_setup.find_bin()
 
 
-def _spare_quota(agent: str) -> dict | None:
+def _spare_quota(agent: str, ahead: bool = False) -> dict | None:
     import subprocess
     import time
     import spare_queue
     now = time.time()
     if agent == "claude":
-        quota = spare_queue.claude_quota(_json_load(CLAUDE_LIMITS, {}) or {}, now)
+        data = _json_load(CLAUDE_LIMITS, {}) or {}
+        quota = spare_queue.claude_quota(data, now)
         # Other devices also use this quota. Confirm an old reading, but only when it would allow a start.
-        if not quota or now - quota["observed"] < 900 or spare_queue.blocked(quota, now):
+        if quota and (now - quota["observed"] < 900 or spare_queue.blocked(quota, now, ahead)):
             return quota
+        if not quota and (not ahead or data.get("billing") == "api" or data.get("isUsingOverage")):
+            return None   # research ahead of work also asks when the last reading is from before the reset
         if now - _SPARE_READ.get(agent, (0, None))[0] < 900:
             return None
         _SPARE_READ[agent] = (now, None)
@@ -70,7 +73,8 @@ def spare_obj():
         import spare_queue
         _SPARE = spare_queue.Spare(GEN, binaries=_spare_bin, quotas=_spare_quota, folders=_spare_folders,
                                    deadlines=_spare_deadlines,
-                                   chats_running=lambda: bool(chat_running()), on_limits=_limits_merge)
+                                   chats_running=lambda: bool(chat_running()), on_limits=_limits_merge,
+                                   ahead_quotas=lambda agent: _spare_quota(agent, ahead=True), on_pick=look_ahead_pick)
     return _SPARE
 
 
