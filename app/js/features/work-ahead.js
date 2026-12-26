@@ -34,30 +34,37 @@
       if(!live())return;
       const result=await send({action:"source_results",token,id:request.id,revision:request.revision});
       if(!live())return;
-      if(!result.pending)return result;
+      if(!result.pending)return {...result,token};
     } while(Date.now()<until);
     throw new Error();
   }
 
-  function bindGapCheck(form,request,actions,reselect) {
+  function bindGapCheck(form,request,actions,reselect,preview,exclude,renderSources) {
     const panel=form.querySelector("[data-source-gaps]");
     const check=panel.querySelector('[data-ahead="checkGaps"]');
     const output=panel.querySelector('[role="status"]');
-    const {note,autoGaps}=form.elements;
+    const {note,autoGaps,autoAdd}=form.elements;
     const run=form.querySelector('[data-ahead="execute"]');
     const execute=actions.execute;
-    let version=0, state="unchecked";
+    let version=0, state="unchecked", available;
+    const canAdd=()=>autoGaps.checked && autoAdd.checked && request.sources.length<preview.sourceLimit;
+    const useMatches=()=>canAdd() && available;
+    const addedPaths=new Set();
     function update(){
       const pending=check.disabled;
       autoGaps.disabled=pending;
+      autoAdd.disabled=pending || !autoGaps.checked || request.sources.length>=preview.sourceLimit;
+      if(!autoGaps.checked || request.sources.length>=preview.sourceLimit)autoAdd.checked=false;
       run.disabled=pending || state==="changed";
       run.textContent=tr(pending?"不足している資料を確認中…":
+        useMatches()?"候補を確認して作成":
         state==="gaps"?"不足のまま作成":
         autoGaps.checked && state!=="clear"?"確認して作成":"この内容で実行");
     }
-    autoGaps.onchange=update;
+    autoGaps.onchange=autoAdd.onchange=update;
     note.addEventListener("input",()=>{
       version++;
+      available=null;
       if(state==="changed")return;
       state="unchecked";
       output.replaceChildren();
@@ -68,14 +75,35 @@
       if(check.disabled)return;
       const at=version;
       const instructions=note.value;
+      const current=()=>at===version && instructions===note.value && panel.isConnected && panel.closest("dialog")?.open;
+      const args={...request,action:"check_sources",note:instructions};
+      const reuse=useMatches();
+      available=null;
       state="unchecked";
       delete actions.gapMatches;
       check.disabled=true;
       update();
       output.textContent=tr("不足している資料を確認中…");
       try {
-        const result=await sourceRequest(panel,{...request,action:"check_sources",note:instructions});
-        if(!result || at!==version || instructions!==note.value)return;
+        let result=reuse || await sourceRequest(panel,args);
+        if(!result || !current())return;
+        if(result.gaps?.some(g=>g.matches.some(m=>!exclude.has(m.path)))){
+          if(canAdd()){
+            output.textContent=tr("候補の本文を確認中…");
+            result=await sourceRequest(panel,{...args,addFrom:result.token,exclude:[...exclude]});
+            if(!result || !current())return;
+            if(result.added?.length){
+              const checkedSources=[...request.sources,...result.added];
+              const fresh=await send({action:"file_preview",id:request.id,revision:request.revision,
+                mode:"new",path:request.file.path,checkedSources});
+              if(!current())return;
+              for(const item of result.added)addedPaths.add(item.path);
+              request.sources.push(...result.added);
+              preview.sources=fresh.sources;
+              renderSources(addedPaths);
+            }
+          }else available=result;
+        }
         if(result.changed){
           state="changed";
           output.textContent=tr("資料が変わりました。選び直してください。");
@@ -101,6 +129,11 @@
           ${result.partial?`<small>${tr("一部の資料は検索できませんでした。")}</small>`:""}
           ${suggestions.size?button("gapMatches","候補から選び直す"):""}`;
         state="gaps";
+        if(result.added?.length){
+          const info=document.createElement("strong");
+          info.textContent=tr("AIが追加")+" · "+result.added.map(s=>s.path).join(", ");
+          output.prepend(info);
+        }
         output.scrollIntoView({block:"nearest"});
       } catch(ex) {
         if(at===version && panel.isConnected){
@@ -115,7 +148,7 @@
     actions.checkGaps=()=>review(false);
     actions.execute=()=>{
       if(run.disabled)return;
-      if(autoGaps.checked && state==="unchecked")return review(true);
+      if(useMatches() || (autoGaps.checked && state==="unchecked"))return review(true);
       return execute();
     };
     update();
@@ -384,12 +417,12 @@
           ${changed.length?`<p role="alert" class="qr-error">${tr("作成後に元資料が変わったか、読み取れません。成果物は更新されていません。")}
             ${changed.map(n=>"["+n+"]").join(" ")}</p>`:""}</section>`;
       }
-      function sourcePreview(items) {
+      function sourcePreview(items,added=new Set()) {
         if(!items?.length)return "";
         return `<section class="ahead-sources"><strong>${tr("AIに渡す参照資料")}</strong>
           ${items.some(s=>s.file.textVersion)?`<p>${tr("PDF・画像は文字だけを渡します。読み間違いがないか確認してください。")}</p>`:""}
           ${items.map(({file,original},i)=>`<details${file.textVersion?" open":""}>
-            <summary>[${i+1}] ${esc(file.path)}</summary>${documentText(file,original)}
+            <summary>[${i+1}] ${esc(file.path)}${added.has(file.path)?" · "+tr("AIが追加"):""}</summary>${documentText(file,original)}
           </details>`).join("")}</section>`;
       }
       function reviewFile(destination={}) {
@@ -408,6 +441,7 @@
             {back:()=>execution(id),saveFile:save});
         });
       }
+      const excluded=options.excluded || new Set();
       function choose(mode,saveAs=false,restore=null) {
         const current=saveAs?"":note();
         const render=({files,sourceLimit})=>{
@@ -430,7 +464,7 @@
             const check=form.querySelector('[data-ahead="checkFile"]');
             const label=check.textContent;
             if(selected.size)check.textContent=tr("資料を読み取り中…");
-            request({action:"file_preview",id,...destination},preview=>execution(id,true,{note:current,preview}))
+            request({action:"file_preview",id,...destination},preview=>execution(id,true,{note:current,preview,excluded}))
               .finally(()=>{check.textContent=label;});
           };
           show(header,`<strong>${esc(d.idea)}</strong>
@@ -451,7 +485,7 @@
             </section>`:""}
             <small>${tr("Word・Excel・PowerPoint・Markdown・テキスト（8,000文字まで）")}</small>`,
             button("back","戻る")+(empty?"":button("checkFile","内容を確認",true)),
-            {back:()=>execution(id,!saveAs,{note:current,preview}),checkFile:confirm,submit:empty?null:confirm});
+            {back:()=>execution(id,!saveAs,{note:current,preview,excluded}),checkFile:confirm,submit:empty?null:confirm});
           const picker=body.querySelector(".ahead-source-options");
           if(picker){
             const boxes=[...picker.querySelectorAll("input")],filter=form.elements.filter;
@@ -466,6 +500,8 @@
               }
             };
             picker.onchange=({target})=>{
+              if(target.checked)excluded.delete(target.value);
+              else excluded.add(target.value);
               if(target.checked)selected.add(target.value);
               else selected.delete(target.value);
               update();
@@ -494,7 +530,7 @@
         else render({});
       }
       const preview=options.preview;
-      const refs=preview?.sources?.map(s=>s.file);
+      const refs=preview?.sources?.map(s=>s.file) || [];
       const reselect=suggestions=>choose("new",false,{file:preview.file,sources:refs,suggestions});
       const actions={
         back:()=>review(d),reloadRun:refresh,
@@ -502,7 +538,7 @@
         clearFile:()=>execution(id,true,{note:note()}),
         changeSources:()=>reselect(),
         execute:()=>request({action:"execute",id,note:note(),...(preview?{file:preview.file}:{}),
-          ...(refs?{sources:refs}:{})},()=>execution(id)),
+          ...(refs.length?{sources:refs}:{})},()=>execution(id)),
         cancelRun:()=>request({action:"cancel_execution",id},()=>execution(id)),
         copyRun:()=>copyText(record.output,tr("コピーしました")),
         reviewFile:()=>reviewFile(),saveAs:()=>choose("new",true),
@@ -524,19 +560,26 @@
           ${preview?`<section class="discovery-reason">${location(preview.file)}
             <strong>${tr(preview.file.mode==="edit"?"ファイルを編集":"資料を新規作成")}</strong>
             <div>${button("clearFile","戻る")} ${preview.file.mode==="new"?button("changeSources","選び直す"):""}</div>
-            </section>${documentText(preview.file,preview.original)}${sourcePreview(preview.sources)}`:
+            </section>${documentText(preview.file,preview.original)}<div data-preview-sources${preview.sources?.length?"":" hidden"}>${sourcePreview(preview.sources)}</div>`:
             `<div>${button("newFile","資料を新規作成")} ${button("editFile","ファイルを編集")}</div>`}
           <label class="qr-note">${tr("補足（任意）")}<textarea class="ds-input" name="note" maxlength="600">${esc(options.note??record?.note??"")}</textarea></label>
           ${preview?.file.mode==="new"?`<section class="ahead-sources" data-source-gaps>
             <label><input type="checkbox" name="autoGaps" checked> ${tr("作成前に不足を自動確認")}</label>
             <small>${tr("不足やエラーがあれば作成前に止まります。")}</small>
+            <div><label><input type="checkbox" name="autoAdd"> ${tr("不足資料をAIが自動追加")}</label></div>
+            <small>${tr("data/docs の候補の本文を最大3件AIに渡し、定額枠で追加1回まで再確認します。")}</small>
             <div class="qr-row"><div><small>${tr("題名・下書き・補足と選択した本文をAIに渡し、定額枠で1回確認します。")}</small></div>
               ${button("checkGaps","AIに不足を確認してもらう")}</div>
             <div role="status"></div></section>`:""}
           <p>${tr(preview?"題名・下書き・補足と表示した本文をAIに渡し、定額プランで1回実行します。保存前に確認できます。":"この題名・下書き・補足をAIに渡し、定額プランで1回だけ実行します。文章の作成までで、送信やタスク変更はしません。")}</p>`,
           button("back","戻る")+button("execute","この内容で実行",true),actions);
         if(preview?.file.mode==="new"){
-          bindGapCheck(form,{id,revision:data.revision,file:preview.file,sources:refs||[]},handlers,reselect);
+          bindGapCheck(form,{id,revision:data.revision,file:preview.file,sources:refs},handlers,reselect,
+            preview,excluded,added=>{
+              const box=body.querySelector("[data-preview-sources]");
+              box.innerHTML=sourcePreview(preview.sources,added);
+              box.hidden=false;
+            });
         }
         return;
       }

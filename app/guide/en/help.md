@@ -40,9 +40,13 @@ If information is missing, creation pauses. The AI lists up to three gaps and ex
 
 **Check for gaps with AI** runs only the check. Creating from the same preview with an unchanged note reuses that result. Creation does not start if the check fails or if you change the note or close the dialog during the check.
 
+**Let AI add missing sources** is off by default. If enabled and evidence is missing, the AI receives text from up to three matching files in `data/docs`, including candidates it may reject. Use this only if those documents can be shared with the AI. Selection and reassessment use one additional subscription request together.
+
+The AI appends relevant sources after your selections, up to five files total. It skips files you explicitly unchecked. **Check and create** continues if the gaps are resolved. Otherwise, it shows the remaining gaps and labels new sources **Added by AI**. **Check for gaps with AI** can also add sources but never starts creation. Reviewing a new selection turns automatic additions off again.
+
 ![Potential gaps and a suggested local source](images/work-source-gaps.png)
 
-Your computer looks for up to two unselected sources per gap without sending their contents to the AI. Choose **Review suggested sources** and select any you want to add. If you already have five, remove one first. You can also enter missing facts in the note. Even if the AI finds no gaps, check the evidence before starting the run.
+Your computer looks for up to two unselected sources per gap. With automatic additions off, candidate texts stay on your computer. Choose **Review suggested sources** and select any you want to add. If you already have five, remove one first. You can also enter missing facts in the note. Even if the AI finds no gaps, check the evidence before starting the run.
 
 You can also select PDFs (up to 20 pages) and PNG or JPEG images, up to 10 MB each. Your computer reads the text layer of each PDF page and recognizes text in scans and images when there is no text layer. Only the extracted text goes to the AI. Photos and chart layouts are omitted. The text opens automatically for review. Check details such as amounts and dates.
 

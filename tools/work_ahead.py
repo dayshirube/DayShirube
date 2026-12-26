@@ -122,13 +122,18 @@ def editor(path, req, view, now, paused):
                 if action == "source_results":
                     return search.result(scope, req.get("token"))
                 review = dict(file=req.get("file"), sources=req.get("sources")) if action == "check_sources" else None
-                return search.start(scope, entry, req.get("note", ""), view, review=review)
+                return search.start(scope, entry, req.get("note", ""), view, review=review,
+                                    add_from=req.get("addFrom"), exclude=req.get("exclude", []))
             if action == "file_list":
                 return dict(files=docs.choices(sources=req.get("purpose") == "source"),
                             sourceLimit=work_files.SOURCE_LIMIT)
             if action == "file_preview":
                 preview = docs.preview(req.get("mode"), req.get("path"))
-                if "sources" in req:
+                if preview["file"]["mode"] == "new":
+                    preview["sourceLimit"] = work_files.SOURCE_LIMIT
+                if "checkedSources" in req:
+                    preview["sources"] = docs.sources(preview["file"], req["checkedSources"], checked=True)
+                elif "sources" in req:
                     preview["sources"] = docs.sources(preview["file"], req["sources"], checked=False)
                 return preview
             result = docs.review(entry.get("execution", {}), req)

@@ -994,13 +994,14 @@ class WorkAhead(TestCase):
             work.search._forget(token)
         self.assertNotIn("execution", self.edit()["history"][0])
 
-    def gap_check(self, key, preview, refs, reply, effect=None):
+    def gap_check(self, key, preview, refs, reply, effect=None, **options):
         import time
         with patch.multiple(tasks, local_off=lambda _: False, net_quiet=lambda: False,
                             _chat_has_slot=lambda _: True), \
                 patch.object(autonomy, "generate", return_value=json.dumps(reply), side_effect=effect) as model:
             token = self.edit("check_sources", id=key, file=preview["file"], sources=refs,
-                              note="Calculate the response rate")["token"]
+                              note="Calculate the response rate", **options)["token"]
+            self.last_check = token
             self.addCleanup(work.search._forget, token)
             for _ in range(200):
                 result = self.edit("source_results", id=key, token=token)
@@ -1069,3 +1070,78 @@ class WorkAhead(TestCase):
                      [dict(row, terms=["../private"])], [dict(row, need="[REDACTED]")], None):
             result, _ = self.gap_check(key, preview, [], dict(gaps=gaps))
             self.assertEqual(result, dict(failed=True))
+
+    def test_select_sources_bound_to_review_and_only_once(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        for name in ("base", "invited", "data", "absent"):
+            (docs / (name+".md")).write_text(name+" text")
+        preview = self.edit("file_preview", id=key, mode="new", path="result", sources=["base.md"])
+        refs = [preview["sources"][0]["file"]]
+        gaps = [dict(need=name, why="Rate", terms=[name]) for name in ("data", "invited", "invited")]
+        result, _ = self.gap_check(key, preview, refs, dict(gaps=gaps))
+        token = self.last_check
+        self.assertNotIn("_selection", result)
+        with self.assertRaises(ValueError):
+            self.gap_check(key, preview, [], {}, addFrom=token)
+        with self.assertRaises(ValueError):
+            self.edit("check_sources", id=key, file=preview["file"], sources=refs, note="Different", addFrom=token)
+        result, model = self.gap_check(key, preview, refs, dict(use=[2], gaps=[]),
+                                       addFrom=token, exclude=["data.md"])
+        sent = model.call_args.args[1]
+        self.assertEqual(sent["candidates"], [dict(number=2, format="Markdown", text="invited text")])
+        self.assertEqual(sent["sources"], [dict(number=1, format="Markdown", text="base text")])
+        for hidden in ("data text", "absent text", "invited.md", str(self.root)):
+            self.assertNotIn(hidden, str(model.call_args))
+        self.assertEqual([s["path"] for s in result["added"]], ["invited.md"])
+        self.assertNotIn("invited text", str(result))
+        self.assertFalse(result["gaps"])
+        with self.assertRaises(ValueError):
+            self.gap_check(key, preview, refs, {}, addFrom=token)
+        (docs / "invited.md").write_text("Changed after confirmation")
+        with self.assertRaises(ValueError):
+            self.edit("file_preview", id=key, mode="new", path="result", checkedSources=refs+result["added"])
+        self.assertNotIn("execution", self.edit()["history"][0])
+
+    def test_select_sources_rejects_stale_or_untrusted_choices(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        match = docs / "invited.md"
+        match.write_text("Total invited")
+        preview = self.edit("file_preview", id=key, mode="new", path="result")
+        first = dict(gaps=[dict(need="Invitations", why="Rate", terms=["invited"])])
+        for use in ([True], [0], [1, 1], [2], ["invited.md"], "1", None, []):
+            original, _ = self.gap_check(key, preview, [], first)
+            result, _ = self.gap_check(key, preview, [], dict(use=use, gaps=[]), addFrom=self.last_check)
+            self.assertEqual(result, dict(original, added=[]) if use == [] else dict(failed=True))
+        self.gap_check(key, preview, [], first)
+        match.write_text("Replacement text")
+        result, model = self.gap_check(key, preview, [], {}, addFrom=self.last_check)
+        model.assert_not_called()
+        self.assertEqual(result, dict(changed=True))
+
+    def test_select_sources_limits_shared_candidates_and_preserves_slots(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        names = [str(i)+".md" for i in range(5)]
+        for name in names:
+            (docs / name).write_text("Original "+name)
+        for term in ("alpha", "beta", "gamma"):
+            for i in range(2):
+                (docs / f"{term}{i}.md").write_text(term)
+        first = dict(gaps=[dict(need=t, why="Rate", terms=[t]) for t in ("alpha", "beta", "gamma")])
+        for n in (0, 4, 5):
+            preview = self.edit("file_preview", id=key, mode="new", path="result")
+            refs = [self.edit("file_preview", id=key, mode="edit", path=p)["file"] for p in names[:n]]
+            self.gap_check(key, preview, refs, first)
+            if n == 5:
+                with self.assertRaises(ValueError):
+                    self.gap_check(key, preview, refs, {}, addFrom=self.last_check)
+                continue
+            result, model = self.gap_check(key, preview, refs, dict(use=[n+1], gaps=first["gaps"]),
+                                           addFrom=self.last_check)
+            self.assertEqual([s["text"] for s in model.call_args.args[1]["candidates"]],
+                             ["alpha", "beta", "gamma"][:5-n])
+            self.assertEqual(len(result["added"]), 1)
+            self.assertTrue(result["gaps"])
+            self.assertNotIn(result["added"][0]["path"], str(result["gaps"]))

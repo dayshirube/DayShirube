@@ -55,7 +55,7 @@ def match(docs, terms):
     return dict(matches=groups[0], partial=partial)
 
 
-def match_groups(docs, groups, excluded, limit):
+def match_groups(docs, groups, excluded, limit, versions=None):
     """Share one scan and one OCR budget across all evidence needs."""
     terms = {key for group in groups for key in group}
     if not terms:
@@ -99,6 +99,8 @@ def match_groups(docs, groups, excluded, limit):
         for group, rows in zip(groups, ranked):
             hits = [key for key in group if key in text or key in names]
             if hits:
+                if versions is not None:
+                    versions[path] = preview["file"]
                 score = sum(20 - i + (5 if key in names else 0)
                             for i, key in enumerate(group) if key in hits)
                 rows.append((score, dict(path=path, terms=[group[key] for key in hits[:3]])))
@@ -108,17 +110,51 @@ def match_groups(docs, groups, excluded, limit):
 
 
 def check_gaps(view, agent, payload, request):
-    gaps = work_source_gaps.review(view, agent, payload, request)
-    if isinstance(gaps, dict):
-        return gaps
+    reviewed = work_source_gaps.review(view, agent, payload, request)
+    selecting = "candidates" in request
+    if isinstance(reviewed, dict) and "added" not in reviewed:
+        return reviewed
+    gaps = reviewed["gaps"] if selecting else reviewed
+    added = reviewed["added"] if selecting else []
     groups = [keywords(gap["terms"]) for gap in gaps]
-    excluded = {src["path"] for src in request["sources"]}
-    matches, partial = match_groups(view["documents"], groups, excluded, 2)
     refs = request["sources"]
-    if view["documents"].source_versions(refs, request["file"]) != [ref["version"] for ref in refs]:
+    excluded = {src["path"] for src in refs + added}
+    versions = {}
+    docs = view["documents"]
+    matches, partial = match_groups(docs, groups, excluded, 2, versions)
+    checked = refs + request.get("candidates", [])
+    if docs.source_versions(checked, request["file"]) != [ref["version"] for ref in checked]:
         return dict(changed=True)
-    return dict(gaps=[dict(need=gap["need"], why=gap["why"], matches=rows)
-                      for gap, rows in zip(gaps, matches)], partial=partial)
+    result = dict(gaps=[dict(need=gap["need"], why=gap["why"], matches=rows)
+                        for gap, rows in zip(gaps, matches)], partial=partial)
+    if selecting:
+        # Rejecting all matches must not turn a previous gap into permission to run.
+        return dict(result if added else request["previous"], added=added)
+    if any(matches) and len(refs) < work_files.SOURCE_LIMIT:
+        # Keep only versioned descriptors for the displayed matches, never their text.
+        result["_selection"] = (core.stamp([payload, request]),
+                                {m["path"]: versions[m["path"]] for rows in matches for m in rows})
+    return result
+
+
+def prepare_selection(job, scope, payload, review, exclude):
+    if (not job or job["scope"] != scope or not job.get("selection") or not review
+            or not isinstance(exclude, list) or not all(isinstance(p, str) for p in exclude)):
+        raise ValueError(core.STALE)
+    stamp, versions = job["selection"]
+    if stamp != core.stamp([payload, review]):
+        raise ValueError(core.STALE)
+    gaps = job["result"]["gaps"]
+    # Give each gap its best match before considering a second match.
+    paths = dict.fromkeys(row["path"] for i in range(2) for gap in gaps
+                          for row in gap["matches"][i:i+1] if row["path"] not in exclude)
+    limit = min(3, work_files.SOURCE_LIMIT - len(review["sources"]))
+    candidates = [versions[p] for p in list(paths)[:limit]]
+    if not candidates:
+        raise ValueError(core.STALE)
+    job.pop("selection")
+    return dict(review, candidates=candidates, previous=job["result"],
+                needs=[dict(need=g["need"], why=g["why"]) for g in gaps])
 
 
 # The editor holds the workspace write lock. Never wait for an AI call or OCR under it.
@@ -138,6 +174,7 @@ def _run(token, view, agent, payload, review):
     except Exception:
         result = dict(failed=True)
     with _lock:
+        _jobs[token]["selection"] = result.pop("_selection", None)
         _jobs[token]["result"] = result
     timer = threading.Timer(120, _forget, args=(token,))
     timer.daemon = True
@@ -149,7 +186,7 @@ def _forget(token):
         _jobs.pop(token, None)
 
 
-def start(scope, entry, note, view, *, review=None):
+def start(scope, entry, note, view, *, review=None, add_from=None, exclude=None):
     if review is not None:
         target, refs = review.get("file"), review.get("sources")
         if (not isinstance(target, dict) or target.get("mode") != "new"
@@ -166,6 +203,9 @@ def start(scope, entry, note, view, *, review=None):
     with _lock:
         if any("result" not in job for job in _jobs.values()):
             raise ValueError(BUSY)
+        if add_from is not None:
+            job = _jobs.get(add_from) if isinstance(add_from, str) else None
+            review = prepare_selection(job, scope, payload, review, exclude)
         _jobs[token] = dict(scope=scope)
     try:
         threading.Thread(target=_run, args=(token, view, agent, payload, review), daemon=True).start()

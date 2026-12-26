@@ -46,6 +46,9 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
   assert(!calls.includes("check_sources"));
   await note.fill(process.env.PREP_LANGUAGE==="en"?"Include the response rate.":"回答率も記載してください。");
   const run=dlg.locator("[data-ahead=execute]");
+  const add=dlg.locator("[name=autoAdd]");
+  assert(!await add.isChecked());
+  assert.equal(await add.isDisabled(),media);
   const auto=dlg.locator("[name=autoGaps]");
   const checks=()=>calls.filter(x=>x==="check_sources").length;
   assert(await auto.isChecked());
@@ -59,19 +62,29 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
   assert.match(await status.innerText(),/demo\.md/);
   assert.doesNotMatch(await status.innerText(),/survey\.xlsx|agenda\.pptx/);
   assert(!calls.includes("execute"));
-  if(process.env.GAP_SHOT){
-    await gaps.evaluate(el=>el.scrollIntoView({block:"center"}));
-    await dlg.screenshot({path:process.env.GAP_SHOT});
-  }
-  await tap("gapMatches");
-  await selected();
-  assert.equal(await dlg.locator("[name=source]").first().getAttribute("value"),"demo.md");
-  assert(!await checkbox("demo.md").isChecked());
-  if(media){
+  if(!media){
+    await add.check();
+    await tap("execute");
+    await summaries.nth(3).waitFor();
+    assert.match(await summaries.nth(3).innerText(),/demo\.md/);
+    assert.equal(await status.locator(".qr-row").count(),1);
+    assert.equal(checks(),2);
+    assert(!calls.includes("execute"));
+    if(process.env.GAP_SHOT){
+      await gaps.evaluate(el=>el.scrollIntoView({block:"center"}));
+      await dlg.screenshot({path:process.env.GAP_SHOT});
+    }
+    await tap("changeSources");
+    assert(await checkbox("demo.md").isChecked());
+  }else{
+    await tap("gapMatches");
+    await selected();
+    assert.equal(await dlg.locator("[name=source]").first().getAttribute("value"),"demo.md");
     assert(await checkbox("demo.md").isDisabled());
     await checkbox(names.at(-1)).uncheck();
+    await checkbox("demo.md").check();
   }
-  await checkbox("demo.md").check();
+  const extra=media?0:1;
   await tap("checkFile");
   await gaps.waitFor();
   assert((await note.inputValue()).length>0);
@@ -80,7 +93,7 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
   await page.waitForFunction(()=>!document.querySelector('[data-ahead="checkGaps"]').disabled);
   assert.match(await status.textContent(),/重要な不足|no significant gaps/);
   assert(!calls.includes("execute"));
-  assert.equal(checks(),2);
+  assert.equal(checks(),2+extra);
   await note.fill("Product team");
   const locked=await run.evaluate(el=>{
     el.click();
@@ -92,12 +105,12 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
   });
   assert(locked);
   await page.waitForFunction(()=>!document.querySelector('[data-ahead="execute"]').disabled);
-  assert.equal(checks(),3);
+  assert.equal(checks(),3+extra);
   assert(!calls.includes("execute"));
   assert.equal(await status.textContent(),"");
   await tap("execute");
   await page.waitForFunction(()=>!document.querySelector('[data-ahead="checkGaps"]').disabled);
-  assert.equal(checks(),4);
+  assert.equal(checks(),4+extra);
   assert(!calls.includes("execute"));
   assert.match(await status.textContent(),/確認できません|Check failed/);
   await tap("changeSources");
@@ -127,20 +140,23 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
   }
   await tap("checkFile");
   await dlg.locator("[name=note]").fill("");
+  if(!media)await add.check();
   await tap("execute");
   await gaps.locator('[data-ahead="gapMatches"]').waitFor();
   assert(!calls.includes("execute"));
   await tap("execute");
   await tap("reloadRun");
-  assert.equal(checks(),5);
+  assert.equal(checks(),5+extra);
   await tap("retry");
   await selected();
   await tap("checkFile");
   await dlg.locator("[name=note]").fill("Product team");
+  if(!media)await add.check();
   const sent=page.waitForRequest(r=>r.url().endsWith("/api/work-ahead") && r.postDataJSON().action==="execute");
   await tap("execute");
   const payload=(await sent).postDataJSON();
-  assert.equal(checks(),6);
+  assert.equal(checks(),media?6:8);
+  if(!media)names.push("counts.md");
   assert.equal(calls.filter(x=>x==="execute").length,2);
   assert.equal(payload.note,"Product team");
   assert.deepEqual(payload.sources.map(s=>s.path),names);

@@ -67,6 +67,7 @@ with tempfile.TemporaryDirectory() as directory:
     (docs / "demo.md").write_text("# Product demo survey\n\n1. Comments?\n" if english else
                                    "# 新商品デモのアンケート\n\n1. 感想は？\n", encoding="utf-8")
 
+    (docs / "counts.md").write_text("People invited: 12")
     import work_office
     (docs / "survey.xlsx").write_bytes(work_office.create(".xlsx", "Topic\tRating\nDemo\t4"))
 
@@ -87,6 +88,9 @@ with tempfile.TemporaryDirectory() as directory:
                 if sources:
                     assert document == dict(mode="new", format="Word", original="")
                     expected = ["Word", "Excel", "PowerPoint"]
+                    if not media and job.source["payload"]["instructions"] == "Product team":
+                        expected.append("Markdown")
+                        assert "invited: 12" in sources[-1]["text"]
                     if media:
                         expected.extend(["PDF", "PNG"])
                         assert all("2026" in item["text"] for item in sources[3:])
@@ -147,6 +151,17 @@ with tempfile.TemporaryDirectory() as directory:
             assert all(set(item) == {"number", "format", "text"} for item in payload["sources"])
             if payload["instructions"] == "Offline test":
                 return None
+            if "candidates" in payload:
+                assert len(payload["candidates"]) == 1
+                candidate = payload["candidates"][0]
+                assert candidate["number"] == 4 and candidate["format"] == "Markdown"
+                if "invited: 12" in candidate["text"]:
+                    return json.dumps(dict(use=[4], gaps=[]))
+                return json.dumps(dict(use=[4], gaps=[
+                    dict(need="Attendance" if english else "実演の参加者数",
+                         why="Needed for the rate" if english else "回答率の計算に必要です。", terms=[])]))
+            if payload["instructions"] == "Product team" and not media:
+                return json.dumps(dict(gaps=[dict(need="Invitations", why="Denominator", terms=["invited"])]))
             if (not payload["sources"] or payload["instructions"] == "Product team"
                     or any(item["format"] == "Markdown" for item in payload["sources"])):
                 return json.dumps(dict(gaps=[]))
