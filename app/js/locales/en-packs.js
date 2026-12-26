@@ -245,4 +245,6 @@ Object.assign(UI_MESSAGES_EN, {
   "生成AIに送信して分析しますか？": "Send this to AI for analysis?",
   "新しいチャットで実行し、回答をクラウド運用室に保存します。": "Runs in a new chat and saves the answer in Cloud Operations.",
   "送信して分析": "Send and analyze",
+  "新着パック": "New packs",
+  "この2週間に置き場に入ったパックです。": "Packs added to a catalog in the last two weeks.",
 });
