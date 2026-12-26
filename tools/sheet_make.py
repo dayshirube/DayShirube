@@ -74,6 +74,7 @@ class Put:
     digits: int | None = None
     group: int = 0              # cells of one column show the same decimals
     wide: bool = True           # counts for the width of its column
+    exact: bool = False         # a typed input: a rate of 159.1 must not look like 159
 
 
 @dataclass
@@ -182,7 +183,7 @@ class Maker:
             value, unit = self.value(r["value"], r.get("unit"), name)
             is_formula = isinstance(value, str) and value.startswith("=")
             self.group += 1
-            at = self.put(2, value, Look(bottom=line, align="right", **({} if is_formula else {"fill": INPUT, "color": INPUT_INK})), unit=unit, digits=r.get("digits"), group=self.group)
+            at = self.put(2, value, Look(bottom=line, align="right", **({} if is_formula else {"fill": INPUT, "color": INPUT_INK})), unit=unit, digits=r.get("digits"), group=self.group, exact=not is_formula)
             if is_formula:
                 self.formula(at, value)
             if basis:
@@ -395,7 +396,8 @@ class Maker:
         return kinds[0] if len(items) == 1 or len(items) == 3 and items[1][1] in ("+", "-") and not kinds[2] else ""
 
     def formats(self):
-        """One number format for each column: as many decimals as its numbers need, at most two (one for %)."""
+        """One number format for each column: as many decimals as its numbers need, at most two (one for %).
+        Yen have none, but an input shows every digit that was typed, up to four."""
         need: dict[int, int] = {}
         for sheet, cells in self.cells.items():
             for at, put in cells.items():
@@ -403,8 +405,9 @@ class Maker:
                 if put.unit is None or isinstance(v, (str, bool)) or v is None:
                     continue
                 v, most = (v * 100, 1) if put.unit in ("%", "％") else (v, 2)
+                most = 4 if put.exact else most
                 digits = next((d for d in range(most) if math.isclose(round(v, d), v, rel_tol=1e-9, abs_tol=1e-9)), most)
-                need[put.group] = max(need.get(put.group, 0), digits if put.unit not in ("円", "¥", "￥") else 0)
+                need[put.group] = max(need.get(put.group, 0), digits if put.exact or put.unit not in ("円", "¥", "￥") else 0)
         for sheet, cells in self.cells.items():
             for at, put in cells.items():
                 if put.unit is not None and not isinstance(self.shown(sheet, at), (str, bool)):

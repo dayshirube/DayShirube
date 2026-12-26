@@ -43,6 +43,7 @@ refs:
   - {text: "180,000円", from: cost.xlsx, quote: "設定 180000"}
   - {text: "270,000円", calc: "180000 + 90000"}
   - {text: "3か月", note: 試行の期間}
+  - {text: "月20日", note: 使う日数の仮定}
 -->
 `;
     const TEXT = `# 質問窓口の試行のお願い
@@ -52,6 +53,7 @@ refs:
 > [!IMPORTANT]
 > 3か月の試行を承認してください。
 > - 費用は270,000円
+> - 12月20日から、月20日使う
 
 ## 費用の内訳
 
@@ -102,9 +104,9 @@ ${FACTS}`;
     // One line tells that all numbers agree; the comment itself is never shown
     await open(file);
     await panel.waitFor();
-    assert.match(await panel.locator("summary").innerText(), /数字の出どころ\s*6件 すべて確認済み/);
+    assert.match(await panel.locator("summary").innerText(), /数字の出どころ\s*7件 すべて確認済み/);
     assert(!(await body.innerText()).includes("sources"));
-    assert.deepEqual(await nums.allInnerTexts(), ["1,240件", "1.6倍", "3か月", "270,000円", "180,000円", "270,000円"]);
+    assert.deepEqual(await nums.allInnerTexts(), ["1,240件", "1.6倍", "3か月", "270,000円", "月20日", "180,000円", "270,000円"]);
     await shot("document");
 
     // A number opens its material at the words, and Back returns to the document
@@ -115,7 +117,7 @@ ${FACTS}`;
     await panel.waitFor();
 
     // A cell of an Excel file, far down the sheet
-    await nums.nth(4).focus();
+    await nums.nth(5).focus();
     await page.keyboard.press("Enter");
     assert.deepEqual(await marked(), { text: "設定180000", seen: true });
     assert.equal(await page.locator("#drawer .sheet-view h3").innerText(), "見積もり");
@@ -143,6 +145,7 @@ sheets:
     assert.match(await page.locator("#drawer .doc-origin summary").innerText(), /3件 すべて確認済み/);
     assert.deepEqual(await grid.locator("td.k-i").allInnerTexts(), ["1,240件", "200,000円", "90,000円"]);
     assert.deepEqual(await grid.locator("td.k-f").allInnerTexts(), ["1,240", "111,600,000円", "111,600,000円", "要確認"]);
+    assert.deepEqual(await grid.locator("td.k-h.n").allInnerTexts(), ["値", "単価", "数量", "金額"]);   // headings stand over their numbers
     assert.equal(await grid.locator("td.warn").innerText(), "要確認");
     await grid.locator("td.warn").click();
     assert.match(await bar.innerText(), /B2\s*上限に収まる 要確認\s*=IF\(見積もり!D8<=上限,"OK","要確認"\)\s*合計・金額\s*111,600,000円\s*上限\s*200,000円/);

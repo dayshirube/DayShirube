@@ -42,13 +42,14 @@ const sheetGrid = (() => {
 
   function table(s, index) {
     const last = Math.max(1, ...s.rows.flatMap(([, row]) => Object.keys(row).map(Number)));
-    const line = ([r, row]) => {
+    const isNumber = (kind) => kind === "n" || kind === "i" || kind === "fn";
+    const line = ([r, row], below = {}) => {
       let out = "";
       for (let c = 1; c <= last; c++) {
         const [text, kind, formula] = row[c] || [""];
         let span = 1;   // a long line runs over the empty cells beside it, as in Excel
         if ((kind === "t" || kind === "h") && sizeOf(text) > 16) while (c + span <= last && !row[c + span]) span++;
-        const cls = [kind && "k-" + kind[0], (kind === "n" || kind === "i" || kind === "fn") && "n", kind === "t" && span === 1 && sizeOf(text) > 40 && "long",
+        const cls = [kind && "k-" + kind[0], (isNumber(kind) || kind === "h" && isNumber(below[c]?.[1])) && "n", kind === "t" && span === 1 && sizeOf(text) > 40 && "long",
           formula && (text === "要確認" || text === "Check this") && "warn"].filter(Boolean).join(" ");
         out += `<td${cls ? ` class="${cls}"` : ""}${span > 1 ? ` colspan="${span}"` : ""}${text || formula ? ` data-cell="${index},${r},${c}"${formula ? ' tabindex="0"' : ""}` : ""}>${esc(text)}</td>`;
         c += span - 1;
@@ -56,9 +57,9 @@ const sheetGrid = (() => {
       return `<tr><th data-at="${r}"></th>${out}</tr>`;
     };
     let before = 0, body = "";
-    for (const item of s.rows) {   // empty rows part the tables; many of them say no more than two
+    for (const [i, item] of s.rows.entries()) {   // empty rows part the tables; many of them say no more than two
       for (let r = Math.max(before + 1, item[0] - 2); before && r < item[0]; r++) body += line([r, {}]);
-      body += line(item);
+      body += line(item, s.rows[i + 1]?.[0] === item[0] + 1 ? s.rows[i + 1][1] : {});   // a heading stands over its numbers
       before = item[0];
     }
     const head = Array.from({ length: last }, (_, i) => `<th data-at="${letters(i + 1)}"></th>`).join("");

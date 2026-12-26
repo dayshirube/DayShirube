@@ -50,13 +50,18 @@ const numberOrigin = (() => {
     for (const at of commas.reverse()) places.splice(at, 1);
     return { text: text.replace(THOUSANDS, ""), places };
   }
+  // The same dates as DATE in number_proof.py
+  const DATE = /\d{4}年度?(?:\d{1,2}月(?:\d{1,2}日)?)?|\d{1,2}月(?:\d{1,2}日)?|\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}\/\d{1,2}|\d{1,2}:\d{2}/g;
   // Every place where the words stand: [[start node, index], [end node, index of the last character]]
-  function find({ text, places }, words) {
+  // `whole`: not a piece of a date ("月20日", days per month, stands in 12月20日 too)
+  function find({ text, places }, words, whole = false) {
     const want = squeeze(String(words || "").replace(/^\s*(?:[-+*]|\d+[.)])\s+/, "")).replace(THOUSANDS, ""), out = [];
     if (!want) return out;
+    const days = whole ? [...text.matchAll(DATE)].map(m => [m.index, m.index + m[0].length]) : [];
     for (let at = text.indexOf(want); at >= 0; at = text.indexOf(want, at + 1)) {
       const end = at + want.length;
       if (/^\d/.test(want) && /[\d.,]/.test(text[at - 1] || "") || /\d$/.test(want) && /^(?:\d|[.,]\d)/.test(text.slice(end, end + 2))) continue;   // "40" inside "140"
+      if (days.some(([a, b]) => a < end && at < b && !(at <= a && b <= end))) continue;
       out.push([places[at], places[end - 1]]);
     }
     return out;

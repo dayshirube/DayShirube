@@ -11,6 +11,7 @@ or "出どころ: 見積もり.xlsx" (Source:) under a table. check() compares t
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 import shutil
 import sys
@@ -39,6 +40,13 @@ def same(a, b) -> bool:
     if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
         return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
     return str(a) == str(b) if isinstance(a, Error) else a == b
+
+
+def typed_text(cell: sheet_read.Cell) -> str:
+    """The number with the digits its format hides: 159.1 in a cell that shows 159円."""
+    scaled = cell.value * 100 if "%" in cell.code else cell.value
+    digits = next((d for d in range(6) if math.isclose(round(scaled, d), scaled, rel_tol=1e-12, abs_tol=1e-9)), 6)
+    return sheet_read.show(cell.value, re.sub(r"0(\.0+)?(?![0.#])", lambda m: "0" + ("." + "0" * digits if digits else ""), cell.code, count=1))
 
 
 def origins(book: sheet_read.Workbook, library: Library) -> dict:
@@ -71,6 +79,8 @@ def origins(book: sheet_read.Workbook, library: Library) -> dict:
                         loose.append({"text": f"{words.get(1, '')} {text}".strip(), "line": r})
                         continue
                     refs.append({**ref, "text": f"{words.get(1, '')} {text}".strip()})
+                    if check_entry(ref, amounts(text), library, [])["state"] in BAD:   # the material may say the digits that the format hides
+                        text = typed_text(x)
                     shown.append((ref, amounts(text)))
                 continue
             if (m := SOURCE.match(words.get(1, ""))) and body:

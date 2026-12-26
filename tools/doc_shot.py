@@ -31,8 +31,7 @@ def _alive(url: str) -> bool:
 
 def _chrome(exe: str, profile: Path, args: list[str], timeout: int) -> subprocess.CompletedProcess:
     import drawio_png
-    base = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-            f"--user-data-dir={drawio_png.for_browser(exe, profile)[0]}", "--virtual-time-budget=25000"]
+    base = [*drawio_png.headless(exe, profile), "--virtual-time-budget=25000"]
     return subprocess.run(base + args, capture_output=True, text=True, timeout=timeout, env={**os.environ})
 
 

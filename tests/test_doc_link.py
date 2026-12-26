@@ -130,6 +130,19 @@ class Links(unittest.TestCase):
         self.assertEqual(self.states(plan["text"])[0], ["ok", "ok", "assumed", "ok", "ok", "ok"])
         self.assertEqual(self.plan(plan["text"])["changes"], [])
 
+    def test_a_piece_of_a_date_is_not_the_number(self):
+        text = """12月3か月分。12月3日に始め、2026年12月3日に見直す。月3日使う。
+
+<!-- doc
+refs:
+  - {text: "月3日", from: 費用.xlsx, cell: 期間}
+-->
+"""
+        self.set(期間="4")
+        plan = self.plan(text)
+        self.assertIn("12月3か月分。12月3日に始め、2026年12月3日に見直す。月4日使う。", plan["text"])
+        self.assertIn('{text: "月4日", from', plan["text"])
+
     def test_one_text_with_two_origins_is_left_to_a_person(self):
         self.set(期間="4")
         text = (TEXT + REFS).replace('"費用の合計は60万円", from', '"60万円", from')

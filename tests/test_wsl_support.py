@@ -51,6 +51,13 @@ class BrowserPaths(unittest.TestCase):
             with mock.patch.object(drawio_png.subprocess, "run", answer(r"C:\work\a.html")):
                 self.assertEqual(drawio_png.for_browser(self.EXE, Path("/mnt/c/work/a.html"))[1], "file:///C:/work/a.html")
 
+    def test_a_browser_inside_other_limits_does_not_add_its_own(self):
+        for inside in (True, False):
+            with mock.patch.object(drawio_png, "nested", return_value=inside):
+                self.assertEqual("--no-sandbox" in drawio_png.headless("chrome", Path("/tmp/p")), inside)
+        with mock.patch.object(drawio_png.sys, "platform", "linux"):
+            self.assertFalse(drawio_png.nested())
+
     def test_native_browser_keeps_the_path(self):
         page = Path(tempfile.gettempdir()).resolve() / "a.html"
         self.assertEqual(drawio_png.for_browser("/usr/bin/chromium", page), (str(page), page.as_uri()))

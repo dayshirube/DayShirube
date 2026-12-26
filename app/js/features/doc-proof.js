@@ -58,7 +58,7 @@ function docProofSynced(body, changes) {
   const page = numberOrigin.readable(body), squeeze = numberOrigin.squeeze, ranges = [];
   for (const c of changes) {
     const line = squeeze(c.after);
-    for (const [from, to] of numberOrigin.find(page, c.new)) {   // the same number elsewhere is not meant
+    for (const [from, to] of numberOrigin.find(page, c.new, true)) {   // the same number elsewhere is not meant
       const el = from[0].parentElement, own = squeeze((el.closest("tr") || el.closest("p, li, h1, h2, h3, h4, h5, h6, td, th") || el).textContent);
       if (!line.includes(own) && !own.includes(line)) continue;
       const range = document.createRange();
@@ -77,7 +77,7 @@ function docProofMarks(body, refs) {
   const page = numberOrigin.readable(body, "style, script, pre, code, a, button, svg, .mermaid, .katex"), byNode = new Map();
   const longest = refs.map((r, n) => [r, n]).filter(([r]) => r.text).sort((a, b) => b[0].text.length - a[0].text.length);   // "合計60万円" before "60万円"
   longest.forEach(([r, n]) => {
-    for (const [[node, from], [last, to]] of numberOrigin.find(page, r.text)) {
+    for (const [[node, from], [last, to]] of numberOrigin.find(page, r.text, true)) {
       if (node !== last) continue;
       const spots = byNode.get(node) || byNode.set(node, []).get(node);
       if (!spots.some(s => from <= s.to && s.from <= to)) spots.push({ from, to, n });

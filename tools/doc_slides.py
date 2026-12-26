@@ -117,8 +117,7 @@ def _shot(page: Path, out: Path, w: int, h: int, scale: float, timeout: int = 60
         raise RuntimeError("Chrome か Edge が見つかりません（画像にするのに使います）")
     with tempfile.TemporaryDirectory(prefix="doc-slides-") as tmp:
         t = Path(tmp)
-        args = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-                f"--user-data-dir={drawio_png.for_browser(exe, t / 'profile')[0]}", f"--window-size={w},{h}", f"--force-device-scale-factor={scale}",
+        args = [*drawio_png.headless(exe, t / "profile"), f"--window-size={w},{h}", f"--force-device-scale-factor={scale}",
                 "--virtual-time-budget=15000", "--allow-file-access-from-files", f"--screenshot={drawio_png.for_browser(exe, t / 'shot.png')[0]}", drawio_png.for_browser(exe, page)[1]]
         r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env={**os.environ})
         if not (t / "shot.png").exists():

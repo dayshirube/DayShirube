@@ -228,7 +228,9 @@ class Line:
             return []
         head = r"(?<![\d.,])" if want[0].isdigit() else ""
         tail = r"(?!\d|[.,]\d|[兆億万千])" if want[-1].isdigit() else ""
-        return [m.span() for m in re.finditer(head + re.escape(want) + tail, self.text)]
+        days = [m.span() for m in DATE.finditer(self.text)]   # "月20日" (days per month) is not a piece of 12月20日
+        cut = lambda a, b: any(x < b and a < y and not (a <= x and y <= b) for x, y in days)   # noqa: E731
+        return [m.span() for m in re.finditer(head + re.escape(want) + tail, self.text) if not cut(*m.span())]
 
 
 @dataclass

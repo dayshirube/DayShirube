@@ -152,6 +152,25 @@ class Workbook(unittest.TestCase):
         codes = [x.get("formatCode") for x in styles.iter() if x.tag.endswith("}numFmt")]
         self.assertEqual(sorted(codes), ['#,##0', '#,##0"か月"', '#,##0"円"'])
 
+    def test_a_typed_rate_keeps_its_digits(self):
+        (self.dir / "rates.md").write_text("1ドルは159.1円、手数料は4.73%。\n", encoding="utf-8")
+        text = """sheets:
+  - name: s
+    blocks:
+      - inputs:
+          - {name: 為替, value: 159.1, unit: 円, from: rates.md, quote: 1ドルは159.1円}
+          - {name: 手数料, value: 0.0473, unit: "%", from: rates.md, quote: 手数料は4.73%}
+          - {name: 一人分, value: "=為替*手数料", unit: 円}
+"""
+        out = self.dir / "rates.xlsx"
+        self.assertFalse([x for x in sheet_book.make(text, out, self.ws) if "△" in x])
+        cells = sheet_read.load(out).sheets[0].cells
+        self.assertEqual([sheet_read.show(cells[r, 2].value, cells[r, 2].code) for r in (2, 3, 4)], ["159.1円", "4.73%", "8円"])
+        # Digits that the format hides still count when the number is compared with the material.
+        self.assertFalse([x for x in sheet_book.make(text.replace("value: 159.1,", "value: 159.1, digits: 0,"), out, self.ws, True) if "△" in x])
+        cell = sheet_read.load(out).sheets[0].cells[2, 2]
+        self.assertEqual((sheet_read.show(cell.value, cell.code), sheet_book.typed_text(cell)), ("159円", "159.1円"))
+
     def test_a_file_that_is_there_stays(self):
         self.make()
         before = self.file.read_bytes()
