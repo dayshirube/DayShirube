@@ -147,7 +147,7 @@ function render(animate = true, opts = {}) {
           if (a === keep.budget) a.focus({ preventScroll: true });
         }
       }
-      if (a && a.matches?.(".chat-input, #memoTitle, #memoText, #packSearch, #guideSearch, [data-support-form] [id]")) {
+      if (a && a.matches?.(".chat-input, #launcherMaterial, #memoTitle, #memoText, #packSearch, #guideSearch, [data-support-form] [id]")) {
         let n = a.classList.contains("chat-input") ? $(`.chat-input[data-pane="${a.dataset.pane}"]`) : $("#" + a.id);
         // 中身が同じなら、書いていた入力欄そのものを戻す（⌘Z の取り消し履歴や拡張がつけた状態を保つ）
         if (n && n !== a && n.tagName === a.tagName && n.value === a.value) {

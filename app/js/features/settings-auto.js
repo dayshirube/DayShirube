@@ -79,7 +79,7 @@ function autoItem(x) {
         : x.idle && !running ? `<span class="badge">${tr("今は対象なし")}</span>`
         : `${iconBtn(running ? I.clock : I.play, `${tr("今すぐ始める")}: ${title}`, `data-auto-run ${running || AUTO.saving ? "disabled" : ""}`, { cls: "", tip: tr("今すぐ始める") })}`}
       <label class="ds-switch"><input type="checkbox" data-auto-on aria-label="${esc(tr(x.pack_name))} ${esc(title)}" ${on ? "checked" : ""} ${AUTO.saving ? "disabled" : ""}><span class="ds-switch-track" aria-hidden="true"></span></label></div>
-    ${on ? autoSchedule(x) : ""}${autoState(x)}${on || x.changed || !x.official ? autoDetail(x) : ""}</div>`;
+    ${on ? autoSchedule(x) : ""}${autoState(x)}${x.key!=="pc/action-weekly" && (on || x.changed || !x.official) ? autoDetail(x) : ""}</div>`;
 }
 
 function settingsAuto(prefs) {
@@ -90,12 +90,13 @@ function settingsAuto(prefs) {
   const ext = (x) => { const now = (D.pack_extensions || []).find((e) => e.id === x.id);
     return `<div class="set-agent"><div><b>${esc(x.name)}</b>${x.description ? `<small class="sub">${esc(x.description)}</small>` : ""}</div><span class="memo-spacer"></span>
       <label class="ds-switch"><input type="checkbox" data-pack-ext="${esc(x.id)}" aria-label="${esc(x.name)}" ${(now ? now.own_enabled : x.own_enabled) ? "checked" : ""}><span class="ds-switch-track" aria-hidden="true"></span></label></div>`; };
+  const local=d.items.filter(x=>x.key==="pc/action-weekly"), ai=d.items.filter(x=>x.key!=="pc/action-weekly");
   return `<section class="panel reveal" style="--i:0"><div class="panel-head"><h2>${I.clock}${tr("AI が自動で始める仕事")}</h2></div>
     <div class="set-block"><p class="sub auto-lead">${tr("決めた時刻を過ぎていれば、DayShirube を開いたあとに始めます。結果は新しいチャットに残ります。")}</p>
       ${d.local_off ? `<p class="auto-bad">${I.alert}${tr("この PC では止めています（data/local.yaml の skip）")}</p>` : ""}
-      ${d.items.length ? d.items.map(autoItem).join("") : `<p class="sub">${tr("自動で始められる仕事を持つパックがありません。")}</p>`}</div></section>
+      ${ai.length ? ai.map(autoItem).join("") : `<p class="sub">${tr("自動で始められる仕事を持つパックがありません。")}</p>`}</div></section>
   <section class="panel reveal" style="--i:1"><div class="panel-head"><h2>${I.sliders}${tr("AI を使わない自動処理")}</h2></div>
-    <div class="set-block">${prefs?.labels.plan_draft ? setPrefSwitch(prefs, "plan_draft", tr("前の日の夜か当日の朝に、タスクの期限と優先度から作ります")) : ""}${d.background.map(ext).join("")}</div></section>`;
+    <div class="set-block">${prefs?.labels.plan_draft ? setPrefSwitch(prefs, "plan_draft", tr("前の日の夜か当日の朝に、タスクの期限と優先度から作ります")) : ""}${local.map(autoItem).join("")}${d.background.map(ext).join("")}</div></section>`;
 }
 
 const autoKey = (el) => el.closest("[data-auto-key]")?.dataset.autoKey;

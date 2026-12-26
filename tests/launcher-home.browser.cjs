@@ -23,7 +23,7 @@ async function run() {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => localStorage.removeItem("focus-launch-mode2"));
     await page.route((u) => u.pathname === "/api/launcher", (route) => {
-      if (route.request().method() === "POST") { if (route.request().postDataJSON().action.startsWith("work_")) return route.continue(); saved.push(route.request().postDataJSON()); return route.fulfill({ json: { launcher } }); }
+      if (route.request().method() === "POST") { if (/^(work|action)_/.test(route.request().postDataJSON().action)) return route.continue(); saved.push(route.request().postDataJSON()); return route.fulfill({ json: { launcher } }); }
       return route.fulfill({ json: { launcher, icons: {}, missing: ["outlook"], usage: { jira: { n: 9, last: new Date().toISOString() }, wiki: { n: 3, last: "2020-01-01T00:00:00" } },
         auto: [{ id: "auto-slack", title: "Slack", kind: "app", target: "/Applications/Slack.app", icon: "chat", auto: true }, { id: "auto-notion", title: "Notion", kind: "app", target: "/Applications/Notion.app", icon: "note", auto: true, hidden: true }] } });
     });

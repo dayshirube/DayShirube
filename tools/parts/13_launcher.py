@@ -53,6 +53,15 @@ def _save_launcher_private(groups: list[dict]) -> None:
 def launcher_private_action(req: dict) -> dict:
     import secrets
     act = req.get("action")
+    if str(act).startswith("action_"):
+        import launcher_actions
+        import packs
+        if act == "action_event":
+            return launcher_actions.execute(DATA, GEN, req, load_projects, set())
+        enabled = {p["id"] for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"]}
+        if "pc" not in enabled:
+            raise ValueError("PC と連携を有効にしてください")
+        return launcher_actions.execute(DATA, GEN, req, load_projects, enabled)
     if act in ("work_read", "work_save"):
         import launcher_work
         return launcher_work.read(GEN) if act == "work_read" else launcher_work.save(GEN, req.get("work"))

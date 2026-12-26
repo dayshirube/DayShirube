@@ -537,6 +537,7 @@ async function chatSend(override, title, oimgs, fromQueue = false, welcome = nul
     if (pending.voiceFast) body.voice_fast = true;
     if (pending.voiceTicket) body.voice_ticket = pending.voiceTicket;
     const r = await claudePaygSend(() => P.submitChat ? P.submitChat(body) : api("/api/chat", body), { login: claudeBilling.login });
+    if (typeof launcherActions !== "undefined") launcherActions.sent(msgs);
     const tracked = chatTrackRun(r.job, pending);
     const sender = CH.panes.find((x) => !x.cur && x.msgs === tracked.msgs);
     if (sender) { sender.job = r.job; chatSavePanes(); }   // a reload before the conversation has an ID finds this window again
@@ -653,6 +654,7 @@ function chatApply(run, r) {
     if (e.k === "init") {
       if (!run.sid) {
         run.sid = e.session;
+        if (typeof launcherActions !== "undefined") launcherActions.status(msgs,"sent",run.sid);
         if (run.queue?.length) chatQueueSave(run);
         const pi = paneOfMsgs(msgs);
         if (pi >= 0) { chatPanelStarted(msgs, e.session); if (typeof chatTools !== "undefined") chatTools.started(CH.panes[pi], e.session); CH.panes[pi].cur = e.session; chatSavePanes(); }
@@ -722,6 +724,7 @@ function chatApply(run, r) {
     }
     else if (e.k === "skill_feedback") msgs.push({ role:"skill_feedback", job:run.job, items:e.items });
     else if (e.k === "done") {
+      if (typeof launcherActions !== "undefined") launcherActions.status(msgs,e.stopped ? "interrupted" : e.ok ? "review" : "failed",run.sid);
       const m = msgs[msgs.length - 1]; if (m && m.live && !m.text) msgs.pop();
       for (let k = msgs.length - 1; k >= 0; k--) if (msgs[k].role === "handoff" && msgs[k].pending) msgs.splice(k, 1);   // 引き継ぐ前に失敗した
       msgs.forEach((x) => (x.live = false));

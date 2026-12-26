@@ -1,0 +1,10 @@
+.la-home { margin-bottom:18px; display:grid; gap:12px; min-width:0; }
+.la-drop { display:flex; flex-wrap:wrap; align-items:center; gap:12px; border:1px dashed var(--ring); border-radius:var(--r-lg); background:var(--bg); padding:12px; }
+.la-drop textarea { flex:1 1 260px; min-width:0; resize:vertical; font:inherit; color:inherit; background:transparent; border:0; }
+.la-drop label { position:relative; overflow:hidden; }
+.la-drop input { position:absolute; inset:0; width:100%; opacity:0; cursor:pointer; }
+.la-drop:focus-within { outline:2px solid var(--accent); }
+.la-files:empty { display:none; }
+.la-home button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.la-dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.la-dialog textarea, .la-dialog select { width:100%; }

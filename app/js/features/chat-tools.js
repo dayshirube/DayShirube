@@ -53,7 +53,7 @@ const chatTools = (() => {
     .catch(error => console.warn("Chat summary unavailable", error));
   const recap = p => route() === "chat" && p?.cur
     ? `${iconBtn('<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>', tr("これまでの内容を聞く"), `data-ct-recap ${p.msgs.some(reply) ? "" : "hidden"} aria-expanded="false"`, { tip: `${tr("これまでの内容を聞く")}|${tr("2〜3文にまとめて、文字と声で出します")}` })}` : "";
-  const actions = () => `<div class="ct-acts">${act("data-ct-copy", "copy", "返事をコピー", "Markdown のままコピーします")}${speechButtons()}</div>`;
+  const actions = () => `<div class="ct-acts">${act("data-ct-copy", "copy", "返事をコピー", "Markdown のままコピーします")}${typeof launcherActions !== "undefined" && launcherActions.enabled() ? act('data-la="chat"', "plus", "次回も使う", "今回の資料を含めずに手順を保存") : ""}${speechButtons()}</div>`;
   const userActions = () => `<div class="ct-acts ct-user-acts">${act("data-ct-copy", "copy", "コピー")}${act("data-ct-reuse", "edit", "直して送る", "この文を入力欄に入れます。前のやりとりは消えずに残ります")}</div>`;
   // The outline only helps once a chat has a few turns.
   const outline = p => recap(p) + (route() === "chat" && p?.cur && p.msgs.filter(m => m.role === "user").length >= 2

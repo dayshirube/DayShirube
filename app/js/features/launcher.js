@@ -83,7 +83,7 @@ function viewLauncher() {
   const all = groups.flatMap((g) => (g.items || []).map((x) => ({ ...x, _g: g.name })));
   const match = (t, extra = "") => !q || (t + " " + extra).toLowerCase().includes(q);
   let body = "";
-  if (LAUNCH.mode === "home") body = launchHome(all, VI, { ...L, groups }, q);
+  if (LAUNCH.mode === "home") body = (q ? "" : launcherActions.home()) + launchHome(all, VI, { ...L, groups }, q);
   else if (LAUNCH.mode === "project") {
     const common = all.filter((x) => (x.common || !(x.projects || []).length) && match(x.title, (x.hint || "") + x._g));
     const sec = (head, tiles, i, style = "") => tiles ? `<section class="panel reveal" style="--i:${i};${style}"><div class="panel-head">${head}${launchAllBtn(launchable(tiles))}</div><div class="launch-grid">${tiles}</div></section>` : "";

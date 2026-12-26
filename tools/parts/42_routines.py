@@ -13,8 +13,11 @@ ROUTINE_NOTE = (
 def _routine_items() -> list[dict]:
     import advisory_review
     import packs
-    return [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
-            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []] + [*advisory_review.items(APP, GEN), backlog_routine(), look_ahead_routine()]
+    import launcher_actions
+    active = [p for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"]]
+    local = [launcher_actions.routine()] if any(p["id"] == "pc" for p in active) else []
+    return local + [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
+            for p in active for r in p.get("routines") or [] if f"{p['id']}/{r['id']}" != launcher_actions.WEEKLY] + [*advisory_review.items(APP, GEN), backlog_routine(), look_ahead_routine()]
 
 
 def _routine_agent(cfg: dict) -> str:
@@ -33,6 +36,10 @@ def _routine_agent(cfg: dict) -> str:
 def _routine_launch(item: dict, cfg: dict, message: str) -> str:
     if not any(row["key"] == item["key"] and row["ask"] == item["ask"] for row in _routine_items()):
         raise ValueError("パックの利用状態が変わりました")
+    import launcher_actions
+    if item["key"] == launcher_actions.WEEKLY:
+        row = launcher_actions.execute(DATA, GEN, {"action": "action_begin", "id": "weekly"}, load_projects, {"pc"})
+        return "local-weekly:" + row["id"]
     agent = _routine_agent(cfg)
     if item["key"] == "core/look-ahead":   # read-only runs in the queue, not a chat (parts/48_look_ahead.py)
         return look_ahead_start(cfg, agent, message)
@@ -67,6 +74,8 @@ def stop_inactive_pack_work(items: list[dict]) -> None:
 
 
 def _routine_watch(job_id: str | None) -> dict | None:
+    if str(job_id or "").startswith("local-weekly:"):
+        return {"state": "done", "session": None, "error": ""}
     if str(job_id or "").startswith("core/look-ahead:"):
         return look_ahead_watch(job_id)
     job = CHAT_JOBS.get(job_id or "")
