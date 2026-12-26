@@ -709,7 +709,8 @@ function packDiscover(official) {
     ${[["all", "すべて"], ...PACK_CATEGORIES].map(([id, label]) => `<button type="button" data-pk-category-chip="${id}" aria-pressed="${packCategory === id}">${esc(tr(label))}</button>`).join("")}
   </div>`;
   const look = `<a class="pk-look-link" href="#/settings?tab=look">${I.eye}<span>${tr("着せ替えは設定の「見た目」で選べます")}</span>${I.right}</a>`;
-  return hero + chips + packTilesHtml(picks.tiles)
+  const fresh = typeof packNewSection === "function" ? packNewSection() : "";   // 新着パック（pack-new.js）
+  return hero + fresh + chips + packTilesHtml(picks.tiles)
     + (sets.length ? `<section class="pk-section" data-pk-category-section="sets"><header class="pk-section-head"><div class="pk-section-title"><h2>${tr("セット")}</h2></div></header>
       <p class="pk-section-lead">${tr("よく一緒に使うパックのセットです。まとめても、1つずつでも追加できます。")}</p>
       <div class="pk-sets">${sets.join("")}</div></section>` : "")
