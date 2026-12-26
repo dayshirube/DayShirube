@@ -146,7 +146,7 @@ On desktop, the Document creation pack shows up to three **Related documents** i
 - **Pin** keeps a document at the top. To undo **Hide**, expand the hidden list and choose **Show again**.
 - In the document viewer, **Related tasks** takes you back to tasks, including completed ones.
 - Documents opened from the task or its chat appear in the history. Documents reported as created by its chat appear as outputs. Only documents listed in registered folders appear.
-- Pins, hidden items, history and output associations stay in this browser. Clearing site data removes these records. Original files stay in place.
+- Pins, hidden items, history and output associations are saved in your workspace and available in other browsers using it. Viewing related documents or tasks in your previous browser transfers matching records. Entries for documents outside the current catalog stay in that browser. Original files stay in place.
 
 ## Make and present slides
 

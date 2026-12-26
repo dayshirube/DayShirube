@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const launchChromium = require("./browser-launch.cjs");
 (async () => {
   const browser = await launchChromium();
+  let reader;
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(6000);
@@ -10,6 +11,14 @@ const launchChromium = require("./browser-launch.cjs");
     page.on("console", m => { if (m.type() === "warning") console.log(m.text()); });
     await page.goto((process.argv[4] || "http://127.0.0.1:8976") + "/#/docs");
     await page.waitForFunction(() => typeof openTask === "function" && typeof TASKS !== "undefined" && Array.isArray(TASKS));
+    let failedImport = false;
+    await page.route("**/api/task-documents", async route => {
+      if (!failedImport && route.request().postDataJSON()?.action === "import") {
+        failedImport = true;
+        return route.fulfill({status:503, json:{error:"offline"}});
+      }
+      return route.fallback();
+    });
     await page.evaluate(async () => {
       const t = {id:"MISC-901", title:"Review", status:"doing", project:{name:"Demo",id:"misc"}, kids:[], next_action:"Review"};
       TASKS.push(t); BY_ID[t.id] = t;
@@ -22,6 +31,9 @@ const launchChromium = require("./browser-launch.cjs");
       t.links = [{title:"Guide",url:"file://" + file("README.md")}];
       t.resume_note = "See docs/note-1.md";
       t.log = [{date:"2026-01-01",note:"Use `docs/note-2.md` and `docs/note-1.md`"}];
+      localStorage.setItem("focus-task-documents-v1:" + t.id, JSON.stringify([
+        [file("docs/note-2.md"), {read:123}], ["/unregistered/path.md", {state:"pin"}]
+      ]));
       CH.panes[0].task = t.id;
       chatPhase({msgs:CH.panes[0].msgs}, {k:"tool", name:"Write", path:testFile});
       openTask(t.id);
@@ -29,13 +41,22 @@ const launchChromium = require("./browser-launch.cjs");
     const slot = page.locator("[data-task-documents]");
     const rows = slot.locator("[data-ref-path]");
     await rows.first().waitFor();
+    assert.ok(failedImport);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("focus-task-documents-v1:" + testTask)).length), 2);
+    await page.evaluate(() => openTask(testTask));
+    await rows.first().waitFor();
     assert.equal(await rows.count(), 4);
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("focus-task-documents-v1:" + testTask))),
+      [["/unregistered/path.md", {state:"pin"}]]);
+    assert.match(await rows.last().textContent(), /参照履歴/);
     assert.equal(await slot.locator("[data-ref-path]:visible").count(), 3);
     assert.match(await rows.nth(1).innerText(), /再開メモ.*進捗ログ/);
     assert.match(await rows.nth(2).innerText(), /成果物/);
     await rows.nth(1).locator('[data-ref-state="pin"]').click();
+    await rows.first().locator('[data-ref-state=""]').waitFor();
     assert.match(await rows.first().getAttribute("data-ref-path"), /note-1.md$/);
     await rows.nth(1).locator('[data-ref-state="hide"]').click();
+    await slot.locator('details [data-ref-state=""]').waitFor({state:"attached"});
     assert.equal(await slot.locator('details [data-ref-state=""]').count(), 1);
     await rows.first().locator("[data-doc]").click();
     await page.locator("[data-related-tasks]").click();
@@ -44,6 +65,7 @@ const launchChromium = require("./browser-launch.cjs");
     assert.match(await rows.first().innerText(), /参照履歴/);
     await slot.locator("details summary").last().click();
     await slot.locator('details [data-ref-state=""]').click();
+    await slot.locator('details [data-ref-state=""]').waitFor({state:"detached"});
     assert.match(await rows.nth(1).getAttribute("data-ref-path"), /README.md$/);
     for (const lang of ["ja", "en"]) {
       await page.evaluate(lang => {
@@ -61,8 +83,23 @@ const launchChromium = require("./browser-launch.cjs");
       assert.match(await rows.nth(1).innerText(), lang === "en" ? /Hide/ : /資料を隠す/);
       if (process.env.TASK_DOCUMENT_SHOTS) await slot.screenshot({path: "app/guide/" + lang + "/images/task-documents.png"});
     }
+    reader = await launchChromium();
+    const other = await reader.newPage();
+    await other.goto(page.url());
+    await other.evaluate(() => {
+      const t = {id:"MISC-901", title:"Review", status:"doing", project:{name:"Demo",id:"misc"}, kids:[]};
+      TASKS.push(t); BY_ID[t.id] = t;
+      D.packs = [{enabled:true, routes:["docs"]}];
+      openTask(t.id);
+    });
+    const shared = other.locator("[data-ref-path]");
+    await shared.first().waitFor({timeout:6000});
+    assert.equal(await shared.count(), 3);
+    assert.match(await shared.first().innerText(), /固定済み/);
+    assert.match(await shared.nth(1).innerText(), /成果物/);
+    await other.close();
     await page.evaluate(() => { D.packs = []; openTask(testTask); });
     assert.equal(await slot.count(), 0);
     assert.deepEqual(errors, []);
-  } finally { await browser.close(); }
+  } finally { await reader?.close(); await browser.close(); }
 })().catch(e => {console.error(e);process.exitCode=1;});

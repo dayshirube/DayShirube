@@ -5,21 +5,60 @@ export const taskDocuments = (() => {
   const enabled = () => SERVED && D?.packs?.some(p => p.enabled && p.routes?.includes("docs"));
   const documentPath = /\.(?:md|markdown|pdf|docx|pptx|html?|drawio|svg|png|jpe?g|webp|gif|txt|csv)$/i;
   const key = id => "focus-task-documents-v1:" + id;
-  function records(id) {
-    try {
-      const entries = JSON.parse(localStorage.getItem(key(id)) || "[]");
-      return new Map(entries.filter(pair => Array.isArray(pair) && typeof pair[0] === "string" && pair[1] && typeof pair[1] === "object"));
-    } catch { return new Map(); }
+  let history = {}, queue = Promise.resolve();
+  const records = id => new Map(Object.entries(history[id] || {}));
+
+  // Serialize opens and writes in this tab. The server merges only the changed fields.
+  function enqueue(action) {
+    const job = queue.then(action);
+    queue = job.catch(() => toast(tr("保存できませんでした。"), "err"));
+    return queue;
+  }
+  async function sync(action, changes) {
+    const reply = await apiAnswer("/api/task-documents", { action, changes });
+    if (!reply.history || typeof reply.history !== "object") throw new Error("Invalid history");
+    history = reply.history;
+  }
+  function refresh(db) {
+    return enqueue(async () => {
+      try { await sync("list"); }
+      catch {
+        toast(tr("記録を読み込めませんでした"), "err");
+        return;
+      }
+      // Only move entries for known tasks and paths in this workspace.
+      for (const { id } of TASKS) {
+        let raw, pairs;
+        try {
+          raw = localStorage.getItem(key(id));
+          if (!raw) continue;
+          pairs = JSON.parse(raw);
+        } catch { continue; }
+        if (!Array.isArray(pairs)) continue;
+        const changes = [], keep = [];
+        for (const pair of pairs) {
+          if (!Array.isArray(pair) || !db.paths.has(pair[0]) || !pair[1] || typeof pair[1] !== "object") {
+            keep.push(pair);
+            continue;
+          }
+          const patch = pair[1];
+          const valid = Object.keys(patch).length && Object.entries(patch).every(([field, value]) =>
+            field === "state" ? ["", "pin", "hide"].includes(value) :
+              ["made", "read"].includes(field) && Number.isSafeInteger(value) && value >= 0);
+          if (valid) changes.push({ task: id, path: pair[0], patch });
+          else keep.push(pair);
+        }
+        if (!changes.length) continue;
+        for (let i = 0; i < changes.length; i += 500) await sync("import", changes.slice(i, i + 500));
+        if (localStorage.getItem(key(id)) !== raw) continue;
+        if (keep.length) localStorage.setItem(key(id), JSON.stringify(keep));
+        else localStorage.removeItem(key(id));
+      }
+    });
   }
   function change(id, path, patch) {
     if (!enabled() || !BY_ID[id] || !documentPath.test(path) || !path.startsWith("/") || path.includes("/.")) return;
-    const entries = records(id);
-    const value = { ...entries.get(path), ...patch };
-    entries.delete(path);
-    if (value.state || value.read || value.made) entries.set(path, value);
-    const recent = [...entries].filter(([, v]) => !v.state).slice(-100);
-    try { localStorage.setItem(key(id), JSON.stringify([...entries].filter(([, v]) => v.state).concat(recent))); }
-    catch { toast(tr("保存できませんでした。"), "err"); }
+    return enqueue(() => sync("update", [{ task: id, path, patch }]));
   }
 
   // Ambiguous relative names must never select an arbitrary root.
@@ -82,7 +121,9 @@ export const taskDocuments = (() => {
       cached = index(source);
       checked = Date.now();
     }
-    return cached;
+    const db = cached;
+    await refresh(db);
+    return db;
   }
   async function show(t, container) {
     if (!enabled() || !container) return;
@@ -101,11 +142,12 @@ export const taskDocuments = (() => {
       const extra = (list, label) => list.length ? `<details><summary>${esc(tr(label))} (${list.length})</summary>${list.map(row).join("")}</details>` : "";
       container.innerHTML = rows.length ? `<section class="d-sec"><h4>${I.file}${tr("関連資料")}</h4>${visible.slice(0,3).map(row).join("")}${extra(visible.slice(3),"もっと見る")}${extra(hidden,"非表示")}</section>` : "";
     };
-    container.onclick = e => {
+    container.onclick = async e => {
       if (!e.target.closest("[data-doc]")) e.stopPropagation();
       const button = e.target.closest("[data-ref-state]");
       if (!button) return;
-      change(t.id, button.closest("[data-ref-path]").dataset.refPath, { state: button.dataset.refState });
+      button.disabled = true;
+      await change(t.id, button.closest("[data-ref-path]").dataset.refPath, { state: button.dataset.refState });
       paint();
     };
     paint();
