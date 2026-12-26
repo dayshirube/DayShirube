@@ -145,7 +145,7 @@ function openTask(id, keep = false) {
     ${t.status === "waiting" && t.waiting_for ? `<div class="d-sec"><h4>${I.pause}${tr("待っているもの")}</h4><div class="d-wait">${esc(t.waiting_for)}</div></div>` : ""}
     ${t.status === "waiting" ? (() => { const w = waitInfo(t), txt = nudgeText(t);
       return `<div class="d-sec"><h4>${I.chat}${tr("催促")} ${copyBtn(txt, tr("催促の文面をコピーしました"), tr("コピー"))}</h4>
-        <div class="sub" style="font-size:calc(12.5px * var(--fs, 1));margin-bottom:8px">${w?.since ? tr("{0} から待ち（{1}営業日）", { 0: mdw(w.since), 1: w.days }) : tr("待ち始めた日は不明")}${w?.nud ? tr(" ／ 最後の催促 {0}", { 0: mdw(w.nud) }) : tr(" ／ 催促の記録なし")}${w?.nudge ? " ／ <b>催促候補</b>" : ""}</div>
+        <div class="sub" style="font-size:calc(13px * var(--fs, 1));margin-bottom:8px">${w?.since ? tr("{0} から待ち（{1}営業日）", { 0: mdw(w.since), 1: w.days }) : tr("待ち始めた日は不明")}${w?.nud ? tr(" ／ 最後の催促 {0}", { 0: mdw(w.nud) }) : tr(" ／ 催促の記録なし")}${w?.nudge ? " ／ <b>催促候補</b>" : ""}</div>
         <pre class="j-pre">${esc(txt)}</pre>
         ${EDIT ? `<div style="margin-top:8px"><button class="btn sm ${w?.nudge ? "primary" : ""}" data-nudge="${esc(t.id)}">${I.check}${tr("催促した（記録する）")}</button></div>` : ""}</div>`; })() : ""}
     <div class="facts">

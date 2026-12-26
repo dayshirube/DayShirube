@@ -1,5 +1,5 @@
 /* Chat guide card (js/features/chat-guide.js). The light on the screen draws itself (js/core/guide-runner.js). */
-.chat-guide { container-type: inline-size; margin: 10px 0 4px; padding: 12px 14px 10px; border-radius: 14px; background: var(--surface, #fff);
+.chat-guide { container-type: inline-size; margin: 10px 0 4px; padding: 12px 14px 10px; border-radius: 16px; background: var(--surface, #fff);
   border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15, 23, 42, .04); transition: border-color .2s, box-shadow .2s; }
 .chat-guide.is-running { border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   box-shadow: 0 0 0 3px var(--accent-soft); }

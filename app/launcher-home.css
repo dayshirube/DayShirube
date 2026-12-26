@@ -2,7 +2,7 @@
 .lh { display: flex; flex-direction: column; gap: 22px; }
 .lh-tier { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow), inset 0 0 0 1px var(--ring); padding: 18px 20px 20px; }
 .lh-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
-.lh-head h2 { margin: 0; font-size: calc(15px * var(--fs, 1)); }
+.lh-head h2 { margin: 0; font-size: calc(16px * var(--fs, 1)); }
 .lh-head .sub { flex: 1; min-width: 0; }
 .lh-head .btn { align-self: center; }
 
@@ -10,13 +10,13 @@
 .lh-now { background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--surface); }
 .lh-now-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 .lh-now-grid[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
-.lh-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 18px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.lh-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
 .lh-meet { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .lh-why { display: flex; align-items: center; gap: 10px; color: var(--accent); }
 .lh-why > svg { width: 18px; height: 18px; flex: none; }
 .lh-why > span { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--ink); }
-.lh-why b { display: flex; align-items: center; gap: 6px; font-size: calc(13.5px * var(--fs, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lh-why small { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
+.lh-why b { display: flex; align-items: center; gap: 6px; font-size: calc(14px * var(--fs, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lh-why small { color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
 .lh-card .launch { background: var(--surface); }
 .lh-meet .launch { padding: 18px; }
 .lh-meet .launch-ic { width: 46px; height: 46px; }
@@ -39,7 +39,7 @@
 .lh-set-go { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--accent); background: var(--accent-soft); transition: background .15s, color .15s; }
 .lh-set-go svg { width: 15px; height: 15px; }
 .lh-set:not(:disabled):hover .lh-set-go { color: #fff; background: var(--accent); }
-.lh-set-t b { display: flex; align-items: center; gap: 4px; font-size: calc(13.5px * var(--fs, 1)); }
+.lh-set-t b { display: flex; align-items: center; gap: 4px; font-size: calc(14px * var(--fs, 1)); }
 .lh-set-t small { color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); }
 
 /* すべて: 画面幅いっぱいに均等 */
@@ -48,14 +48,14 @@
 .lh-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 button.lh-note { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 button.lh-note:hover { color: var(--ink); }
-.lh-unhide { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border: 1px dashed var(--line); border-radius: 99px; background: none; font: inherit; color: var(--ink-2); cursor: pointer; }
+.lh-unhide { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border: 1px dashed var(--line); border-radius: 999px; background: none; font: inherit; color: var(--ink-2); cursor: pointer; }
 .lh-unhide:hover { color: var(--accent); border-color: var(--accent); }
 .lh-unhide svg { width: 11px; height: 11px; }
 
 .lw-row, .lw-card { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .lw-row > :is(strong,h3), .lw-card > div { flex:1 1 180px; margin:0; overflow-wrap:anywhere; }
-.lw-row > strong { font-size:calc(15px * var(--fs, 1)); }
-.lw-row > strong > small { display:block; margin-top:2px; font-size:calc(12.5px * var(--fs, 1)); font-weight:400; }
+.lw-row > strong { font-size:calc(16px * var(--fs, 1)); }
+.lw-row > strong > small { display:block; margin-top:2px; font-size:calc(13px * var(--fs, 1)); font-weight:400; }
 .lw-card { border-top:1px solid var(--ring); margin-top:12px; padding-top:12px; }
 .lw-card .sub { margin:4px 0; }
 dialog.ask.lw-dialog { width:min(640px,94vw); max-height:90vh; overflow:auto; }

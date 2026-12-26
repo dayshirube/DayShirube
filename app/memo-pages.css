@@ -9,7 +9,7 @@ span.memo-fold { cursor: default; }
 /* 一覧のドラッグ（親を変える） */
 .memo-node.dragging { opacity: .45; }
 .memo-node.memo-drop .memo-item { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
-.memo-drop-top { display: none; margin: 4px 4px 2px; padding: 8px; border-radius: 9px; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); text-align: center; box-shadow: inset 0 0 0 1px var(--line); }
+.memo-drop-top { display: none; margin: 4px 4px 2px; padding: 8px; border-radius: 10px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); text-align: center; box-shadow: inset 0 0 0 1px var(--line); }
 .memo-dragging .memo-drop-top { display: block; }
 .memo-drop-top.memo-drop { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 /* パンくず（タイトルの上） */
@@ -33,7 +33,7 @@ span.memo-fold { cursor: default; }
   width: 38px;
   height: 38px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--ink-3);
 }
 .memo-page-more svg { width: 16px; height: 16px; }
@@ -51,7 +51,7 @@ span.memo-fold { cursor: default; }
 /* 子ページ・このページへのリンク（本文の下） */
 .memo-rel { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .memo-rel h4 { margin: 0 0 4px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
-.memo-rel button { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 0; border-radius: 7px; background: none; color: var(--accent); font: inherit; font-size: calc(13px * var(--fs, 1)); cursor: pointer; }
+.memo-rel button { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 0; border-radius: 6px; background: none; color: var(--accent); font: inherit; font-size: calc(13px * var(--fs, 1)); cursor: pointer; }
 .memo-rel button:hover { background: var(--accent-soft); }
 .memo-rel svg { width: 14px; height: 14px; }
 /* [[リンク]]（書く画面の飾り・読む画面のリンク）。まだ無いページは点線 */

@@ -833,7 +833,7 @@ function docFigDialog(pngs) {
   const dlg = document.createElement("dialog"); dlg.className = "ask fig-dlg";
   dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("図を個別にコピー")}</h3>
     ${closeBtn('value="ok"', { cls: "", escKey: true, submit: true })}</header>
-    <div class="sub" style="font-size:calc(12.5px * var(--fs, 1));line-height:1.7">${tr("貼り付けた本文に図が入らなかった場合は、下から図をコピーし、本文の「（図n）」の位置に貼り付けてください。")}</div>
+    <div class="sub" style="font-size:calc(13px * var(--fs, 1));line-height:1.7">${tr("貼り付けた本文に図が入らなかった場合は、下から図をコピーし、本文の「（図n）」の位置に貼り付けてください。")}</div>
     <div class="fig-list">${pngs.map((g, i) => `<button type="button" class="btn" data-fig="${i}"><img src="${g.dataUrl}" alt=""><span>${tr("図{0} をコピー", { 0: i + 1 })}</span></button>`).join("")}</div></form>`;
   dlg.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-fig]"); if (!b) return;

@@ -6,7 +6,7 @@
 .m-tab-ind { width: calc((100% - 10px) / var(--m-tab-count, 6)); }
 @media (prefers-reduced-motion: reduce) { .m-tab-ind { transition: none; } }
 .m-nav-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 2px 14px; }
-.m-nav-head h1 { margin: 0; font-size: calc(22px * var(--fs, 1)); }
+.m-nav-head h1 { margin: 0; font-size: calc(24px * var(--fs, 1)); }
 .m-nav-section { margin: 0 0 14px; }
 .m-nav-section h2 { margin: 4px 0; font-size: calc(14px * var(--fs, 1)); color: var(--ink-2); }
 .m-nav-row { display: flex; align-items: center; min-height: 48px; gap: 10px; border-bottom: 1px solid var(--line); }
@@ -19,7 +19,7 @@
 .m-nav-row button:disabled { opacity: .4; cursor: default; }
 .m-nav-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px; }
 #m-view.m-pack-view { max-width: none; padding: env(safe-area-inset-top) 0 var(--bottom); }
-.pk-frame-stopped { margin: 16px; padding: 14px 16px; border-radius: 12px; background: var(--critical-soft); color: var(--ink); font-size: calc(14px * var(--fs, 1)); line-height: 1.6; }   /* a pack frame that left its page (core/pack-frame.js) */
+.pk-frame-stopped { margin: 16px; padding: 14px 16px; border-radius: 10px; background: var(--critical-soft); color: var(--ink); font-size: calc(14px * var(--fs, 1)); line-height: 1.6; }   /* a pack frame that left its page (core/pack-frame.js) */
 .m-weblink p { margin: 4px 0 16px; color: var(--ink-2); overflow-wrap: anywhere; }   /* where a pack's web link goes, before it opens (mobile/pack.js) */
 .m-weblink .m-btn { text-decoration: none; }
 .m-pack-frame { display: block; width: 100%; height: calc(100vh - var(--bottom) - env(safe-area-inset-top));
@@ -61,6 +61,6 @@ button.m-settings-link svg, a[data-change-entry] svg { transform: rotate(180deg)
 .m-nav-grip { flex: 0 0 36px; height: 46px; display: grid; place-items: center; cursor: grab; color: var(--ink-3);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .m-nav-grip::before { content: ""; width: 12px; height: 18px; background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 0 / 6px 6px; }
-.m-nav-rows .moving { position: relative; z-index: 1; background: var(--surface); border-radius: 12px; color: var(--accent);
+.m-nav-rows .moving { position: relative; z-index: 1; background: var(--surface); border-radius: 10px; color: var(--accent);
   box-shadow: 0 3px 14px rgb(0 0 0 / .14), inset 0 0 0 1px var(--accent); }
 .moving .m-nav-grip { color: inherit; cursor: grabbing; }

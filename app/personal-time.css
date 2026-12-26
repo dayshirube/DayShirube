@@ -2,7 +2,7 @@
 .personal-date-nav { margin-bottom: 12px; }
 .personal-date-nav .day-strip { margin: 0; gap: 4px; }
 .personal-date-nav .ds-day { padding-inline: 2px; }
-.personal-date-nav .ds-day b { font-size: calc(12.5px * var(--fs, 1)); letter-spacing: -.02em; }
+.personal-date-nav .ds-day b { font-size: calc(13px * var(--fs, 1)); letter-spacing: -.02em; }
 
 /* 見出し（ヒーロー）と1日の帯 */
 .pt-daybar { position: relative; z-index: 1; margin-top: 20px; }
@@ -16,7 +16,7 @@
 .pt-bar-ticks { position: relative; height: 16px; margin-top: 4px; font-size: calc(11px * var(--fs, 1)); color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
 .pt-bar-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .pt-bar-ticks span:first-child { transform: none; }
-.pt-bar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: calc(11.5px * var(--fs, 1)); color: rgba(255,255,255,.85); }
+.pt-bar-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: calc(12px * var(--fs, 1)); color: rgba(255,255,255,.85); }
 .pt-bar-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .pt-bar-legend i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
 .pt-status { margin: 0 0 14px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); }
@@ -30,7 +30,7 @@
 .pt-stat, .day-stats .pt-stat:hover { cursor: default; background: var(--surface); }
 .pt-stats .stat-label { white-space: nowrap; }
 .pt-stats .stat-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pt-meals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); }
+.pt-meals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); }
 
 /* 2列 */
 .pt-grid { align-items: start; }
@@ -66,7 +66,7 @@
 .personal-tl-block {
   --pc: var(--ink-3);
   position: absolute; display: flex; align-items: flex-start; gap: 10px; overflow: clip; padding: 9px 12px;
-  border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, var(--surface)); text-align: left; font-size: calc(13px * var(--fs, 1));
+  border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, var(--surface)); text-align: left; font-size: calc(13px * var(--fs, 1));
   box-shadow: inset 3px 0 0 var(--pc), inset 0 0 0 1px var(--ring);
 }
 .personal-tl-block > * { position: sticky; top: 8px; line-height: 1.35; }   /* the name of a long block stays in view while scrolling */

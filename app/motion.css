@@ -109,8 +109,8 @@ details.motion-opening > :not(summary) { animation: motion-reveal .3s var(--ease
 @keyframes motion-roll-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
 
 /* Toast stack: the previous toast steps back behind the new one (motionToastStack) */
-.toast-ghost { position: fixed; z-index: 89; left: 50%; bottom: var(--toast-bottom, 28px); pointer-events: none; display: flex; gap: 8px; align-items: center;
-  padding: 10px 18px; border-radius: 14px; background: var(--ink); color: var(--page); font-weight: 600; font-size: calc(13px * var(--fs, 1)); box-shadow: var(--shadow-lg);
+.toast-ghost { position: fixed; z-index: 89; left: var(--notice-x, 50%); max-width: var(--notice-max, none); bottom: var(--toast-bottom, 28px); pointer-events: none; display: flex; gap: 8px; align-items: center;
+  padding: 10px 18px; border-radius: 16px; background: var(--ink); color: var(--page); font-weight: 600; font-size: calc(13px * var(--fs, 1)); box-shadow: var(--shadow-lg);
   transform: translate(-50%, calc(var(--d) * -9px)) scale(calc(1 - var(--d) * .06)); opacity: calc(1 - var(--d) * .35);
   transition: transform .45s var(--spring), opacity .3s; animation: toast-step-back .45s var(--spring); }
 .toast-ghost > * { opacity: .55; }

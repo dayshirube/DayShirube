@@ -8,7 +8,7 @@
 .arc-wires path.on { stroke:var(--accent); opacity:.9; stroke-width:2 }
 .arc-lane { position:relative; display:flex; flex-direction:column; gap:10px; justify-content:center; padding-top:28px; min-width:0 }
 .arc-lane>strong { position:absolute; top:0; left:0; color:var(--ink-2); font-size:calc(12px * var(--fs,1)) }
-.arc-node { display:flex; align-items:center; gap:10px; padding:9px; min-height:52px; background:var(--surface); color:var(--ink); text-align:left; border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere; font-size:calc(13px * var(--fs,1)) }
+.arc-node { display:flex; align-items:center; gap:10px; padding:9px; min-height:52px; background:var(--surface); color:var(--ink); text-align:left; border:1px solid var(--line); border-radius:10px; overflow-wrap:anywhere; font-size:calc(13px * var(--fs,1)) }
 .arc-node svg { flex:none; width:22px; height:22px; color:var(--ink-2); stroke:currentColor; stroke-width:1.7; fill:none; stroke-linejoin:round; stroke-linecap:round }
 .arc-node.linked { border-color:color-mix(in srgb,var(--accent) 54%,var(--line)) }
 .arc-node.linked svg,.arc-node[aria-pressed=true] svg { color:var(--accent) }
@@ -30,20 +30,20 @@
  .arc-node svg { width:16px; height:16px }
 }
 
-.arc-player:not(:empty) { padding:12px 14px; margin:0 0 12px; border:1px solid var(--line); border-radius:14px }
+.arc-player:not(:empty) { padding:12px 14px; margin:0 0 12px; border:1px solid var(--line); border-radius:16px }
 .arc-transport,.arc-transport>div,.arc-scale { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between }
 .arc-transport { font-size:calc(13px * var(--fs,1)) }
 .arc-readout,.arc-stream,.arc-scale { font-variant-numeric:tabular-nums }
 .arc-readout { margin-right:6px; color:var(--accent) }
 .arc-scale,.arc-player small { font-size:calc(12px * var(--fs,1)); color:var(--ink-2) }
 .arc-minutes { display:grid; grid-template-columns:repeat(15,minmax(0,1fr)); gap:3px; margin:10px 0 5px }
-.arc-minutes button { display:flex; align-items:flex-end; padding:0; height:40px; border-radius:5px; background:var(--surface-2); overflow:hidden }
+.arc-minutes button { display:flex; align-items:flex-end; padding:0; height:40px; border-radius:6px; background:var(--surface-2); overflow:hidden }
 .arc-minutes button i { width:100%; background:color-mix(in srgb,var(--accent) 50%,var(--surface)); border-radius:4px }
 .arc-minutes button:is([aria-pressed=true],:hover,:focus-visible) { outline:2px solid var(--accent); outline-offset:0 }
 .arc-minutes button[aria-pressed=true] i { background:var(--accent) }
 .arc-node.has-flow { flex-wrap:wrap; row-gap:4px }
 .arc-stream { width:100%; display:flex; align-items:center; gap:6px; color:var(--accent); font-size:calc(12px * var(--fs,1)) }
-.arc-rail { flex:1; position:relative; height:10px; overflow:hidden; background:var(--surface-2); border-radius:8px }
+.arc-rail { flex:1; position:relative; height:10px; overflow:hidden; background:var(--surface-2); border-radius:10px }
 .arc-rail.gap,.arc-minutes .gap { background:repeating-linear-gradient(-45deg,transparent 0 4px,var(--line) 4px 6px) }
 .arc-rail i { position:absolute; inset:0; animation:arc-travel 2s linear infinite }
 .arc-rail i::after { content:""; display:block; height:6px; width:6px; margin-top:2px; border-radius:50%; background:var(--accent) }
@@ -75,7 +75,7 @@
 
 #architecture:not(.impact-mode) :is(.impact-summary,.impact-label),
 .impact-mode :is(.arc-player,.arc-stream),.impact-mode>.op-note { display:none }
-.impact-summary { margin:12px 0; padding:14px; border-radius:14px; border:1px solid var(--line); font-size:calc(14px * var(--fs,1)) }
+.impact-summary { margin:12px 0; padding:14px; border-radius:16px; border:1px solid var(--line); font-size:calc(14px * var(--fs,1)) }
 .impact-summary p { margin:7px 0 }
 .impact-signals { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .impact-mode { --direct:#c17a08; --indirect:#9868df }
@@ -87,12 +87,12 @@
 .impact-mode .arc-wires path.impact-edge { opacity:1; stroke-width:2.6; stroke:var(--direct) }
 .impact-mode .arc-wires path.indirect { stroke:var(--indirect); stroke-dasharray:6 4 }
 .impact-mode .impact-label:not(:empty) { display:inline-block; padding:2px 6px; border-radius:6px; background:var(--surface-2); margin-left:4px; font-size:calc(11px * var(--fs,1)) }
-.impact-group { border-radius:12px; padding:12px; margin:12px 0 }
+.impact-group { border-radius:10px; padding:12px; margin:12px 0 }
 .impact-group div { margin-top:7px }
 .impact-mode .arc-node.has-flow { flex-wrap:nowrap }
 #architecture:not(.cause-mode) :is(.cause-rank,.cause-summary),
 .cause-mode :is(.arc-player,.arc-stream,.arc-node small),.cause-mode>.op-note {display:none}
-.cause-summary {margin:12px 0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere}
+.cause-summary {margin:12px 0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
 .cause-summary small {color:var(--ink-2);margin-right:12px}
 .cause-list {display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .cause-mode .arc-node.suspect {border:2px dashed #9665cf}
@@ -102,10 +102,10 @@
 .cause-mode article p {margin:4px 0 12px;line-height:1.6}
 .cause-mode .arc-detail b {color:var(--accent)}
 .cause-mode .arc-mode .ds-seg {flex-wrap:wrap}
-.propagation:not(:empty) {margin:12px 0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.propagation:not(:empty) {margin:12px 0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
 .wave-controls,.wave-steps {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wave-controls {margin:10px 0}
-.wave-steps button {background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit}
+.wave-steps button {background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font:inherit}
 .wave-steps button[aria-pressed=true] {color:var(--accent);background:var(--accent-soft);border-color:var(--accent)}
 .wave-caption,.wave-steps {font-size:calc(13px * var(--fs,1))}
 .arc-node.wave-current {outline:3px solid var(--accent);outline-offset:2px}

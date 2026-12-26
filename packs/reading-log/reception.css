@@ -5,4 +5,4 @@
 .rl-reception a:hover { text-decoration: underline; }
 .rl-reception a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .rl-reception a > span:last-child { margin-inline-start: .35em; font-weight: 500; }
-.rl-reception-links a { padding: 5px 10px; border-radius: 7px; background: var(--surface); border: 1px solid var(--line); font-size: calc(12px * var(--fs, 1)); }
+.rl-reception-links a { padding: 5px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); font-size: calc(12px * var(--fs, 1)); }

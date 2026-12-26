@@ -45,14 +45,14 @@
 .pn-plane .pn-reporting { stroke:var(--accent); opacity:1; }
 .pn-direction { position:absolute; width:14px; height:14px; background:var(--accent); pointer-events:none; clip-path:polygon(0 0,100% 50%,0 100%,20% 50%); }
 .pn-direction.dim { opacity:.22; }
-.pn-key { color:var(--accent); background:var(--accent-soft); border-radius:8px; padding:4px 9px; margin-inline-end:auto; font-weight:600; }
+.pn-key { color:var(--accent); background:var(--accent-soft); border-radius:10px; padding:4px 9px; margin-inline-end:auto; font-weight:600; }
 
 /* Frames sit behind the interactive lines. Use the same scale as member slots. */
 .pm-tools label.pn-toggle { cursor:pointer; justify-content:flex-start; }
 .pn-toggle input { accent-color:var(--accent); width:16px; height:16px; margin:0; }
 .pn-lane { position:absolute; top:0; bottom:0; padding:min(6px, 4cqw / var(--cols)); pointer-events:none; }
 .pn-lane::before {
-  content:""; position:absolute; inset:min(6px, 4cqw / var(--cols)); border-radius:13px;
+  content:""; position:absolute; inset:min(6px, 4cqw / var(--cols)); border-radius:16px;
   background:color-mix(in srgb, var(--lane) 5%, transparent);
   border:1.5px solid color-mix(in srgb, var(--lane) 45%, transparent);
 }

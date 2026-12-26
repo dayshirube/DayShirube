@@ -8,13 +8,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 1.65;
 }
 .quota-title { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.quota-title span { background: var(--surface-2); padding: 1px 8px; border-radius: 12px; font-size: .9em; }
+.quota-title span { background: var(--surface-2); padding: 1px 8px; border-radius: 10px; font-size: .9em; }
 .quota-card strong { display: block; font-size: 1.4em; margin-top: 6px; }
 .quota-card progress { display: block; width: 100%; height: 12px; margin: 0 0 8px; accent-color: var(--accent); }
 .quota-card.low progress { accent-color: var(--critical); }
@@ -22,7 +22,7 @@
 #chat-routing [data-route-result] {
   background: var(--accent-soft);
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   overflow-wrap: anywhere;
   line-height: 1.65;
 }
@@ -76,7 +76,7 @@
 }
 .ai-eyebrow { font-weight:600; color:var(--ink-2); gap:6px; }
 .ai-eyebrow svg { width:18px; height:18px; color:var(--accent); }
-.ai-name span { background:var(--accent-soft); border-radius:20px; font-size:.88em; padding:4px 10px; }
+.ai-name span { background:var(--accent-soft); border-radius:22px; font-size:.88em; padding:4px 10px; }
 .ai-readings { gap:6px 16px; }
 .ai-readings span { overflow-wrap:anywhere; }
 .ai-forecast { color:var(--ink-2); font-size:.94em; overflow-wrap:anywhere; }
@@ -87,13 +87,13 @@
 .ai-tabs a, .ai-options button { justify-content:center; }
 .ai-details-head { margin:10px 0 16px; }
 .ai-details-head h2 { margin:0; font-size:1.1em; }
-.ai-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:12px; background:var(--surface-2); padding:12px 0; text-align:center; }
+.ai-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:10px; background:var(--surface-2); padding:12px 0; text-align:center; }
 .ai-metrics > div + div { border-inline-start:1px solid var(--line); }
 .ai-metrics strong { display:block; font-size:1.45em; font-variant-numeric:tabular-nums; }
 .ai-performance { padding:4px 0 12px; border-bottom:1px solid var(--line); }
-.ai-performance progress, .quota-card progress { appearance:none; display:block; background:var(--surface-2); border:none; height:7px; width:100%; margin-bottom:8px; border-radius:8px; overflow:hidden; }
+.ai-performance progress, .quota-card progress { appearance:none; display:block; background:var(--surface-2); border:none; height:7px; width:100%; margin-bottom:8px; border-radius:10px; overflow:hidden; }
 :is(.ai-performance,.quota-card) progress::-webkit-progress-bar { background:var(--surface-2); }
-:is(.ai-performance,.quota-card) progress::-webkit-progress-value { background:var(--accent); border-radius:8px; }
+:is(.ai-performance,.quota-card) progress::-webkit-progress-value { background:var(--accent); border-radius:10px; }
 .quota-card.low progress::-webkit-progress-value { background:var(--critical); }
 .ai-report summary { padding-block:9px; }
 @media(max-width:500px) {
@@ -157,7 +157,7 @@
   font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
 .ai-window-name, .ai-balance, .ai-reset { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.ai-window-name span { color:var(--ink-2); font-size:.88em; padding:2px 8px; border-radius:9px; background:var(--surface-2); }
+.ai-window-name span { color:var(--ink-2); font-size:.88em; padding:2px 8px; border-radius:10px; background:var(--surface-2); }
 .ai-balance { flex-wrap:nowrap; gap:12px; }
 .ai-balance strong { min-width:4.2em; font-size:1.24em; text-align:right; }
 .ai-track { flex:1; height:8px; position:relative; border-radius:6px; background:var(--surface-2); }

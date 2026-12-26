@@ -16,19 +16,19 @@
   animation: rel-drift 18s ease-in-out infinite alternate; }
 @keyframes rel-drift { to { transform: translate(4%, 3%) rotate(8deg) scale(1.08); } }
 .rel-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 14px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
-.rel-meta b { color: var(--ink); font-size: calc(17px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
-.rel-hero h1 { margin: 0; font-size: calc(clamp(24px, 4.6cqi, 38px) * var(--fs, 1)); line-height: 1.35; letter-spacing: -.02em; text-wrap: balance; word-break: auto-phrase; }
-.rel-lead { max-width: 40em; margin: 14px 0 0; color: var(--ink-2); font-size: calc(15.5px * var(--fs, 1)); line-height: 1.8; }
+.rel-meta b { color: var(--ink); font-size: calc(18px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.rel-hero h1 { margin: 0; font-size: calc(clamp(24px, 4.6cqi, 36px) * var(--fs, 1)); line-height: 1.35; letter-spacing: -.02em; text-wrap: balance; word-break: auto-phrase; }
+.rel-lead { max-width: 40em; margin: 14px 0 0; color: var(--ink-2); font-size: calc(16px * var(--fs, 1)); line-height: 1.8; }
 .rel-hero .btn { margin-top: 20px; }
-.rel-tag { padding: 2px 9px; border-radius: 99px; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 8%, transparent); font-size: calc(11.5px * var(--fs, 1)); font-style: normal; font-weight: 600; white-space: nowrap; }
+.rel-tag { padding: 2px 9px; border-radius: 999px; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 8%, transparent); font-size: calc(12px * var(--fs, 1)); font-style: normal; font-weight: 600; white-space: nowrap; }
 .rel-tag.new { color: #fff; background: var(--accent); }
 
-.rel-body { max-width: 720px; padding: 0 clamp(20px, 6cqi, 60px) 36px; font-size: calc(15px * var(--fs, 1)); line-height: 1.95; }
+.rel-body { max-width: 720px; padding: 0 clamp(20px, 6cqi, 60px) 36px; font-size: calc(16px * var(--fs, 1)); line-height: 1.95; }
 .rel-body > :first-child { margin-top: 0; }
 .rel-body h2 { margin: 2.1em 0 .5em; padding: 0; border: 0; font-size: calc(20px * var(--fs, 1)); line-height: 1.5; letter-spacing: -.01em; }
 .rel-body li { margin: .35em 0; }
-.rel-body img { display: block; width: 100%; height: auto; margin: 20px 0 26px; border-radius: 14px; box-shadow: 0 0 0 1px var(--ring), 0 18px 44px -22px rgb(0 0 0 / .35); }
-.rel-fold > summary { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 5px 14px; border-radius: 99px; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: calc(13px * var(--fs, 1)); font-weight: 600; line-height: 1.6; list-style: none; cursor: pointer; transition: background .2s, color .2s; }
+.rel-body img { display: block; width: 100%; height: auto; margin: 20px 0 26px; border-radius: 16px; box-shadow: 0 0 0 1px var(--ring), 0 18px 44px -22px rgb(0 0 0 / .35); }
+.rel-fold > summary { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 8px; padding: 5px 14px; border-radius: 999px; color: var(--ink-2); background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: calc(13px * var(--fs, 1)); font-weight: 600; line-height: 1.6; list-style: none; cursor: pointer; transition: background .2s, color .2s; }
 .rel-fold > summary::-webkit-details-marker { display: none; }
 .rel-fold > summary::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; transition: rotate .25s var(--ease), margin .25s var(--ease); }
 .rel-fold[open] > summary::after { margin-top: 3px; rotate: 225deg; }
@@ -45,12 +45,12 @@
 .rel-next:hover svg { transform: translateX(4px); }
 
 .rel-rail { position: sticky; top: 12px; display: grid; gap: 2px; }
-.rel-rail a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 9px 12px; border-radius: 12px; color: var(--ink-2); text-decoration: none; font-size: calc(13.5px * var(--fs, 1)); transition: background .2s; }
+.rel-rail a { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 9px 12px; border-radius: 10px; color: var(--ink-2); text-decoration: none; font-size: calc(14px * var(--fs, 1)); transition: background .2s; }
 .rel-rail a:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .rel-rail a.on { color: var(--ink); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .rel-rail b { font-variant-numeric: tabular-nums; }
-.rel-rail small { flex-basis: 100%; color: var(--ink-2); font-size: calc(11.5px * var(--fs, 1)); }
-.rel-rail .rel-more { justify-content: space-between; font-size: calc(12.5px * var(--fs, 1)); }
+.rel-rail small { flex-basis: 100%; color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
+.rel-rail .rel-more { justify-content: space-between; font-size: calc(13px * var(--fs, 1)); }
 .rel-more svg { width: 14px; height: 14px; }
 .rel-row > span { display: grid; gap: 1px; }
 .rel-row small { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }

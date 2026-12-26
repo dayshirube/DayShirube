@@ -2,7 +2,7 @@
 .pk-plan-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .pk-plan-card {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; align-items: start;
-  padding: 16px 18px; border-radius: 18px; border: 1px solid var(--line); overflow: hidden; isolation: isolate;
+  padding: 16px 18px; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; isolation: isolate;
   background: color-mix(in srgb, var(--surface) 80%, transparent);
 }
 .pk-plan-card.is-owned {
@@ -12,14 +12,14 @@
     color-mix(in srgb, var(--surface) 85%, transparent);
 }
 .pk-plan-ic {
-  position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px;
+  position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px;
   color: #fff; background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 85%, #fff), color-mix(in srgb, var(--accent) 80%, #0b1030));
   box-shadow: inset 0 0 0 1px #ffffff50, 0 10px 22px -12px color-mix(in srgb, var(--accent) 80%, #000);
 }
 .pk-plan-ic svg { width: 24px; height: 24px; }
 .pk-plan-card.is-locked .pk-plan-ic { color: var(--ink-3); background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
-.pk-plan-text h3 { margin: 2px 0 2px; font-size: calc(15px * var(--fs, 1)); }
-.pk-plan-text p { margin: 0; color: var(--ink-2); font-size: calc(12.5px * var(--fs, 1)); line-height: 1.5; word-break: auto-phrase; }
+.pk-plan-text h3 { margin: 2px 0 2px; font-size: calc(16px * var(--fs, 1)); }
+.pk-plan-text p { margin: 0; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.5; word-break: auto-phrase; }
 .pk-plan-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .pk-plan-state { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); font-weight: 650; }
 .pk-plan-card.is-owned .pk-plan-state { color: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
@@ -56,7 +56,7 @@
   box-shadow: inset 0 -6px 12px -8px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 .plan-got-tile {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #fff;
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: #fff;
   background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 85%, #fff), color-mix(in srgb, var(--accent) 80%, #0b1030));
   box-shadow: inset 0 0 0 1px #ffffff50, 0 8px 16px -10px #0b1030;
 }

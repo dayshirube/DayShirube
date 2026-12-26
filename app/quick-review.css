@@ -26,7 +26,7 @@
   gap: 8px;
   padding: 10px;
   background: var(--surface-2);
-  border-radius: 12px;
+  border-radius: 10px;
 }
 .qr-row > div:first-child { flex: 1 1 215px; min-width: 0; overflow-wrap: anywhere; }
 .qr-row small { display: block; color: var(--ink-2); }
@@ -39,7 +39,7 @@
   min-height: 42px;
   padding: 0 10px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--surface);
 }
 .qr-picks input:checked + span, .qr-picks .qr-done {
@@ -54,7 +54,7 @@
   width: 100%;
   padding: 9px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 10px;
   font: inherit;
   font-size: max(16px, 1em);
   color: var(--ink);
@@ -95,7 +95,7 @@ meeting-prep > .prep-bar {
 .prep-dialog .prep-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(180px,100%),1fr)); gap: 8px; }
 .prep-dialog .prep-option {
   padding: 12px; cursor: pointer; text-align: left; background: var(--surface);
-  color: var(--ink); font: inherit; border-radius: 12px; border: 1px solid var(--line);
+  color: var(--ink); font: inherit; border-radius: 10px; border: 1px solid var(--line);
 }
 .prep-option[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .prep-option small, .prep-bar small { display: block; color: var(--ink-2); }
@@ -123,7 +123,7 @@ work-ahead:has(.ahead-found) { display: flex; align-items: center; gap: 8px; fle
   min-width: 0;
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface-2);
   color: var(--ink);
   padding: 10px 14px;
@@ -138,7 +138,7 @@ work-ahead:has(.ahead-found) { display: flex; align-items: center; gap: 8px; fle
 .ahead-dialog .ahead-sources {
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   overflow-wrap: anywhere;
 }
 .ahead-source-title { display: flex; justify-content: space-between; gap: 8px; }
@@ -149,7 +149,7 @@ work-ahead:has(.ahead-found) { display: flex; align-items: center; gap: 8px; fle
   gap: 8px;
   align-items: center;
   padding: 9px 8px;
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
 }
 .ahead-source-options input { accent-color: var(--accent); margin: 0; flex-shrink: 0; }

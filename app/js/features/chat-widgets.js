@@ -290,7 +290,7 @@ function cwTheme(root) {
   return `:root{${root}}
 *{box-sizing:border-box}html,body{margin:0;background:transparent}
 body{font:14px/1.6 var(--font);color:var(--ink);padding:2px}
-h1,h2,h3{margin:0 0 8px;line-height:1.3}h1{font-size:20px}h2{font-size:17px}h3{font-size:15px}
+h1,h2,h3{margin:0 0 8px;line-height:1.3}h1{font-size:20px}h2{font-size:18px}h3{font-size:16px}
 p{margin:0 0 8px}.sub{color:var(--ink-3);font-size:12px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}

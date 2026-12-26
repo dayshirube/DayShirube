@@ -28,14 +28,14 @@
   .hero-main { gap: 14px; margin-top: 12px; }
   .view[data-route="today"] .hero .eyebrow,
   .view[data-route="today"] .clock small { display: none; }
-  .view[data-route="today"] .hero h1 { grid-area: 1 / 1; font-size: calc(23px * var(--fs, 1)); margin: 0; }
+  .view[data-route="today"] .hero h1 { grid-area: 1 / 1; font-size: calc(24px * var(--fs, 1)); margin: 0; }
   .view[data-route="today"] .has-now h1 { font-size: calc(16px * var(--fs, 1)); }
   .view[data-route="today"] .has-now .clock { font-size: calc(16px * var(--fs, 1)); }
   .view[data-route="today"] .has-now .hero-tags { gap: 2px 12px; }
   .view[data-route="today"] .has-now .hero-tag { padding: 0; }
   .view[data-route="today"] .clock { grid-area: 1 / 2; font-size: calc(24px * var(--fs, 1)); }
   .view[data-route="today"] .hero-tags { grid-column: 1 / -1; gap: 4px; margin-top: 4px; }
-  .view[data-route="today"] .hero-tag { padding: 3px 7px; gap: 4px; font-size: calc(11.5px * var(--fs, 1)); }
+  .view[data-route="today"] .hero-tag { padding: 3px 7px; gap: 4px; font-size: calc(12px * var(--fs, 1)); }
   .view[data-route="today"] .hero-kind { margin-left: 5px; padding: 2px 6px; }
   .view[data-route="today"] .goals { gap: 4px; margin-top: 8px; }
   .view[data-route="today"] .goals li { gap: 8px; }
@@ -46,10 +46,10 @@
   .view[data-route="today"] .stats:not(.day-stats) { gap: 6px; margin-bottom: 12px; }
   .view[data-route="today"] .stat { padding: 8px 10px; }
   .view[data-route="today"] .stat-label svg { flex: none; }
-  .view[data-route="today"] .stat-value { font-size: calc(22px * var(--fs, 1)); }
+  .view[data-route="today"] .stat-value { font-size: calc(24px * var(--fs, 1)); }
 
-  .now-title { font-size: calc(21px * var(--fs, 1)); }
-  .k-free .now-title { font-size: calc(17px * var(--fs, 1)); }
+  .now-title { font-size: calc(20px * var(--fs, 1)); }
+  .k-free .now-title { font-size: calc(18px * var(--fs, 1)); }
   .now-act span { min-width: 0; overflow-wrap: anywhere; }
   .now-acts > .btn { min-height: 40px; }
   .now-acts > .more-btn-open { width: 40px; height: 40px; }
@@ -62,10 +62,10 @@
   }
   .view[data-route="today"] .ds-days { display: flex; gap: 2px; }
   .view[data-route="today"] .ds-day {
-    align-content: center; flex: 1 1 0; min-height: 44px; padding: 2px 0; border-radius: 8px;
+    align-content: center; flex: 1 1 0; min-height: 44px; padding: 2px 0; border-radius: 10px;
     overflow-wrap: anywhere;
   }
-  .view[data-route="today"] .ds-day b { font-size: calc(11.5px * var(--fs, 1)); line-height: 1.15; white-space: normal; }
+  .view[data-route="today"] .ds-day b { font-size: calc(12px * var(--fs, 1)); line-height: 1.15; white-space: normal; }
   .view[data-route="today"] .ds-day small { display: block; margin: 0; font-size: calc(10px * var(--fs, 1)); }
   .view[data-route="today"] .ds-day span { font-size: calc(10px * var(--fs, 1)); line-height: 1.2; }
   .view[data-route="today"] .day-strip > .icon-btn { width: 24px; height: 44px; }
@@ -78,7 +78,7 @@
   .tl-actual-heading-short { display: inline; }
   .view[data-route="today"] .tl-hour span { right: calc(100% + 4px); }
   .view[data-route="today"] .tl-now { left: -1px; }
-  .view[data-route="today"] .tl-now > span { padding: 1px 2px; font-size: calc(10.5px * var(--fs, 1)); letter-spacing: -.02em; }
+  .view[data-route="today"] .tl-now > span { padding: 1px 2px; font-size: calc(11px * var(--fs, 1)); letter-spacing: -.02em; }
   .view[data-route="today"] .tl-scroll,
   .view[data-route="today"] .personal-tl-scroll { max-height: min(520px, 55svh); overscroll-behavior-y: auto; }
   .view[data-route="today"] .tl-block.short { gap: 4px; }
@@ -94,7 +94,7 @@
   .view[data-route="today"] .tl-hour span { white-space: nowrap; }
   .personal-tl-time { font-size: calc(10px * var(--fs, 1)); }
   .personal-tl-block.short { gap: 0; padding-block: 0; justify-content: center; align-items: flex-start; line-height: 1; font-size: calc(10px * var(--fs, 1)); }
-  .personal-tl-block.short .personal-tl-time { font-size: calc(9px * var(--fs, 1)); }
+  .personal-tl-block.short .personal-tl-time { font-size: calc(10px * var(--fs, 1)); }
 }
 
 /* 勤務枠のドラッグ操作を案内する文は、マウスで使うときに表示する。 */

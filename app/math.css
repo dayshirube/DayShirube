@@ -3,10 +3,10 @@
 .md-math-block > .katex-display { margin: 0; padding: 2px 0; }
 .md-math-raw { font-family: var(--mono, ui-monospace, monospace); font-size: .92em; white-space: pre-wrap; }
 /* A formula block in the memo editor: double-click or the pen to edit */
-.toastui-editor-custom-block .toastui-editor-custom-block-view:hover { border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); cursor: pointer; }
+.toastui-editor-custom-block .toastui-editor-custom-block-view:hover { border-radius: 10px; background: color-mix(in srgb, var(--accent) 6%, transparent); cursor: pointer; }
 .toastui-editor-custom-block:hover .toastui-editor-custom-block-view .tool { display: block; }
-.toastui-editor-custom-block.ProseMirror-selectednode .toastui-editor-custom-block-view { border-color: var(--accent); border-radius: 8px; }
-.toastui-editor-custom-block .toastui-editor-custom-block-editor { padding: 8px 12px; border: 1px solid var(--accent); border-radius: 8px; background: transparent; color: var(--ink); font-family: var(--mono, ui-monospace, monospace); }
+.toastui-editor-custom-block.ProseMirror-selectednode .toastui-editor-custom-block-view { border-color: var(--accent); border-radius: 10px; }
+.toastui-editor-custom-block .toastui-editor-custom-block-editor { padding: 8px 12px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--ink); font-family: var(--mono, ui-monospace, monospace); }
 /* A formula in a sentence of the editor (mathEditPlugin): the source is hidden until the cursor reaches it */
 .toastui-editor-contents .md-math-src { display: none; }
 .toastui-editor-contents .md-math-edit { padding: 0 1px; border-radius: 4px; cursor: text; }

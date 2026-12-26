@@ -33,7 +33,7 @@ dialog.rl-editor {
 .rl-ed-form > header > div, .rl-ed-icon { display: inline-flex; align-items: center; }
 .rl-ed-form > header > div { gap: 9px; }
 .rl-ed-form > header > div > .rl-ed-icon { color: var(--ink-2); }
-.rl-ed-form > header h2 { margin: 0; font-size: calc(17px * var(--fs, 1)); font-weight: 700; letter-spacing: -.025em; }
+.rl-ed-form > header h2 { margin: 0; font-size: calc(18px * var(--fs, 1)); font-weight: 700; letter-spacing: -.025em; }
 .rl-ed-form > header h2:focus { outline: 0; }
 .rl-ed-form > footer { justify-content: flex-end; border-top: 1px solid var(--line); }
 .rl-ed-form > footer button { min-height: 38px; justify-content: center; }
@@ -127,7 +127,7 @@ dialog.rl-editor {
 .rl-ed-book > div:last-child { min-width: 0; }
 .rl-ed-book h3 {
   margin: 6px 0 2px;
-  font-size: clamp(20px, 4vw, 27px);
+  font-size: clamp(20px, 4vw, 28px);
   letter-spacing: -.035em;
   line-height: 1.45;
   text-wrap: pretty;
@@ -137,7 +137,7 @@ dialog.rl-editor {
   display: inline-flex;
   padding: 1px 8px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   font-size: calc(11px * var(--fs, 1));
   font-weight: 650;
   color: var(--ink-2);
@@ -157,12 +157,12 @@ dialog.rl-editor {
   accent-color: var(--accent);
   appearance: none;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--surface-2);
   overflow: hidden;
 }
 .rl-ed-progress progress::-webkit-progress-bar { background: var(--surface-2); }
-.rl-ed-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
+.rl-ed-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; }
 .rl-ed-progress progress::-moz-progress-bar { background: var(--accent); }
 .rl-ed-mark, .rl-ed-reflection {
   padding: 14px 16px;
@@ -193,7 +193,7 @@ dialog.rl-editor {
   min-height: 30px;
   margin-top: 3px;
   padding: 0 3px;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--ink-2);
   font-size: calc(12px * var(--fs, 1));
 }
@@ -215,7 +215,7 @@ dialog.rl-editor {
 .rl-ed-log-end label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: calc(13px * var(--fs, 1)); }
 .rl-ed-log-end input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); }
 .rl-ed-log-end small { color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); }
-.rl-ed-goal legend { margin-bottom: 14px; font-size: calc(15px * var(--fs, 1)); }
+.rl-ed-goal legend { margin-bottom: 14px; font-size: calc(16px * var(--fs, 1)); }
 .rl-ed-goal > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .rl-ed-goal label > span { flex-direction: column; gap: 0; padding: 5px 0; font-size: calc(18px * var(--fs, 1)); font-weight: 650; }
 .rl-ed-goal small { font-weight: 400; font-size: calc(11px * var(--fs, 1)); }

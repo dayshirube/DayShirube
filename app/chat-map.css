@@ -1,7 +1,7 @@
 /* DayShirube — チャットの地図（app/js/features/chat-map.js） */
 .cmap { display: grid; gap: 8px; }
 .cmap-title { font-weight: 600; }
-.cmap-box { height: 320px; border-radius: 8px; border: 1px solid var(--line); overflow: hidden; display: grid; place-items: center; z-index: 0; }
+.cmap-box { height: 320px; border-radius: 10px; border: 1px solid var(--line); overflow: hidden; display: grid; place-items: center; z-index: 0; }
 .cmap-box.leaflet-container { display: block; }
 .cmap-box.big { height: 560px; }
 .cmap-pin span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font: 600 calc(12px * var(--fs, 1))/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); box-sizing: border-box; }

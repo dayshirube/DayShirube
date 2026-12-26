@@ -54,7 +54,7 @@
 .effect-vote strong { overflow-wrap: anywhere; }
 .chat-feedback.ds-card {
   flex: none; align-self: flex-start; width: fit-content; max-width: min(100%, 680px);
-  border: 0; padding: 0; margin: 0; border-radius: 12px;
+  border: 0; padding: 0; margin: 0; border-radius: 10px;
 }
 .chat-feedback[open] { width: 100%; }
 .chat-feedback.ds-group > summary {
@@ -96,7 +96,7 @@
 .effect-head { color: var(--ink-2); background: var(--surface-2); }
 .effect-row[open] > summary, .effect-row > summary:hover { background: var(--accent-soft); color: var(--ink); }
 .effect-row + .effect-row { border-top: 1px solid var(--line); }
-.effect-row:last-child:not([open]) > summary { border-radius: 0 0 14px 14px; }
+.effect-row:last-child:not([open]) > summary { border-radius: 0 0 16px 16px; }
 .effect-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px 32px; padding: 16px 22px; overflow-wrap: anywhere; }
 .effect-body h3 { margin: 0 0 8px; font-size: 14px; }
 .effect-body p { margin: 0 0 8px; }

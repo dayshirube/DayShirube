@@ -1,7 +1,7 @@
 /* Places a reply points at (js/features/screen-point.js): numbered buttons in the reply, rings on the screen */
 .chat-point { display:inline; padding:0 1px; border:0; background:none; color:var(--accent); font:inherit; font-weight:600; text-align:inherit;
   text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; cursor:pointer; }
-.chat-point::before, .screen-point i::before { content:attr(data-n); display:inline-grid; place-items:center; border-radius:99px;
+.chat-point::before, .screen-point i::before { content:attr(data-n); display:inline-grid; place-items:center; border-radius:999px;
   background:var(--accent); color:var(--on-accent, #fff); font-weight:700; font-style:normal; line-height:1; text-decoration:none; }
 .chat-point::before { width:1.45em; height:1.45em; margin-right:.35em; font-size:.74em; vertical-align:.12em; }
 .chat-point:hover { text-decoration-thickness:2px; }

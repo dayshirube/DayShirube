@@ -43,7 +43,7 @@
   .topbar-dock[data-mac-fullscreen]:hover::before { background: var(--accent); opacity: 1; }
   .topbar-dock[data-mac-fullscreen] > .topbar {
     top: var(--mac-chrome); margin-inline: 12px; padding: 10px 16px;
-    border: 1px solid var(--ring); border-radius: 14px; background: var(--surface);
+    border: 1px solid var(--ring); border-radius: 16px; background: var(--surface);
   }
   :root[data-screen-columns] .topbar-dock[data-mac-fullscreen] > .topbar { top: max(56px, var(--mac-chrome)); }
   .topbar-dock[data-mac-fullscreen].crossing:not(.dismissed) > .topbar { opacity: 1; pointer-events: auto; }

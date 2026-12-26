@@ -17,5 +17,5 @@
 .tr-place-map summary{color:var(--tr-green);cursor:pointer;font-size:calc(13px * var(--fs, 1));font-weight:650}
 .tr-place-map summary svg{margin:0 5px}
 .tr-place-map .cmap-box{height:clamp(160px,27vh,240px);margin-top:9px}
-.tr-place-offline{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 8px;margin:9px 0;padding:14px;border-radius:8px;background:var(--tr-tint);color:var(--tr-green);font-size:calc(12px * var(--fs, 1))}
+.tr-place-offline{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 8px;margin:9px 0;padding:14px;border-radius:10px;background:var(--tr-tint);color:var(--tr-green);font-size:calc(12px * var(--fs, 1))}
 .tr-place-offline svg{grid-row:span 2}.tr-place-offline span{color:var(--tr-muted)}

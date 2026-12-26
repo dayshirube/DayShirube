@@ -1,10 +1,10 @@
 #usageConsent { width: min(492px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 #usageConsent form { grid-template-columns: minmax(0,1fr); gap: 16px; padding: clamp(18px, 4vw, 26px); }
-#usageConsent h3 { font-size: calc(19px * var(--fs,1)); line-height: 1.45; text-wrap: balance; }
+#usageConsent h3 { font-size: calc(20px * var(--fs,1)); line-height: 1.45; text-wrap: balance; }
 #usageConsent .usage-label { display: flex; align-items: center; gap: 10px; font-size: calc(13px * var(--fs,1)); color: var(--ink-2); font-weight: 600; }
-#usageConsent .usage-label svg { box-sizing: border-box; padding: 7px; width: 36px; height: 36px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
+#usageConsent .usage-label svg { box-sizing: border-box; padding: 7px; width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
 #usageConsent p, #usageConsent ul { margin: 0; line-height: 1.6; font-size: calc(13px * var(--fs,1)); color: var(--ink-2); }
-#usageConsent ul { list-style: none; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); }
+#usageConsent ul { list-style: none; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); }
 #usageConsent li + li { margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line); }
 #usageConsent strong { display: block; color: var(--ink); margin-bottom: 2px; }
 #usageConsent summary { font-size: calc(13px * var(--fs,1)); cursor: pointer; font-weight: 600; }
@@ -20,7 +20,7 @@
 
 #usageAudience { width: min(468px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
 #usageAudience form { gap: 12px; grid-template-columns: minmax(0,1fr); }
-#usageAudience label { cursor: pointer; display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+#usageAudience label { cursor: pointer; display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 #usageAudience label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
 #usageAudience input { width: 16px; height: 16px; flex: none; accent-color: var(--accent); margin: 3px 0; }
 #usageAudience strong { display: block; color: var(--ink); margin-bottom: 3px; }

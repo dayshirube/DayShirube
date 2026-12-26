@@ -17,9 +17,9 @@ dialog.ask.ot-dlg { width: min(720px, calc(100vw - 32px)); }
 .ot-list { display: grid; gap: 6px; }
 .ot-group { display: flex; align-items: center; gap: 6px; font-size: calc(12px * var(--fs, 1)); font-weight: 700; color: var(--ink-2); margin-top: 6px; }
 .ot-group small { font-weight: 600; color: var(--ink-3); }
-.ot-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.ot-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); }
 .ot-main { flex: 1 1 260px; min-width: 0; }
-.ot-title { font-size: calc(13.5px * var(--fs, 1)); color: var(--ink); overflow-wrap: anywhere; }
+.ot-title { font-size: calc(14px * var(--fs, 1)); color: var(--ink); overflow-wrap: anywhere; }
 .ot-title b { font-weight: 600; margin-right: 6px; color: var(--ink-3); font-size: .9em; }
 .ot-why { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
 .ot-tag { display: inline-flex; align-items: center; gap: 4px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }

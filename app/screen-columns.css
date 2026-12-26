@@ -31,7 +31,7 @@
   min-width: 0;
   overflow: visible;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--surface);
 }
 :root[data-screen-columns] .screen-column-main { position: relative; container: primary-column / size; }
@@ -46,7 +46,7 @@
 .screen-columns-bar button { padding: 4px 8px; }
 .screen-column-grip {
   display: grid; place-items: center; flex: none; width: 24px; height: 30px;
-  margin-inline: -6px -4px; border-radius: 7px; color: var(--ink-3); cursor: grab; touch-action: none;
+  margin-inline: -6px -4px; border-radius: 6px; color: var(--ink-3); cursor: grab; touch-action: none;
 }
 .screen-column-grip svg { width: 19px; height: 19px; stroke-width: 3.5; }
 .screen-column-grip:is(:hover, :focus-visible, .dragging) { color: var(--accent); background: var(--accent-soft); }

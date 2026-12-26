@@ -10,7 +10,7 @@
 /* While the browser confirms the number */
 .start-account-code {
   display: grid; justify-items: center; gap: 4px; width: 100%; box-sizing: border-box;
-  padding: 16px 12px 14px; border-radius: 14px;
+  padding: 16px 12px 14px; border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
   background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 75%),
     color-mix(in srgb, var(--surface) 70%, transparent);
@@ -18,10 +18,10 @@
 .start-account-label { font-size: calc(12px * var(--fs, 1)); font-weight: 650; letter-spacing: .04em; color: var(--accent); }
 .start-account-num { display: inline-flex; align-items: center; gap: 6px; }
 .start-account-num code {
-  font: 650 calc(32px * var(--fs, 1))/1.15 ui-monospace, "SF Mono", Menlo, monospace;
+  font: 650 calc(28px * var(--fs, 1))/1.15 ui-monospace, "SF Mono", Menlo, monospace;
   letter-spacing: .14em; font-variant-numeric: tabular-nums; color: var(--ink); background: none; padding: 0;
 }
-.start-account-code small { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
+.start-account-code small { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 .start-account-wait {
   display: flex; align-items: flex-start; justify-content: center; gap: 8px; margin: 0;
   font-size: calc(13px * var(--fs, 1)); line-height: 1.5; color: var(--ink-2); text-wrap: balance;

@@ -18,9 +18,9 @@
 .wdc-button, .wdc-detail-class, .wdc-upload-controls { display: flex; align-items: center; }
 .wdc-tools { justify-content: space-between; gap: 12px; }
 .wdc-title { gap: 12px; align-items: baseline; }
-.wdc-title h2 { margin: 0; font-size: clamp(19px, 2.1vw, 25px); line-height: 1.3; font-weight: 650; letter-spacing: -.045em; }
+.wdc-title h2 { margin: 0; font-size: clamp(20px, 2.1vw, 24px); line-height: 1.3; font-weight: 650; letter-spacing: -.045em; }
 .wdc-title > span { white-space: nowrap; color: var(--wdc-muted); font-size: calc(12px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
-.wdc-search { width: min(237px, 40%); gap: 9px; height: 35px; padding: 0 12px; border: 1px solid var(--wdc-rule); border-radius: 7px; background: var(--wdc-paper); color: var(--wdc-muted); }
+.wdc-search { width: min(237px, 40%); gap: 9px; height: 35px; padding: 0 12px; border: 1px solid var(--wdc-rule); border-radius: 6px; background: var(--wdc-paper); color: var(--wdc-muted); }
 .wdc-search svg, .wdc-sort svg { flex: 0 0 auto; }
 .wdc-search input { padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; width: 100%; min-width: 0; height: 100%; font-size: calc(12px * var(--fs, 1)); outline: none; }
 .wdc-search:focus-within { outline: 2px solid var(--wdc-olive); outline-offset: 1px; }
@@ -36,9 +36,9 @@
 .wdc-sort option, .wdc-field select option { color: var(--ink); background: var(--surface); }
 .wdc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 15px; }
 .wdc-card { position: relative; min-width: 0; }
-.wdc-card .wdc-item { display: block; width: 100%; border: 0; padding: 0; background: transparent; text-align: left; border-radius: 9px; }
+.wdc-card .wdc-item { display: block; width: 100%; border: 0; padding: 0; background: transparent; text-align: left; border-radius: 10px; }
 .wdc-picture { display: grid; place-items: center; position: relative; width: 100%; height: 100%; overflow: hidden; background: #efede6; }
-.wdc-item .wdc-picture { aspect-ratio: 1; height: auto; border-radius: 9px; box-shadow: inset 0 0 0 1px #00000005; }
+.wdc-item .wdc-picture { aspect-ratio: 1; height: auto; border-radius: 10px; box-shadow: inset 0 0 0 1px #00000005; }
 .wdc-sample-picture { background: #e5e1db; }
 .wdc-picture > img { display: block; object-fit: contain; width: 100%; height: 100%; max-height: 100%; min-height: 0; position: absolute; inset: 0; }
 .wdc-item .wdc-picture > img { transition: transform .28s ease; }
@@ -52,7 +52,7 @@
 .wdc-caption strong { display: block; font-size: calc(14px * var(--fs, 1)); font-weight: 650; letter-spacing: -.015em; overflow-wrap: anywhere; line-height: 1.45; }
 .wdc-card .wdc-try { display: grid; place-items: center; position: absolute; top: 8px; right: 8px; border-radius: 50%; padding: 0; width: 31px; height: 31px; background: rgba(255,255,252,.94); border: 1px solid #383b3024; color: #3f4636; transition: background .15s, color .15s; }
 .wdc-card .wdc-try:hover { color: white; background: #505c44; }
-.wdc-catalog .wdc-button, .wdc-dialog .wdc-button { display: inline-flex; justify-content: center; gap: 6px; min-height: 35px; padding: 7px 13px; border: 1px solid var(--wdc-rule); border-radius: 7px; color: inherit; background: var(--wdc-paper); font-size: calc(12.5px * var(--fs, 1)); font-weight: 600; line-height: 1.35; text-align: center; }
+.wdc-catalog .wdc-button, .wdc-dialog .wdc-button { display: inline-flex; justify-content: center; gap: 6px; min-height: 35px; padding: 7px 13px; border: 1px solid var(--wdc-rule); border-radius: 6px; color: inherit; background: var(--wdc-paper); font-size: calc(13px * var(--fs, 1)); font-weight: 600; line-height: 1.35; text-align: center; }
 .wdc-catalog .wdc-button:hover, .wdc-dialog .wdc-button:hover { border-color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .wdc-button svg { flex: none; }
 .wdc-catalog .wdc-more { margin: 16px auto 0; display: flex; }
@@ -74,7 +74,7 @@
 .wdc-detail-text { min-width: 0; padding-top: 4px; }
 .wdc-detail-class { margin: 0 0 8px; }
 .wdc-detail-class > span { opacity: .55; }
-.wdc-detail-text h3 { font-size: clamp(20px, 3vw, 29px); letter-spacing: -.05em; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
+.wdc-detail-text h3 { font-size: clamp(20px, 3vw, 28px); letter-spacing: -.05em; line-height: 1.35; margin: 0; overflow-wrap: anywhere; }
 .wdc-description { margin: 19px 0 0; }
 .wdc-description > div { display: grid; grid-template-columns: minmax(72px, .75fr) minmax(0, 1fr); align-items: baseline; padding: 8px 0; border-top: 1px solid var(--wdc-rule); gap: 8px; }
 .wdc-description dt, .wdc-unset { color: var(--wdc-muted); font-size: calc(11px * var(--fs, 1)); }
@@ -105,12 +105,12 @@
 .wdc-field > span, .wdc-edit-fields legend { font-size: calc(12px * var(--fs, 1)); font-weight: 600; color: var(--wdc-muted); }
 .wdc-edit-fields fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .wdc-edit-fields legend { padding: 0; margin-bottom: 5px; }
-.wdc-field input, .wdc-field select, .wdc-field textarea { font-size: calc(14px * var(--fs, 1)); background: var(--wdc-field); color: inherit; border: 1px solid var(--wdc-rule); border-radius: 7px; padding: 7px 9px; width: 100%; min-width: 0; }
+.wdc-field input, .wdc-field select, .wdc-field textarea { font-size: calc(14px * var(--fs, 1)); background: var(--wdc-field); color: inherit; border: 1px solid var(--wdc-rule); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0; }
 .wdc-field input, .wdc-field select { min-height: 35px; }
 .wdc-field textarea { resize: vertical; }
 .wdc-status label { display: inline-block; position: relative; cursor: pointer; }
 .wdc-status input { position: absolute; opacity: 0; }
-.wdc-status label span { display: inline-block; border: 1px solid var(--wdc-rule); border-radius: 7px; padding: 6px 12px; font-size: calc(12px * var(--fs, 1)); margin-right: 3px; }
+.wdc-status label span { display: inline-block; border: 1px solid var(--wdc-rule); border-radius: 6px; padding: 6px 12px; font-size: calc(12px * var(--fs, 1)); margin-right: 3px; }
 .wdc-status input:checked + span { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .wdc-status input:focus-visible + span { outline: 2px solid var(--wdc-olive); outline-offset: 2px; }
 .wdc-colors > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -139,7 +139,7 @@
   .wdc-card .wdc-try { top: 5px; right: 5px; }
 }
 @media (max-width: 650px) {
-  .wdc-dialog { border-radius: 12px; }
+  .wdc-dialog { border-radius: 10px; }
   .wdc-detail-grid, .wdc-edit-grid { grid-template-columns: minmax(0,1fr); gap: 15px; padding: 15px; }
   .wdc-image-field { position: static; }
   .wdc-detail-photo .wdc-picture, .wdc-edit-photo .wdc-picture { height: min(26dvh,200px); aspect-ratio: auto; }

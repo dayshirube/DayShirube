@@ -1,13 +1,13 @@
 /* Getting started: wish toggles (AI and phone steps) and the last step (start-buy.js) */
 .start-wish {
   display: flex; align-items: flex-start; gap: 12px; width: 100%; box-sizing: border-box; padding: 12px 14px;
-  border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent);
   color: var(--ink); text-align: start; cursor: pointer; transition: border-color .2s, background .2s;
 }
 .start-wish:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .start-wish.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .start-wish-box {
-  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 7px;
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 6px;
   border: 1.5px solid color-mix(in srgb, var(--ink-3) 70%, transparent); color: transparent; transition: background .2s, border-color .2s, color .2s;
 }
 .start-wish-box svg { width: 14px; height: 14px; stroke-width: 3; }
