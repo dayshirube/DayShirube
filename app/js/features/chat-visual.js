@@ -491,7 +491,8 @@ const chatVisual = (() => {
       const current = i === tab.revision;
       return `<div class="visual-revision" role="group" aria-label="${esc(versionLabel(i))}" ${current ? 'aria-current="true"' : ""}>
         <span aria-hidden="true" class="visual-node${graph.route.has(i) ? " on-route" : ""}" style="left:${graph.x[i]}px"></span>
-        <div class="visual-preview" data-preview-index="${i}"></div>
+        <button type="button" class="visual-preview" data-preview-index="${i}" aria-haspopup="dialog"
+          aria-label="${esc(tr("拡大") + " · " + versionLabel(i))}"></button>
         <div class="visual-lineage"><b data-version-label="${i}">${esc(versionTitle(tab, i))}</b>
           <small>${esc(i === 0 ? tr("初版") : tr("第{0}版から変更", { 0: v.parent + 1 }))}</small>
           <span class="visual-reason">${esc(v.changeReason || "")}</span></div>
@@ -522,8 +523,12 @@ const chatVisual = (() => {
     box.onclick = e => {
       const button = e.target.closest("button");
       if (!button) return;
-      const {versionCompare, versionRestore, versionEdit} = button.dataset;
-      if (versionEdit != null) {
+      const {previewIndex, versionCompare, versionRestore, versionEdit} = button.dataset;
+      if (previewIndex != null) {
+        const i = Number(previewIndex);
+        const version = tab.versions[i];
+        chatVisualZoom(button, i === tab.revision ? tab : version, versionTitle(tab, i), version.changeReason);
+      } else if (versionEdit != null) {
         editVersion(root, tab, Number(versionEdit), button);
       } else if (versionCompare != null) {
         const index = Number(versionCompare);

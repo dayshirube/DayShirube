@@ -19,3 +19,27 @@
   .visual-sample-row span:first-child:nth-last-child(3) { flex: 1; }
   .visual-sample-row span:nth-child(2):not(:last-child) { display: none; }
 }
+
+.visual-preview .visual-sample-row { padding: 0; }
+button.visual-preview { padding: 0; cursor: zoom-in; text-align: start; }
+button.visual-preview:is(:hover, :focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+dialog.visual-zoom { width: min(820px, 92vw); max-height: 86vh; margin: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink); padding: 0; box-shadow: 0 18px 65px rgb(0 0 0 / 20%); overflow: hidden; overflow-wrap: anywhere; }
+.visual-zoom[open] { display: flex; flex-direction: column; }
+.visual-zoom::backdrop { background: rgb(10 15 25 / 36%); backdrop-filter: blur(3px); }
+.visual-zoom header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 14px; }
+.visual-zoom header small { color: var(--accent); font-size: 13px; font-weight: 600; }
+.visual-zoom h2 { margin: 4px 0 0; font-size: 21px; line-height: 1.35; }
+.visual-zoom-scroll { overflow: auto; padding: 0 24px 24px; overscroll-behavior: contain; }
+.visual-zoom-scroll p { margin: 0 0 16px; color: var(--ink-2); white-space: pre-wrap; }
+.visual-zoom-content { border: 1px solid var(--line); border-radius: 10px; font-size: 16px; line-height: 1.6; font-variant-numeric: tabular-nums; overflow: clip; width: max-content; min-width: 100%; }
+.visual-zoom-content:not(:has(table)) { width: 100%; }
+.visual-zoom-content > :is(img, svg) { display: block; width: 100%; height: auto; object-fit: contain; }
+.visual-zoom-content > span { display: block; padding: 12px 16px; white-space: pre-line; }
+.visual-zoom-content > span:empty { display: none; }
+.visual-zoom-content > span + span { border-top: 1px solid var(--line); }
+.visual-zoom-content .visual-sample-values { background: var(--accent-soft); color: var(--accent); }
+.visual-zoom-content table { width: 100%; border-spacing: 0; }
+.visual-zoom-content :is(th, td) { text-align: start; padding: 12px 16px; max-width: 38vw; white-space: pre-wrap; }
+.visual-zoom-content th { position: sticky; top: 0; color: var(--ink-2); background: var(--surface-2); font-size: 14px; }
+.visual-zoom-content td { border-top: 1px solid var(--line); }
+.visual-zoom-content :is(th, td) + :is(th, td) { text-align: end; }

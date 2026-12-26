@@ -192,11 +192,23 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await tabs.count(),8);
     const historyToggle = tab.locator(".visual-history summary");
     const preview = i => tab.locator(`[data-preview-index="${i}"]`);
+    const zoom = page.locator("dialog.visual-zoom");
+    const zoomBody = zoom.locator(".visual-zoom-content");
+    async function closeZoom(key = false) {
+      if (key) await page.keyboard.press("Escape");
+      else await zoom.getByRole("button",{name:L("閉じる","Close")}).click();
+      await zoom.waitFor({state:"detached"});
+    }
     await historyToggle.click();
     await preview(1).locator(".visual-sample-values").waitFor();
     assert.equal(await preview(1).locator(".visual-sample-values").innerText(),"70");
     assert.equal(await preview(0).locator(".visual-sample-values").innerText(),"100");
     assert.equal(await tab.locator(".visual-preview :is(iframe,button,input,script)").count(),0);
+    await preview(0).click();
+    await zoomBody.getByText(/100/).waitFor();
+    assert.equal(await zoomBody.locator("iframe,button,input,script").count(),0);
+    await closeZoom(true);
+    assert(await preview(0).evaluate(node => document.activeElement === node));
     await compare.click();
     await oldFrame.getByText("¥80,000",{exact:true}).waitFor();
     assert(await beforeView.locator("iframe").evaluate(f=>f.inert));
@@ -206,6 +218,9 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await side.locator("#qty").press("Home");
     await side.getByText("¥900",{exact:true}).waitFor();
     await preview(1).getByText("1",{exact:true}).waitFor();
+    await preview(1).press("Enter");
+    assert.equal((await zoomBody.locator(".visual-sample-values").innerText()).trim(),"Users · 1");
+    await closeZoom();
     assert.equal(await preview(0).locator(".visual-sample-values").innerText(),"100");
     await historyToggle.click();
     await oldFrame.getByText("¥80,000",{exact:true}).waitFor();
@@ -396,10 +411,33 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
       nodes.map(n => n.lastElementChild.lastElementChild.textContent)),["¥36,000","¥27,000","900","¥24,000"]);
     assert(await preview(3).locator(".visual-sample-row:last-child span:last-child").evaluate(cell =>
       cell.scrollWidth <= cell.clientWidth + 1));
+    await preview(3).getByText("¥36,000").click();
+    assert((await zoom.locator("h2").innerText()).includes(planName));
+    assert.equal(await zoom.locator("p").innerText(),reason);
+    assert.equal(await zoomBody.locator("tbody tr").count(),2);
+    assert.equal(await zoomBody.locator("td").last().innerText(),"¥36,000");
+    if (process.env.ZOOM_SHOT) {
+      await page.mouse.move(360,730);
+      await page.screenshot({path:process.env.ZOOM_SHOT+".png",animations:"disabled"});
+    }
+    await closeZoom();
     await page.setViewportSize({width:960,height:850});
     await page.evaluate(() => { document.documentElement.dataset.theme="dark"; });
     await checkTree([0,0,2],[0,2,3]);
     if (process.env.HISTORY_SHOT) await page.screenshot({path:process.env.HISTORY_SHOT+"-dark.png",animations:"disabled"});
+    await preview(0).scrollIntoViewIfNeeded();
+    const scroll = () => historyBox.locator(".visual-revisions").evaluate(el => el.scrollTop);
+    const position = await scroll();
+    await preview(0).click();
+    await zoomBody.getByText("¥24,000").waitFor();
+    assert((await zoom.locator("h2").innerText()).includes(baseName));
+    if (process.env.ZOOM_SHOT) await page.screenshot({path:process.env.ZOOM_SHOT+"-dark.png",animations:"disabled"});
+    await page.mouse.click(4,4);
+    await zoom.waitFor({state:"detached"});
+    assert(Math.abs(await scroll() - position) < 2);
+    assert.equal(await diff(0).getAttribute("aria-pressed"),"true");
+    assert.equal(await currentView.locator(".visual-changed").count(),2);
+    await checkTree([0,0,2],[0,2,3]);
     await page.setViewportSize({width:1440,height:900});
     await page.evaluate(() => { document.documentElement.dataset.theme="light"; });
     await annotate(1,"<b>Trial</b>","Test\n<i>note</i>");
@@ -446,16 +484,20 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await historyToggle.click();
     await preview(0).getByText("2").waitFor();
     await preview(1).getByText("3").waitFor();
+    await preview(0).click();
+    assert.equal(await zoomBody.locator("td").last().innerText(),"2");
+    await closeZoom();
     const samples = await page.evaluate(() => {
-      const sample = (lang,src) => {
+      const sample = (lang,src,expanded = false) => {
         const box = document.createElement("div");
-        chatVisualPreview(box,{lang,src:typeof src === "string" ? src : JSON.stringify(src),title:"Fallback"});
+        chatVisualPreview(box,{lang,src:typeof src === "string" ? src : JSON.stringify(src),title:"Fallback"},expanded);
         return box;
       };
       return [
         !!sample("diagram","title Plan\nA : Today\nB : Review\nA -> B").querySelector("svg"),
         !!sample("svg",'<svg xmlns="http://www.w3.org/2000/svg"/>').querySelector("img"),
         sample("tsv","A\tB\n1\t2").lastChild.lastChild.textContent,
+        sample("tsv","A\tB\tC\tD\n1\t2\t3\t4\n5\t<b>6</b>\t7\t8\n9\n10",true).querySelector("table").rows[2].cells[1].innerHTML,
         sample("map",{points:[{name:"Station",lat:35,lng:139}]}).textContent,
         sample("compare",[{name:"Option A"}]).textContent,
         sample("timeline",[{title:"Review"}]).textContent,
@@ -466,7 +508,7 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
         sample("stats","bad").textContent
       ];
     });
-    assert.deepEqual(samples,[true,true,"2","Station","Option A","Review","Total · 0","Report","Photo","Plan","Fallback"]);
+    assert.deepEqual(samples,[true,true,"2","&lt;b&gt;6&lt;/b&gt;","Station","Option A","Review","Total · 0","Report","Photo","Plan","Fallback"]);
     await page.setViewportSize({width:790,height:850});
     assert(await buttons.last().isHidden());
     assert.deepEqual(errors,[]);

@@ -2,10 +2,11 @@
 
 // History rows are read-only. Never mount a second widget, fetch a gallery
 // image or start a map just to show a past revision.
-function chatVisualPreview(node, version) {
+function chatVisualPreview(node, version, expanded = false) {
   const { lang, title, src, table, fields } = version;
   const lines = [];
-  const text = value => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+  const text = value => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, expanded ? undefined : 160);
+  const excerpt = items => expanded ? items : items.slice(0, 3);
   const line = (...parts) => {
     const value = parts.map(text).filter(Boolean).join(" · ");
     if (!value) return;
@@ -15,19 +16,32 @@ function chatVisualPreview(node, version) {
     lines.push(value);
   };
   const describe = () => {
-    node.title = lines.join("\n") || title;
-    node.setAttribute("aria-label", tr("プレビュー") + " · " + node.title);
+    if (expanded) return;
+    const summary = lines.join("\n") || title;
+    node.title = tr("拡大") + "\n" + summary;
+    node.setAttribute("aria-description", summary);
   };
-  node.setAttribute("role", "img");
 
   function grid() {
     const rows = table ? table.querySelector("table").rows : src.trim().split(/\r?\n/, 200);
-    const sample = rows.length > 4 ? [rows[0], rows[1], null, rows[rows.length - 1]] : Array.from(rows);
+    const sample = !expanded && rows.length > 4 ? [rows[0], rows[1], null, rows[rows.length - 1]] : Array.from(rows);
+    const full = expanded && document.createElement("table");
+    if (full) node.append(full);
     for (const row of sample) {
       if (!row) { line("…"); continue; }
       const cells = table ? Array.from(row.cells, cell => cell.textContent) :
         row.split(lang === "csv" ? "," : "\t").map(cell => cell.replace(/^"(.*)"$/, "$1"));
-      const strip = document.createElement("div");
+      if (full) {
+        const header = !full.tHead;
+        const strip = (header ? full.createTHead() : full.tBodies[0] || full.createTBody()).insertRow();
+        for (const value of cells) {
+          const cell = document.createElement(header ? "th" : "td");
+          cell.textContent = value;
+          strip.append(cell);
+        }
+        continue;
+      }
+      const strip = document.createElement("span");
       strip.className = "visual-sample-row";
       const values = cells.length > 3 ? [cells[0], "…", cells.at(-1)] : cells;
       for (const value of values) {
@@ -55,7 +69,7 @@ function chatVisualPreview(node, version) {
     if (!lines.length) line(text(doc.textContent) || title);
     const controls = [...doc.querySelectorAll("input,select")].filter(el =>
       ["range","number","checkbox","radio","color","date","month","time","select-one"].includes(el.type));
-    const sample = controls.slice(0, 3);
+    const sample = excerpt(controls.slice(0, 100));
     const output = document.createElement("span");
     output.className = "visual-sample-values";
     node.append(output);
@@ -68,10 +82,12 @@ function chatVisualPreview(node, version) {
         const key = el.type === "select-one" ? "selectedIndex" :
           ["checkbox","radio"].includes(el.type) ? "checked" : "value";
         const value = pair?.[0] === el.type && typeof pair[1] === typeof el[key] ? pair[1] : el[key];
-        if (key === "checked") return value ? "☑" : "☐";
-        return text(key === "selectedIndex" ? el.options[value]?.textContent : value);
+        const display = key === "checked" ? (value ? "☑" : "☐") :
+          text(key === "selectedIndex" ? el.options[value]?.textContent : value);
+        const label = expanded && text(el.getAttribute("aria-label") || el.labels?.[0]?.textContent);
+        return label ? label + " · " + display : display;
       });
-      output.textContent = values.filter(Boolean).join(" · ");
+      output.textContent = values.filter(Boolean).join(expanded ? "\n" : " · ");
       lines.length = count;
       if (output.textContent) lines.push(output.textContent);
       describe();
@@ -93,14 +109,14 @@ function chatVisualPreview(node, version) {
         img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
         node.append(img);
       } else {
-        for (const row of src.trim().split("\n", 3)) line(row);
+        for (const row of src.trim().split("\n", expanded ? undefined : 3)) line(row);
       }
     } else if (lang === "map") {
       const map = cmapParse(src);
-      for (const p of map.points.slice(0, 3)) line(p.time, p.name || [p.lat, p.lng].join(", "));
-      if (!map.points.length) for (const l of map.lines.slice(0, 3)) line(l.label || l.mode, l.from, l.to);
+      for (const p of excerpt(map.points)) line(p.time, p.name || [p.lat, p.lng].join(", "));
+      if (expanded || !map.points.length) for (const l of excerpt(map.lines)) line(l.label || l.mode, l.from, l.to);
     } else {
-      for (const it of cwParse(src).items.slice(0, 3)) {
+      for (const it of excerpt(cwParse(src).items)) {
         if (lang === "stats") line(it.label, String(it.value ?? "") + (it.unit || ""), it.delta);
         if (lang === "timeline") line(it.when, it.title);
         if (lang === "compare") line(it.pick ? "★" : "", it.name, it.tag || it.note);
@@ -115,4 +131,25 @@ function chatVisualPreview(node, version) {
   }
   if (!node.childNodes.length) line(title || lang);
   describe();
+}
+
+// Inspect the selected revision without activating it or changing the comparison.
+function chatVisualZoom(trigger, version, heading, reason) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "visual-zoom";
+  dialog.setAttribute("aria-label", tr("プレビュー") + " · " + heading);
+  dialog.innerHTML = `<header><div><small>${esc(tr("プレビュー"))}</small>
+    <h2>${esc(heading)}</h2></div>${iconBtn(I.x, tr("閉じる"), "autofocus")}</header>
+    <div class="visual-zoom-scroll" tabindex="0">
+      ${reason ? `<p>${esc(reason)}</p>` : ""}
+      <div class="visual-zoom-content"></div>
+    </div>`;
+  chatVisualPreview(dialog.querySelector(".visual-zoom-content"), version, true);
+  dialog.querySelector("button").onclick = () => dialog.close();
+  dialog.onclose = () => {
+    dialog.remove();
+    if (trigger.isConnected) trigger.focus({preventScroll:true});
+  };
+  document.body.append(dialog);
+  showDismissibleDialog(dialog);
 }
