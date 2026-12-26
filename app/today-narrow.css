@@ -47,7 +47,6 @@
   .view[data-route="today"] .stat { padding: 8px 10px; }
   .view[data-route="today"] .stat-label svg { flex: none; }
   .view[data-route="today"] .stat-value { font-size: calc(22px * var(--fs, 1)); }
-  .pt-stat-sub { white-space: normal; overflow-wrap: anywhere; }
 
   .now-title { font-size: calc(21px * var(--fs, 1)); }
   .k-free .now-title { font-size: calc(17px * var(--fs, 1)); }
@@ -87,12 +86,14 @@
   .view[data-route="today"] .tl-act { padding-inline: 4px; }
   .view[data-route="today"] .tl-act:not(.short) .tl-act-count { display: inline-block; }
   .personal-tl-block {
-    flex-direction: column; justify-content: center; align-items: flex-start;
-    gap: 1px; padding-inline: 6px; font-size: calc(12px * var(--fs, 1));
+    flex-direction: column; align-items: flex-start;
+    gap: 1px; padding: 4px 6px 4px 9px; font-size: calc(12px * var(--fs, 1));
   }
+  .personal-tl-block > * { position: static; }
   .personal-tl-block b { order: -1; max-width: 100%; }
+  .view[data-route="today"] .tl-hour span { white-space: nowrap; }
   .personal-tl-time { font-size: calc(10px * var(--fs, 1)); }
-  .personal-tl-block.short { gap: 0; line-height: 1; font-size: calc(10px * var(--fs, 1)); }
+  .personal-tl-block.short { gap: 0; padding-block: 0; justify-content: center; align-items: flex-start; line-height: 1; font-size: calc(10px * var(--fs, 1)); }
   .personal-tl-block.short .personal-tl-time { font-size: calc(9px * var(--fs, 1)); }
 }
 
@@ -110,9 +111,9 @@
 }
 @container day-stats (max-width: 700px) {
   /* The overdue number, with its button, takes the first line; the other three share the second */
-  .view[data-route="today"] .day-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .view[data-route="today"] .day-stats:not(.pt-stats) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .view[data-route="today"] .day-stats .stat { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 44px; padding: 8px 14px; }
-  .view[data-route="today"] .day-stats .stat:first-child { grid-column: 1 / -1; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: 4px 8px; }
-  .view[data-route="today"] .day-stats .stat:not(:first-child) .stat-label svg { display: none; }
+  .view[data-route="today"] .day-stats:not(.pt-stats) .stat:first-child { grid-column: 1 / -1; flex-flow: row wrap; align-items: center; justify-content: flex-start; gap: 4px 8px; }
+  .view[data-route="today"] .day-stats .stat:not(:first-child) .stat-label svg, .pt-stats .stat-label svg { display: none; }
   .view[data-route="today"] .day-stats .stat-value { font-size: calc(18px * var(--fs, 1)); }
 }
