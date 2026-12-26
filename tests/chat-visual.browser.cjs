@@ -168,10 +168,14 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     const change = L("1人あたり月額を900円にして。","Change the price to ¥900 per person.");
     await ask.fill(change);
     await revise.click();
+    await revise.click();
+    assert.equal((await ask.inputValue()).split("💡").length,2);
     assert((await ask.inputValue()).endsWith(change));
     assert((await ask.inputValue()).includes("widget"));
     assert.equal(sent.length,0);
     const originalId = await tab.getAttribute("data-visual-id");
+    const suggestion = tab.locator(".visual-suggestion");
+    const proposed = (name,reason) => "💡 " + name + "｜" + reason + "\n\n";
     const updated = fence("widget",widget.replaceAll("800","900").replace('value="30"','value="70"'));
     async function submit(response,ok=true) {
       const before = sent.length;
@@ -182,6 +186,7 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
       assert.equal(sent.length,before+1);
     }
     await submit(updated);
+    assert.equal(await suggestion.count(),0);
     await side.getByText("¥63,000",{exact:true}).waitFor();
     assert.equal(await tab.getAttribute("data-visual-id"), originalId);
     assert.equal(await tabs.count(),8);
@@ -215,7 +220,8 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     for (const [response,ok] of [[updated+"\n\n"+updated,true],["No preview",true],[updated,false]]) {
       await ask.fill("Change it");
       await revise.click();
-      await submit(response,ok);
+      await submit(proposed("Ignore","Invalid update")+response,ok);
+      assert.equal(await suggestion.count(),0);
       assert.equal(await tab.locator(".visual-revision").count(),2);
       assert.equal(await undo.count(),0);
       assert.equal(await compare.count(),0);
@@ -225,23 +231,29 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     await ask.fill(change);
     await revise.click();
     const waiting = new Promise(resolve => { release = resolve; });
-    replies.push({response:updated, ok:true, wait:waiting});
+    replies.push({response:proposed("Delayed","Changed rate")+updated, ok:true, wait:waiting});
     await ask.press("Enter");
     await page.waitForFunction(() => chatBusy());
     await buttons.nth(6).click();
     await tab.locator("tbody tr").first().waitFor();
     release();
     await page.waitForFunction(id => CHP.tabs.find(t=>t.id===id)?.previous, originalId);
+    assert.equal(await suggestion.count(),0);
     assert.equal(await tab.locator("tbody tr").count(),2);
     await tab.locator(`[data-chp-tab="visual:${originalId}"]`).click();
     await side.getByText("¥63,000",{exact:true}).waitFor();
+    assert((await suggestion.innerText()).includes("Delayed"));
+    await suggestion.locator("[data-note-dismiss]").click();
+    assert.equal(await suggestion.count(),0);
+    assert(!(await tab.locator(".visual-history").textContent()).includes("Delayed"));
     await buttons.nth(6).click();
     const tableId = await tab.getAttribute("data-visual-id");
     await ask.fill(L("月別の費用にして9月を追加して。","Show monthly costs and add September."));
     await revise.click();
-    await submit(L("| 月 | 金額 |\n| --- | --- |\n| 7月 | 400 |\n| 8月 | 600 |\n| 9月 | 900 |",
+    await submit(proposed("X".repeat(61),"Too long")+L("| 月 | 金額 |\n| --- | --- |\n| 7月 | 400 |\n| 8月 | 600 |\n| 9月 | 900 |",
       "| Period | Cost |\n| --- | --- |\n| July | 400 |\n| August | 600 |\n| September | 900 |"));
     await tab.getByText(L("9月","September"),{exact:true}).waitFor();
+    assert.equal(await suggestion.count(),0);
     assert.equal(await tab.getAttribute("data-visual-id"), tableId);
     await compare.click();
     assert.equal(await beforeView.locator("tbody tr").count(),2);
@@ -255,7 +267,9 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await tab.locator("tbody tr").count(),2);
     await ask.fill(change);
     await revise.click();
-    await submit(L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 30人 |\n| 月額 | ¥20,000 | ¥27,000 |",
+    const rateName = L("単価改定","New rate");
+    const rateReason = L("新しい単価で再計算","Apply the new rate");
+    await submit(proposed(rateName,rateReason)+L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 30人 |\n| 月額 | ¥20,000 | ¥27,000 |",
       "| Item | Last month | This month |\n| --- | --- | --- |\n| Users | 25 | 30 |\n| Cost | ¥20,000 | ¥27,000 |"));
     await compare.click();
     assert.equal(await currentView.locator(".visual-changed").innerText(),"¥27,000");
@@ -322,11 +336,17 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     const baseName = L("当初案","Baseline");
     await annotate(0,baseName,"");
     assert((await beforeView.locator(".visual-caption").innerText()).includes(baseName));
-    await annotate(2,L("単価改定","New rate"),L("新しい単価で再計算","Apply the new rate"));
+    assert(!(await rows.first().innerText()).includes(rateName));
+    await suggestion.locator("[data-note-accept]").click();
+    assert.equal(await rows.first().locator(".visual-reason").textContent(),rateReason);
+    assert((await currentView.locator(".visual-caption").innerText()).includes(rateName));
+    assert.equal(await suggestion.count(),0);
     await ask.fill(L("今月の人数を40人にして。","Change this month to 40 users."));
     await revise.click();
     assert(!(await ask.inputValue()).includes(L("単価改定","New rate")));
-    await submit(L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 40人 |\n| 月額 | ¥20,000 | ¥36,000 |",
+    const planName = L("増員案","Team expansion");
+    const suggestedReason = L("利用者を30人から40人に増やして月額を再計算","Recalculate the monthly cost for 40 users instead of 30");
+    await submit(proposed(planName,suggestedReason)+L("| 項目 | 先月 | 今月 |\n| --- | --- | --- |\n| 利用者 | 25人 | 40人 |\n| 月額 | ¥20,000 | ¥36,000 |",
       "| Item | Last month | This month |\n| --- | --- | --- |\n| Users | 25 | 40 |\n| Cost | ¥20,000 | ¥36,000 |"));
     await currentView.getByText("¥36,000").waitFor();
     assert.equal(await beforeView.count(),0);
@@ -334,10 +354,23 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     if (!await historyBox.evaluate(el=>el.open)) await historyBox.locator("summary").click();
     assert.equal(await rows.first().locator(".visual-reason").textContent(),"");
     assert(!(await rows.first().innerText()).includes(L("単価改定","New rate")));
+    assert((await suggestion.innerText()).includes(suggestedReason));
+    if (process.env.SUGGEST_SHOT) {
+      await page.mouse.move(550,820);
+      await page.locator("#toast.show").waitFor({state:"hidden"});
+      await page.screenshot({path:process.env.SUGGEST_SHOT+".png",animations:"disabled"});
+    }
     await diff(0).click();
-    const planName = L("増員案","Team expansion");
     const reason = L("来月の採用を見込み、10人追加","Allow for 10 new hires next month");
-    await annotate(3,planName,reason);
+    await suggestion.locator("[data-note-edit]").click();
+    assert.equal(await editor.locator("input").inputValue(),planName);
+    assert.equal(await editor.locator("textarea").inputValue(),suggestedReason);
+    await page.keyboard.press("Escape");
+    await editor.waitFor({state:"detached"});
+    await suggestion.locator("[data-note-edit]").click();
+    await editor.locator("textarea").fill(reason);
+    await editor.locator('[value="ok"]').click();
+    await suggestion.waitFor({state:"detached"});
     await annotate(3,"discard","discard",true);
     assert.equal(await rows.first().locator(".visual-reason").textContent(),reason);
     assert((await historyBox.locator("summary").innerText()).includes(planName));
@@ -373,18 +406,23 @@ const fence = (lang, value) => ["```" + lang, typeof value === "string" ? value 
     assert.equal(await beforeView.count(),0);
     await ask.fill("Extend this branch");
     await revise.click();
-    await submit("| Month | Cost |\n| --- | --- |\n| October | 1200 |");
+    await submit(proposed("<b>Trial</b>","Add October")+"| Month | Cost |\n| --- | --- |\n| October | 1200 |");
     await currentView.getByText("October").waitFor();
+    assert.equal(await suggestion.locator("b").innerText(),"<b>Trial</b>");
     await checkTree([0,0,2,1],[0,1,4]);
     await restore(3).click();
     await currentView.getByText("¥36,000").waitFor();
+    assert.equal(await suggestion.count(),0);
     assert.equal(await rows.nth(1).locator(".visual-reason").textContent(),reason);
     await checkTree([0,0,2,1],[0,2,3]);
     assert.equal(await tab.getAttribute("data-visual-id"),tableId);
     await buttons.nth(4).click();
     await ask.fill("Change B");
     await revise.click();
-    await submit(fence("csv","A,B\n1,3"));
+    // Omitting the suggestion request must not disable the original view update.
+    await ask.fill((await ask.inputValue()).split("\n").filter(line => !line.includes("💡")).join("\n"));
+    await submit(proposed("Unexpected","No request")+fence("csv","A,B\n1,3"));
+    assert.equal(await suggestion.count(),0);
     await compare.click();
     assert.equal(await currentView.locator(".visual-changed").innerText(),"3");
     assert.equal(await beforeView.locator(".visual-changed").innerText(),"2");

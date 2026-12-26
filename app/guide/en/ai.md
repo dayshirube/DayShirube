@@ -204,13 +204,17 @@ For example, move the slider on the right to change the number of people. The es
 
 If an estimate in the latest reply offers to draft a question, you can review the text in the chat input before sending it.
 
-To **update the same tab**, choose **Revise in chat** on the right. This adds a line identifying the view above any draft you already have.
+To **update the same tab**, choose **Revise in chat** on the right. This identifies the view and requests a suggested name and reason above your existing draft.
 
 > Change the monthly price to ¥900 per person. Keep the number of people at 70.
 
+![Drafting a change to the monthly price beside the estimate](images/chat-visual.png)
+
 Keep the first line, add your request and send it. Include any settings you want to keep, since the chat doesn't automatically send control values. The tab updates when the reply contains one matching view. If there are several, the original stays in place. **Restore previous view** goes back one step and leaves the conversation intact.
 
-![Drafting a change to the monthly price beside the estimate](images/chat-visual.png)
+If the reply includes a suggested version name and reason, it appears above the new version. Choose **Accept suggestion** or choose **Edit** and then **Apply**. **Dismiss** leaves the revised view intact. **Save with history** excludes pending suggestions.
+
+![A suggested name and reason for version 4 with options to accept, edit or dismiss](images/chat-visual-suggestion.png)
 
 ## Mark an area and ask for a change
 

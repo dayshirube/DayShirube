@@ -178,6 +178,13 @@ body:has(#drawer.dock.open [data-chp="visual"]) .view[data-route="chat"] {
 .visual-current .visual-caption { color: var(--accent); }
 .visual-current .visual-caption::after { background: var(--accent-soft); }
 .visual-actions [data-visual-compare][aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.visual-suggestion { margin-top: 12px; padding: 12px 14px; background: var(--accent-soft); border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: 13px; }
+.visual-suggestion > div:first-child { flex: 1 1 210px; min-width: 0; display: grid; gap: 2px; }
+.visual-suggestion small { display: flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 600; font-size: 12px; }
+.visual-suggestion small svg { width: 16px; height: 16px; fill: currentColor; }
+.visual-suggestion b { font-size: 15px; }
+.visual-suggestion span { color: var(--ink-2); }
+.visual-note-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .visual-history { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
 .visual-history > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; padding: 10px 12px; }
 .visual-history > summary::-webkit-details-marker { display: none; }

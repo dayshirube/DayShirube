@@ -93,8 +93,10 @@ const chatVisual = (() => {
       });
     const draft = CHP.visualDraft;
     const text = draft && ta.value.startsWith(draft.prefix) ? ta.value.slice(draft.prefix.length).trimStart() : ta.value;
-    CHP.visualDraft = { tab, prefix, message: tab.message, position: tab.position, revision: tab.revision };
-    ta.value = prefix + "\n" + text;
+    const fullPrefix = prefix + "\n" +
+      tr("返信の先頭に「💡 短い版名｜変更理由」の形式で1行提案し、空行を入れて。理由は依頼に基づき、不明なら変更点を書いて。");
+    CHP.visualDraft = { tab, prefix: fullPrefix, target: prefix, message: tab.message, position: tab.position, revision: tab.revision };
+    ta.value = fullPrefix + "\n" + text;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -104,7 +106,7 @@ const chatVisual = (() => {
     const panel = chpPanelOf(key, false);
     const draft = panel?.visualDraft;
     if (!draft) return;
-    if (!outbound.text.startsWith(draft.prefix) || !panel.tabs.includes(draft.tab)) {
+    if (!outbound.text.startsWith(draft.target) || !panel.tabs.includes(draft.tab)) {
       delete panel.visualDraft;
       return;
     }
@@ -124,7 +126,8 @@ const chatVisual = (() => {
     if (!answer || cwFenceOpen(answer.text)) return unchanged(panel);
     // The typewriter may still be running, or the conversation may be hidden.
     // Only accept the rendered, completed answer to this specific request.
-    tab.expected = { text: answer.text, user: user.text, index: run.msgs.indexOf(answer) };
+    tab.expected = { text: answer.text, user: user.text, index: run.msgs.indexOf(answer),
+      suggestion: user.text.startsWith(draft.prefix) ? suggestedNote(answer.text) : undefined };
     const pane = paneOfMsgs(run.msgs);
     const msg = document.querySelector(`.chat-log[data-pane="${pane}"] .chat-msg.ai:not(.live)[data-ct-msg="${tab.expected.index}"]`);
     if (msg && !chatTyping(answer)) queueMicrotask(() => { if (msg.isConnected) enhance(msg); });
@@ -132,6 +135,16 @@ const chatVisual = (() => {
 
   function unchanged(panel) {
     if (panel === CHP && chatVisible()) toast(tr("更新する表示を1つに絞れないため、元のままにしました"), "warn");
+  }
+
+  // Only the opening line of a matched reply can propose metadata. Never
+  // interpret the body of a table, widget or code block as a suggestion.
+  function suggestedNote(text) {
+    const first = text.trimStart().split("\n", 1)[0].trim();
+    if (!first.startsWith("💡") || first.includes("[REDACTED]") || chatRedactKeys(first) !== first) return;
+    const parts = first.slice("💡".length).split(/[｜|]/).map(s => s.trim());
+    if (parts.length !== 2 || !parts[0] || !parts[1] || parts[0].length > 60 || parts[1].length > 300) return;
+    return { name: parts[0], reason: parts[1] };
   }
 
   function applyReply(msg) {
@@ -145,6 +158,7 @@ const chatVisual = (() => {
     if (msg.querySelector("pre:not([data-cpv])")) return;
     const buttons = [...msg.querySelectorAll("[data-visual-open]")];
     const matches = buttons.filter(b => blockInfo(b)?.lang === tab.lang);
+    const { suggestion } = tab.expected;
     delete tab.expected;
     if (matches.length !== 1) return unchanged(panel);
     const target = matches[0], wrap = target.closest(".cpv, .visual-table");
@@ -156,7 +170,7 @@ const chatVisual = (() => {
     capture(tab);
     tab.versions.push({ lang: tab.lang, message: index, position: buttons.indexOf(target), src,
       table: table?.cloneNode(true), fields: undefined, map: undefined, left: 0,
-      title: titleOf(wrap, tab.lang), parent: tab.revision });
+      title: titleOf(wrap, tab.lang), parent: tab.revision, suggestion });
     activate(tab, tab.versions.length - 1);
     if (panel === CHP && tab === visibleTab() && drawer.classList.contains("open")) chpOpen(tab, target);
   }
@@ -352,10 +366,50 @@ const chatVisual = (() => {
     return name ? versionLabel(index) + " · " + name : versionLabel(index);
   }
 
+  function applyNote(root, tab, index, name, reason) {
+    const version = tab.versions[index];
+    version.versionName = name;
+    version.changeReason = reason;
+    delete version.suggestion;
+    // Update only labels so comparisons, widget inputs and scroll position survive.
+    for (const label of root.querySelectorAll(`[data-version-label="${index}"]`)) {
+      label.textContent = versionTitle(tab, index);
+    }
+    const edit = root.querySelector(`[data-version-edit="${index}"]`);
+    edit.closest(".visual-revision").querySelector(".visual-reason").textContent = reason;
+    root.querySelector(`[data-note-for="${index}"]`)?.remove();
+  }
+
+  function showSuggestion(root, tab, box) {
+    const index = tab.revision, version = tab.versions[index], note = version.suggestion;
+    if (!note || version.versionName || version.changeReason) return;
+    const card = document.createElement("div");
+    card.className = "visual-suggestion";
+    card.dataset.noteFor = index;
+    card.innerHTML = `<div><small>${I.spark}${esc(tr("AIの提案"))} · ${esc(versionLabel(index))}</small>
+        <b>${esc(note.name)}</b><span>${esc(note.reason)}</span></div>
+      <div class="visual-note-actions">
+        <button type="button" class="btn sm primary" data-note-accept>${esc(tr("この案を採用"))}</button>
+        <button type="button" class="btn sm" data-note-edit>${esc(tr("編集"))}</button>
+        <button type="button" class="btn sm" data-note-dismiss>${esc(tr("見送る"))}</button>
+      </div>`;
+    card.querySelector("[data-note-accept]").onclick = () => {
+      applyNote(root, tab, index, note.name, note.reason);
+      box.querySelector("summary").focus({preventScroll:true});
+    };
+    card.querySelector("[data-note-edit]").onclick = e => editVersion(root, tab, index, e.currentTarget);
+    card.querySelector("[data-note-dismiss]").onclick = () => {
+      delete tab.versions[index].suggestion;
+      card.remove();
+      box.querySelector("summary").focus({preventScroll:true});
+    };
+    box.before(card);
+  }
+
   function editVersion(root, tab, index, button) {
     const dialog = document.createElement("dialog");
     dialog.className = "ask visual-edit";
-    dialog.setAttribute("aria-label", button.getAttribute("aria-label"));
+    dialog.setAttribute("aria-label", versionLabel(index) + " · " + tr("名前と変更理由を編集"));
     dialog.innerHTML = `<form method="dialog">
       <h3>${esc(versionLabel(index))}</h3>
       <label>${esc(tr("版の名前"))}<input type="text" maxlength="60" autocomplete="off"></label>
@@ -364,8 +418,10 @@ const chatVisual = (() => {
         `<p class="ask-hint">${esc(tr("タブを閉じた後も残すには、［履歴ごと保存］を使います。"))}</p>` : ""}
       ${askActions(tr("適用"))}</form>`;
     const name = dialog.querySelector("input"), reason = dialog.querySelector("textarea");
-    name.value = tab.versions[index].versionName || "";
-    reason.value = tab.versions[index].changeReason || "";
+    const version = tab.versions[index];
+    const note = version.suggestion;
+    name.value = version.versionName || note?.name || "";
+    reason.value = version.changeReason || note?.reason || "";
     name.onkeydown = e => {
       if (e.key === "Enter" && !e.isComposing) {
         e.preventDefault();
@@ -375,14 +431,8 @@ const chatVisual = (() => {
     dialog.onclose = () => {
       dialog.remove();
       if (dialog.returnValue !== "ok" || !button.isConnected) return;
-      const version = tab.versions[index];
-      version.versionName = name.value.trim();
-      version.changeReason = reason.value.trim();
-      // Update only labels so comparisons, widget inputs and scroll position survive.
-      for (const label of root.querySelectorAll(`[data-version-label="${index}"]`)) {
-        label.textContent = versionTitle(tab, index);
-      }
-      button.closest(".visual-revision").querySelector(".visual-reason").textContent = version.changeReason;
+      applyNote(root, tab, index, name.value.trim(), reason.value.trim());
+      if (!button.isConnected) root.querySelector(".visual-history summary").focus({preventScroll:true});
     };
     document.body.append(dialog);
     showDismissibleDialog(dialog);
@@ -477,6 +527,7 @@ const chatVisual = (() => {
       }
     };
     root.querySelector(".visual-pair").before(box);
+    showSuggestion(root, tab, box);
   }
 
   function setComparison(root, tab, index) {
