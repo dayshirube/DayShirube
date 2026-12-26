@@ -114,3 +114,21 @@ meeting-prep > .prep-bar {
 .ahead-dialog .qr-body > section { display: grid; gap: 8px; min-width: 0; }
 .ahead-dialog .ahead-draft { white-space: pre-wrap; user-select: text; line-height: 1.65; }
 .ahead-dialog .ahead-warning { font-weight: 650; color: var(--ink); }
+work-ahead:has(.ahead-found) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ahead-found, .ahead-dialog .discovery-reason {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  padding: 10px 14px;
+}
+.ahead-found { font: inherit; text-align: left; cursor: pointer; max-width: min(100%, 400px); }
+.ahead-found:hover { background: var(--accent-soft); }
+.ahead-found strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ahead-found small, .discovery-reason small { color: var(--ink-2); }
+.discovery-reason > div { border-top: 1px solid var(--line); padding-top: 10px; font-size: .92em; }
+.ahead-dialog .discovery-reason p { margin-top: 2px; color: var(--ink); font-size: 1em; }

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -10,6 +11,7 @@ from unittest.mock import Mock, patch
 from test_plan_draft import projects, task, tasks
 import work_ahead as work
 import autonomy
+import work_discovery
 
 
 class WorkAhead(TestCase):
@@ -164,3 +166,102 @@ class WorkAhead(TestCase):
         self.assertFalse(self.tick())
         self.assertEqual(self.edit()["jobs"][0]["state"], "failed")
         self.assertFalse(self.tick())
+
+    @staticmethod
+    def pick(index=2, **fields):
+        return json.dumps({"pick":index, "kind":"questions", "why":"Clarify the decision first.",
+                           "draft":"What is still blocking approval?", **fields})
+
+    def test_discovery_chooses_non_first_source_without_leaking_other_fields(self):
+        preview = self.edit("preview", **{**self.args, "kind":"discover"})
+        self.assertEqual([r["cue"] for r in preview["rows"]], ["tomorrow","followup","doing"])
+        self.assertFalse(self.tick())
+        self.allow(kind="discover")
+        self.agent.side_effect = work.generate
+        with patch.object(autonomy, "generate", return_value=self.pick()) as model:
+            self.assertTrue(self.tick())
+            model.assert_called_once()
+            agent, payload, prompt = model.call_args.args
+            self.assertEqual(agent, "codex")
+            self.assertEqual(list(payload), ["day","tasks"])
+            self.assertEqual(payload["tasks"][0], dict(index=1, title="Check inventory", status="todo",
+                                                       due="2026-11-06", signal="tomorrow"))
+            self.assertEqual(payload["tasks"][2]["due"], "")
+        result, = self.edit()["results"]
+        self.assertEqual([r["id"] for r in result["rows"]], ["QA-3"])
+        self.assertEqual(result["format"], "questions")
+        self.assertIn("Clarify", result["why"])
+        self.t["status"] = "done"
+        self.assertTrue(self.edit()["results"][0]["valid"])
+        self.wait["last_nudged"] = self.now.date()
+        self.assertFalse(self.edit()["results"][0]["valid"])
+
+    def test_discovery_skip_is_not_failure_or_permission_to_keep_calling(self):
+        self.allow(kind="discover", workdays=False)
+        self.agent.return_value = '{"pick": null}'
+        self.assertFalse(self.tick())
+        self.assertEqual(self.edit()["jobs"][0]["state"], "skipped")
+        self.assertFalse(self.edit()["results"])
+        self.assertFalse(self.tick())
+        self.now += timedelta(days=1)
+        self.other["log"] = ["Only an internal edit"]
+        self.agent.return_value = self.pick(1)
+        self.assertTrue(self.tick())
+        rows = self.agent.call_args.args[0].source["rows"]
+        self.assertEqual([(r["id"],r["cue"]) for r in rows], [("QA-1","today")])
+        self.assertEqual(self.agent.call_count, 2)
+
+    def test_discovery_does_not_repeat_or_duplicate_pending_work(self):
+        self.allow(kind="due")
+        self.assertTrue(self.tick())
+        self.allow(kind="discover", workdays=False)
+        self.agent.return_value = self.pick(1)
+        self.assertTrue(self.tick())
+        self.assertNotIn("QA-1", [r["id"] for r in self.agent.call_args.args[0].source["rows"]])
+        draft = self.edit()["results"][0]
+        self.assertEqual(draft["rows"][0]["id"], "QA-3")
+        self.edit("dismiss", id=draft["id"])
+        self.now += timedelta(days=1)
+        self.assertTrue(self.tick())
+        self.assertEqual([r["id"] for r in self.agent.call_args.args[0].source["rows"]], ["QA-2"])
+
+    def test_discovery_scope_and_shortlist_diversity(self):
+        with self.assertRaises(ValueError):
+            self.allow(kind="discover", brief="Run commands")
+        self.projects[0]["tasks"].extend([
+            task("QA-5", parent="QA-1", start="2026-11-09"),
+            task("QA-6", inbox=True), task("QA-7", waiting_for="A"),
+            task("QA-8", title="Same"), task("QA-9", title="ＳＡＭＥ"),
+            task("QA-10", next_up=True),
+        ] + [task(f"QA-{n}", due="2026-11-01") for n in range(11,21)])
+        rows = self.edit("preview", **{**self.args, "kind":"discover"})["rows"]
+        self.assertEqual(len(rows), 6)
+        self.assertEqual([r["cue"] for r in rows[:4]], ["overdue","followup","next","doing"])
+        self.assertTrue({r["id"] for r in rows}.isdisjoint({"QA-1","QA-4","QA-5","QA-6","QA-7","QA-8","QA-9","Q-8","Q-9"}))
+
+    def test_discovery_invalid_output_and_changed_source(self):
+        for response in (self.pick(True), self.pick(-1), self.pick(2), self.pick(1, kind="send"),
+                         self.pick(1, why=" "), self.pick(1, draft="https://example.invalid"),
+                         self.pick(1, command="send"), '{"pick":null,"draft":"no"}'):
+            with self.assertRaises(ValueError):
+                work_discovery.parse(response, [{}])
+        self.allow(kind="discover")
+        def finish(job):
+            self.t["status"] = "done"
+            return self.pick()
+        self.agent.side_effect = finish
+        self.assertFalse(self.tick())
+        self.assertFalse(self.edit()["results"])
+        self.assertEqual(self.edit()["jobs"][0]["state"], "changed")
+
+    def test_discovery_cancel_and_regrant_during_comparison(self):
+        rule, = self.allow(kind="discover")["jobs"]
+        def stop(job):
+            self.edit("stop", id=rule["grant"])
+            self.allow(kind="discover")
+            return self.pick()
+        self.agent.side_effect = stop
+        self.assertFalse(self.tick())
+        self.assertFalse(self.tick())
+        self.assertFalse(self.edit()["results"])
+        self.agent.assert_called_once()

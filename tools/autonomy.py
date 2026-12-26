@@ -77,6 +77,7 @@ def execute(path, lock, ready, enabled, *, due, jobs, prepare, publish, clock=da
 
     jobs() yields current candidates regardless of prior attempts. The runner owns
     deduplication. prepare() runs outside the lock and cannot publish anything.
+    publish() can return False to record an intentional skip without a draft.
     """
     if not path.is_file() or not due(read(path), clock()) or not enabled():
         return False
@@ -113,8 +114,8 @@ def execute(path, lock, ready, enabled, *, due, jobs, prepare, publish, clock=da
             try:
                 if job not in jobs(data, now):
                     outcome = "changed"
-                else:
-                    publish(job, result, data, now)
+                elif publish(job, result, data, now) is False:
+                    outcome = "skipped"
             except Exception:
                 outcome = "failed"
         data["attempts"][job.key]["status"] = outcome

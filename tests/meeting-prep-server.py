@@ -1,4 +1,5 @@
 """A local-only calendar and project for the meeting-prep browser test."""
+import json
 import os
 import shutil
 import sys
@@ -32,6 +33,13 @@ with tempfile.TemporaryDirectory() as directory:
         project["name"] = "Product"
     project["tasks"] = [dict(id=f"MISC-{i}", title=title, priority="mid", status="done", last_touched=str(date.today()))
                         for i, title in enumerate(("Search", "Filter", "Sort"), 1)]
+    english = os.environ.get("PREP_LANGUAGE") == "en"
+    project["tasks"].extend([
+        dict(id="MISC-4", title="Check stock" if english else "在庫数を確認する", priority="mid",
+             status="todo", due=str(date.today()+timedelta(days=1))),
+        dict(id="MISC-5", title="Prepare product demo" if english else "新商品の実演を準備する",
+             priority="high", status="doing", last_touched=str(date.today())),
+    ])
     (tasks.PROJECTS / "misc.yaml").write_text(yaml.safe_dump(project), encoding="utf-8")
     activity.days_activity = lambda days, *a, **kw: {day: [] for day in days}
     update_notice.latest_release = lambda *a: None
@@ -54,12 +62,21 @@ with tempfile.TemporaryDirectory() as directory:
     import work_ahead
     work_editor = tasks.work_ahead_editor
 
+    def simulate_model(job):
+        if job.rule["kind"] != "discover":
+            return "Search and Sort are ready. <b>Check the filter</b>"
+        return json.dumps(dict(pick=2, kind="checklist",
+                               why="Checking the demo setup now gives you time to fix problems." if english else
+                                   "実演に必要なものを先にそろえると、不足があっても準備中に対応できます。",
+                               draft="• Check the demo unit and power supply.\n• Rehearse the main steps.\n• Prepare a backup." if english else
+                                     "・実演用の商品と電源を確認する。\n・見せたい操作を順番に試す。\n・動かないときに見せる資料を用意する。"))
+
     def simulate_work(req):
         result = work_editor(req)
         if req.get("action") == "allow":
             work_ahead.tick(tasks.GEN / "work-ahead.json", nullcontext, tasks.work_ahead_snapshot,
                             lambda a:True, lambda:True,
-                            run=lambda job:"Search and Sort are ready. <b>Check the filter</b>")
+                            run=simulate_model)
             return work_editor({"action":"read"})
         return result
 

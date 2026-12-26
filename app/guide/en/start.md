@@ -47,6 +47,16 @@ Choose an assistant and a start time, then select **Preview tasks**. **Allow AI 
 
 Open **AI drafts** to review the text and its sources. Copy what you need before discarding the draft. DayShirube does not send it to anyone or change your tasks. It waits while a draft for that rule is pending or its sources are unchanged. **Stop** keeps existing drafts and prevents future preparation.
 
+### Let AI choose which task to prepare
+
+In **Prepare work ahead**, choose **Let AI find work to prepare**. Select a project, assistant and time, then **Preview tasks**. **Allow AI prep** also covers future tasks in this project. It leaves your other rules unchanged.
+
+At most once a day after the chosen time on this computer, AI compares up to six tasks. It receives today’s date, the titles, statuses, committed deadlines and the reason each task was shortlisted. If nothing looks useful, the rule shows **Skipped this time**. This still uses your subscription allowance.
+
+![Why AI chose to prepare a product demo and the resulting checklist](images/work-discovery.png)
+
+Open the task title on Today to see the assistant’s reasoning, draft and source. It can prepare a work plan, checklist, questions or message. It never sends a draft to anyone. **Stop** prevents further preparation and keeps existing drafts.
+
 ### Prepare for a meeting in advance
 
 On your computer, open Today in work mode and turn editing on. Open **Prepare a meeting** (or **List** if a draft is showing). Choose **Set up AI prep** for a meeting, then choose the project, assistant, lead time, minutes per demo and minimum Q&A time. Nothing runs until you select **Allow AI prep**. For a weekly meeting you can also choose to repeat it.

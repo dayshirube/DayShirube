@@ -7,6 +7,7 @@ import re
 import secrets
 
 import autonomy as core
+import work_discovery as discovery
 
 GOALS = {
     "due": "Propose a realistic recovery sequence for imminent or overdue commitments.",
@@ -25,12 +26,17 @@ def groups(projects):
             and p.get("status") == "active" and p.get("area") != "personal"]
 
 
-def selected(rule, view, day):
+def selected(rule, view, day, data=None):
     group, kind = rule["project"], rule["kind"]
     if group not in groups(view["projects"]):
         return []
     project = next(p for p in view["projects"] if p["id"] == group["id"])
     counts = Counter(t.get("id") for p in view["projects"] for t in p["tasks"])
+    if kind == "discover":
+        pool = discovery.pool(project, counts, view, day)
+        if data is None:  # Validating a saved choice, independent of the other candidates.
+            return pool
+        return discovery.shortlist(pool, data, rule.get("grant"), LIMIT)
     rows = []
     for t in project["tasks"]:
         if not t.get("id") or counts[t["id"]] != 1 or not t.get("title") or t.get("inbox"):
@@ -62,7 +68,8 @@ def recipe(req, view):
     from secrets_vault import redact
     project = next((p for p in groups(view["projects"]) if p == req.get("project")), None)
     kind, agent, at, brief = (req.get(k) for k in ("kind", "agent", "at", "brief"))
-    if (not project or not isinstance(kind, str) or kind not in GOALS or agent not in ("codex", "claude")
+    if (not project or not isinstance(kind, str) or (kind not in GOALS and kind != "discover")
+            or (kind == "discover" and brief != "") or agent not in ("codex", "claude")
             or type(req.get("workdays")) is not bool or not isinstance(at, str)
             or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", at) or not isinstance(brief, str)
             or len(brief) > 400 or redact(brief) != brief):
@@ -85,7 +92,7 @@ def editor(path, req, view, now, paused):
             raise ValueError(core.STALE)
         if action in ("preview", "allow"):
             rule = recipe(req, view)
-            rows = selected(rule, view, day)
+            rows = selected(rule, view, day, data)
             preview = core.stamp([rule, rows])
             if action == "preview":
                 return dict(rows=rows, preview=preview)
@@ -97,6 +104,7 @@ def editor(path, req, view, now, paused):
             rules[grant] = dict(rule, grant=grant)
         elif action == "stop" and req.get("id") in rules:
             del rules[req["id"]]
+            data.get("seen", {}).pop(req["id"], None)
         elif action == "dismiss" and req.get("id") in drafts:
             del drafts[req["id"]]
         else:
@@ -118,19 +126,27 @@ def editor(path, req, view, now, paused):
         elif any(d["rule"]["grant"] == rule["grant"] for d in drafts.values()):
             state = "pending"
         else:
-            current = selected(rule, view, day)
+            current = selected(rule, view, day, data)
             if not current:
                 state = "empty"
             elif rule.get("last") == core.stamp(current):
                 state = "unchanged"
         jobs.append(dict(rule, state=state))
-    results = [dict(d, id=k, valid=selected(d["rule"], view, day) == d["rows"])
+    def valid(d):
+        current = selected(d["rule"], view, day)
+        if d["rule"]["kind"] == "discover":
+            return len(d["rows"]) == 1 and d["rows"][0] in current
+        return current == d["rows"]
+
+    results = [dict(d, id=k, valid=valid(d))
                for k, d in reversed(list(drafts.items()))]
     return dict(revision=core.stamp(data), groups=groups(view["projects"]), jobs=jobs, results=results,
                 paused=paused, full=len(drafts) >= MAX_PENDING)
 
 
 def generate(job):
+    if job.rule["kind"] == "discover":
+        return discovery.generate(job)
     payload = {"day":job.day, "requested_draft":job.rule["brief"] or GOALS[job.rule["kind"]],
                "tasks":[{k:r[k] for k in ("title","status","due")} for r in job.source["rows"]]}
     prompt = ("Produce only the requested plain text draft in " + job.source["language"] +
@@ -158,7 +174,7 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
         for rule in available(data, now):
             if rule["workdays"] and not view["workday"]:
                 continue
-            rows = selected(rule, view, now.date())
+            rows = selected(rule, view, now.date(), data)
             if not rows or rule.get("last") == core.stamp(rows):
                 continue
             yield core.Job(slot(rule, now.date()), str(now.date()), rule,
@@ -172,9 +188,13 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
         if (not isinstance(reply, str) or not reply.strip() or len(reply) > 2000
                 or redact(reply) != reply or re.search(r"https?://|[\x00-\x08\x0b\x0c\x0e-\x1f]", reply, re.I)):
             raise ValueError("Invalid draft")
+        if job.rule["kind"] == "discover":
+            return {"choice": discovery.parse(reply, job.source["rows"])}
         return reply.strip()
 
     def publish(job, result, data, now):
+        if job.rule["kind"] == "discover":
+            return discovery.publish(job, result["choice"], data)
         rows = job.source["rows"]
         data.setdefault("drafts", {})[job.key] = dict(rule=job.rule, rows=rows, day=job.day, text=result)
         data["rules"][job.rule["grant"]]["last"] = core.stamp(rows)
