@@ -34,7 +34,54 @@ const launch = require("./browser-launch.cjs");
     await page.locator("work-ahead [data-ahead=found]").click();
     await tap("accept");
     await tap("delegateWork");
+    const ext=process.env.WORK_OFFICE;
+    if(ext==="xlsx-edit"){
+      await tap("editFile");
+      await dlg.locator("[name=path]").selectOption("survey.xlsx");
+      await tap("checkFile");
+      await dlg.getByText("S1.B2").waitFor();
+      await tap("execute");
+      await tap("reloadRun");
+      await tap("reviewFile");
+      await dlg.locator("[data-ahead=saveFile]").waitFor();
+      assert.match(await dlg.innerText(),/S1.B2/);
+      assert.deepEqual(await dlg.locator(".qr-body > .qr-row .ahead-draft").allTextContents(),["4","5"]);
+      await dlg.locator("details summary").click();
+      assert.deepEqual(await dlg.locator("details .ahead-draft").allTextContents(),["Topic","Rating","Demo","5"]);
+      assert(!calls.includes("save_file"));
+      await tap("saveFile");
+      await dlg.locator("[data-open-app$='.xlsx']").waitFor();
+      assert.deepEqual(errors,[]);
+      return;
+    }
     await tap("newFile");
+    if(ext){
+      await dlg.locator("[name=format]").selectOption(ext);
+      await dlg.locator("[name=path]").fill("Survey");
+      if(process.env.FORMAT_SHOT)await dlg.screenshot({path:process.env.FORMAT_SHOT});
+      await tap("checkFile");
+      await dlg.getByText("data/docs/Survey."+ext).waitFor();
+      await tap("execute");
+      await tap("reloadRun");
+      await tap("reviewFile");
+      await dlg.locator("[data-ahead=saveFile]").waitFor();
+      if(ext==="xlsx"){
+        assert.equal(await dlg.locator("td").count(),6);
+        if(process.env.TABLE_SHOT)await dlg.screenshot({path:process.env.TABLE_SHOT});
+      }
+      assert(!calls.includes("save_file"));
+      await page.setViewportSize({width:390,height:800});
+      assert(await dlg.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      await tap("saveFile");
+      if(ext==="xlsx"){
+        await dlg.locator("[data-open-app$='.xlsx']").waitFor();
+      }else{
+        await tap("openFile");
+        await page.waitForFunction(()=>document.querySelector(".office-view")?.shadowRoot?.textContent.includes("Collect feedback"));
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     await dlg.locator("[name=path]").fill("Preview");
     await tap("checkFile");
     await dlg.getByText("data/docs/Preview.md").waitFor();

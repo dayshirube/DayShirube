@@ -14,11 +14,15 @@ Choose **Review request**, check the title and draft and optionally add a note. 
 
 AI produces text. For example, it can prepare a survey and flag distribution and collection for you. It never sends messages or marks tasks complete. Use **Copy output** to reuse the text. **Checked** clears the notice from Today and keeps the result in history.
 
-Choose **Create a document** or **Edit a file** when reviewing the request. Files live under `data/docs` in your workspace. Enter a new name (defaults to `.md`) or select an existing file. Review the entire document before running, as the AI receives the displayed text. Use editable Markdown or text files in UTF-8, up to 8,000 characters, without secrets, links or HTML.
+Choose **Create a document** when reviewing the request. Select **File format** and enter a name under `data/docs` in your workspace. If you omit the extension, the selected format is used. Word (.docx) creates headings and paragraphs, Excel (.xlsx) creates a table, and PowerPoint (.pptx) creates slides from headings. Markdown and plain text are also available.
+
+![Preview an Excel table before saving](images/work-office.png)
+
+Choose **Edit a file** to replace text in Word or PowerPoint, or text and numbers in Excel. Locations identify editable content. For example, S1.B2 is cell B2 on the first sheet. Formulas and images stay intact. AI receives the displayed text and locations, up to 8,000 characters. Avoid files containing secrets. Protected files, macros and external references are not supported.
 
 ![Before and after changes to a product demo survey](images/work-files.png)
 
-Choose **Review changes** to check the destination and content, then **Save** or **Save changes**. If the original has changed, use **Save as** to keep a separate copy. Choose **Open document** to read the saved version. **Save as a document** also works on earlier text results.
+Choose **Review changes** to check the destination and content, then **Save** or **Save changes**. A changed original cannot be overwritten. Saving an edited Office file under another name also requires the original version. You can keep the proposed text separately in Markdown. Use **Open document** to read a saved file or **Open in app** for Excel. **Save as a document** also works on earlier text results.
 
 If AI needs more information, choose **Try again** to update your note. Requests expire after 15 minutes in the queue or 5 minutes in progress. Retries always require your confirmation. **Cancel request** stops queued work. Once processing starts, cancellation only discards the result.
 

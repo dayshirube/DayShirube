@@ -67,10 +67,22 @@ with tempfile.TemporaryDirectory() as directory:
     (docs / "demo.md").write_text("# Product demo survey\n\n1. Comments?\n" if english else
                                    "# 新商品デモのアンケート\n\n1. 感想は？\n", encoding="utf-8")
 
+    import work_office
+    (docs / "survey.xlsx").write_bytes(work_office.create(".xlsx", "Topic\tRating\nDemo\t4"))
+
     def simulate_model(job):
         if job.rule["kind"] == "execution":
             if job.source["payload"].get("document"):
-                original = job.source["payload"]["document"]["original"]
+                document = job.source["payload"]["document"]
+                original = document["original"]
+                if document["format"] in ("Excel", "Word", "PowerPoint"):
+                    output = ("Topic\tQuestion\tRating\nDemo\tWhat stood out?\t5\nTrial\tWhat would you try?\t4" if english else
+                              "テーマ\t質問\t評価\n実演\t印象に残った点は？\t5\n体験\t試してみたい機能は？\t4")
+                    if document["mode"] == "edit":
+                        output = original.replace("S1.B2:n\t4","S1.B2:n\t5")
+                    elif document["format"] != "Excel":
+                        output = "# Product demo\nSurvey results\n# Next steps\nCollect feedback"
+                    return json.dumps(dict(state="delivered", output=output, remaining=""))
                 if job.source["payload"]["document"]["mode"] == "new":
                     assert not original
                     if not job.source["payload"]["instructions"]:

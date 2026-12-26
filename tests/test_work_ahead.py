@@ -699,3 +699,35 @@ class WorkAhead(TestCase):
             (docs / "source.md").write_bytes(raw)
             with self.assertRaises(ValueError):
                 self.edit("file_preview", id=key, mode="edit", path="source.md")
+
+    def test_office_execution_preserves_target_and_requires_review(self):
+        import work_office as office
+        docs = self.documents()
+        key = self.execution_idea()
+        path = docs / "survey.xlsx"
+        raw = office.create(".xlsx","Region\tOrders\nWest\t21")
+        path.write_bytes(raw)
+        def preview():
+            return self.edit("file_preview",id=key,mode="edit",path=path.name)
+        info = preview()
+        self.edit("execute",id=key,file=info["file"])
+        self.agent.return_value = json.dumps(dict(state="delivered",output="No coordinates",remaining=""))
+        self.tick()
+        self.assertEqual(self.edit()["executions"][0]["state"],"failed")
+        self.assertEqual(path.read_bytes(),raw)
+        self.edit("execute",id=key,file=info["file"])
+        result = info["original"].replace("21","24")
+        self.agent.return_value = json.dumps(dict(state="delivered",output=result,remaining=""))
+        self.tick()
+        doc = self.agent.call_args.args[0].source["payload"]["document"]
+        self.assertEqual(doc,dict(mode="edit",format="Excel",original=info["original"]))
+        review = self.edit("review_file",id=key)
+        self.assertEqual(review["changes"], [dict(ref="S1.B2",before="21",after="24")])
+        self.assertEqual(path.read_bytes(),raw)
+        path.write_bytes(office.create(".xlsx","Updated elsewhere"))
+        with self.assertRaises(ValueError):
+            self.edit("save_file",id=key,preview=review["preview"])
+        self.assertIn("Updated elsewhere",preview()["original"])
+        path.write_bytes(raw)
+        self.edit("save_file",id=key,preview=review["preview"])
+        self.assertEqual(preview()["original"],result)

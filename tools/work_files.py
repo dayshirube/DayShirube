@@ -12,12 +12,13 @@ from typing import Callable
 
 import autonomy as core
 import codenotes
+import work_office as office
 
 INVALID = "編集できる資料を選ぶか、新しいファイル名を指定してください。"
 CHANGED = "資料が変わりました。読み直すか、別名で保存してください。"
 UNSAFE = "秘密・リンク・HTMLを含まない8,000文字以内のUTF-8の資料を選んでください。"
 LIMIT = 8000
-EXTENSIONS = {".md", ".markdown", ".txt"}
+EXTENSIONS = {".md", ".markdown", ".txt", *office.FORMATS}
 
 
 def active_content(text):
@@ -85,16 +86,29 @@ class Documents:
         target = dict(mode=mode, path=str(p.relative_to(self.root)))
         text = ""
         if mode == "edit":
-            with p.open("rb") as stream:
-                raw = stream.read(4 * LIMIT + 1)
-            try:
-                text = raw.decode("utf-8")
-            except UnicodeError:
-                raise ValueError(UNSAFE) from None
+            ext = p.suffix.lower()
+            if ext in office.FORMATS:
+                raw = self.office_bytes(p)
+                text = office.process(raw, ext)
+            else:
+                with p.open("rb") as stream:
+                    raw = stream.read(4 * LIMIT + 1)
+                try:
+                    text = raw.decode("utf-8")
+                except UnicodeError:
+                    raise ValueError(UNSAFE) from None
             if not clean(text) or re.search(r"https?://", text, re.I) or active_content(text):
                 raise ValueError(UNSAFE)
             target["version"] = hashlib.sha256(raw).hexdigest()
         return dict(file=target, original=text.replace("\r\n", "\n"))
+
+    @staticmethod
+    def office_bytes(p, expected=None):
+        with p.open("rb") as stream:
+            raw = stream.read(office.MAX_BYTES + 1)
+        if expected and hashlib.sha256(raw).hexdigest() != expected:
+            raise ValueError(CHANGED)
+        return raw
 
     def verify(self, file):
         if not isinstance(file, dict):
@@ -115,10 +129,27 @@ class Documents:
         new = record["output"].replace("\r\n", "\n")
         if not clean(new) or not new.strip() or active_content(new):
             raise ValueError(UNSAFE)
-        if not file["path"].lower().endswith(".txt") or old.endswith("\n"):
+        ext = Path(file["path"]).suffix.lower()
+        source = record.get("file") or {}
+        original_ext = Path(source.get("path", "")).suffix.lower()
+        office_edit = source.get("mode") == "edit" and original_ext in office.FORMATS
+        if ext in office.FORMATS:
+            if office_edit:
+                if ext != original_ext:
+                    raise ValueError(INVALID)
+                if file != source:
+                    self.verify(source)
+            else:
+                office.validate(dict(format=office.FORMATS[ext], mode="new"), new)
+        elif ext != ".txt" or old.endswith("\n"):
             new = new.rstrip("\n") + "\n"
         proof = core.stamp([file, new, record["token"]])
         if req["action"] == "review_file":
+            if ext in office.FORMATS and file["mode"]=="edit":
+                before, after = office.values(old), office.values(new)
+                changes = [dict(ref=k.removesuffix(":n"), before=v, after=after[k])
+                           for k,v in before.items() if v!=after[k]]
+                return dict(file=file, preview=proof, output=new, changes=changes)
             before, after = old.splitlines(keepends=True), new.splitlines(keepends=True)
             changes = [dict(line=i+1, before="".join(before[i:j]), after="".join(after[k:l]))
                        for tag, i, j, k, l in SequenceMatcher(None, before, after).get_opcodes()
@@ -127,13 +158,33 @@ class Documents:
         if req.get("preview") != proof:
             raise ValueError(core.STALE)
         p = self.target(file["mode"], file["path"])
-        if file["mode"] == "edit":
+        if ext in office.FORMATS and office_edit:
+            original = self.target("edit", source["path"])
+            body = office.process(self.office_bytes(original, source["version"]), ext, new)
+            if office.process(body, ext) != new.rstrip("\n"):
+                raise ValueError(office.INVALID)
+        elif ext in office.FORMATS:
+            body = office.create(ext, new)
+        elif file["mode"] == "new":
+            body = new.encode("utf-8")
+        else:
+            body = None
+        if body is None:
             self.save_text(str(p), old, new)
         else:
             self.root.mkdir(exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=p.parent, mode="w", encoding="utf-8") as tmp:
-                tmp.write(new)
-                tmp.flush()
-                os.link(tmp.name, p)  # Publish only if the destination is still absent.
+            with tempfile.NamedTemporaryFile(dir=p.parent, delete=False) as tmp:
+                staged = Path(tmp.name)
+            try:
+                staged.write_bytes(body)
+                self.target(file["mode"], file["path"])
+                if file["mode"] == "edit":
+                    staged.chmod(p.stat().st_mode & 0o777)
+                    self.office_bytes(p, file["version"])
+                    os.replace(staged, p)
+                else:
+                    os.link(staged, p)
+            finally:
+                staged.unlink(missing_ok=True)
         record["saved"] = str(p)
         self.invalidate()

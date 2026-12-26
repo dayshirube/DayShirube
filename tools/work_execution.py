@@ -3,11 +3,13 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import json
+from pathlib import Path
 import re
 import secrets
 
 import autonomy as core
 import work_files
+import work_office as office
 
 
 ACTIVE = ("queued", "running")
@@ -88,7 +90,7 @@ def generate(job):
         "a survey and remaining=what the person still needs to do. If essential facts are absent, "
         "use state=needs_input, output empty and remaining=a specific question. Never request "
         "credentials or invent answers. Limit remaining to 500 characters. "
-        + format_hint + "Language: " + job.source["language"])
+        + format_hint + office.hint(document) + "Language: " + job.source["language"])
     if document:
         return core.generate(job.rule["agent"], data, prompt, max_chars=20000)
     return core.generate(job.rule["agent"], data, prompt)
@@ -153,8 +155,9 @@ def tick(path, lock, snapshot, ready, enabled, groups, run, clock):
                 record.update(state="changed", at=now.isoformat())
                 core.save(path, data)
                 return True
+            ext = Path(target["path"]).suffix.lower()
             data_in["document"] = dict(mode=target["mode"], original=original,
-                                       format="text" if target["path"].lower().endswith(".txt") else "Markdown")
+                                       format=office.FORMATS.get(ext, "text" if ext==".txt" else "Markdown"))
         record.update(state="running", at=now.isoformat())
         claim = core.stamp(entry)
         job = core.Job(key, str(now.date()), dict(rule, kind="execution"),
@@ -164,6 +167,8 @@ def tick(path, lock, snapshot, ready, enabled, groups, run, clock):
     try:
         reply = run(job) if enabled() else None
         result = parse(reply, "file" in record) if reply else dict(state="unavailable")
+        if result.get("output"):
+            office.validate(data_in.get("document"), result["output"])
     except Exception:
         result = dict(state="failed")
     with lock():
