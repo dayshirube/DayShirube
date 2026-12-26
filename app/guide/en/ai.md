@@ -196,6 +196,18 @@ In a new chat, **What if a meeting runs over?** lets you try rearranging a sched
 3. Hide parts with **Black out** or **Pixelate**, and draw with **Pen**. Use Black out for anything that must stay hidden.
 4. Apply with the check mark at the bottom, look it over, then send.
 
+## Mark an area and ask for a change
+
+In a desktop chat, choose **Open image alongside** next to a local image in a reply. Clicking the picture itself still zooms in.
+
+1. Drag over the area to highlight on the right. Drag again to redraw the outline.
+2. Choose **Attach with red outline** to add a copy of the **entire image** to your draft. The original stays unchanged.
+3. Check what’s visible, describe your change and send.
+
+If the reply includes one eligible image, switch between **Previous** and **New** to compare. For several images, open the one you want alongside. Each chat keeps its pair until the picture tab closes or you reload the page.
+
+![An outlined button on the right and the marked copy in the draft on the left](images/chat-pictures.png)
+
 ## Open documents and web pages alongside
 
 The panel to the right of the chat holds documents, web pages and other chats. Press + to open more.

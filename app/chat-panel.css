@@ -122,3 +122,29 @@ span.wl-open { cursor: default; }
 .mdoc-path-copy:hover { color: var(--ink); background: var(--surface-2); }
 .mdoc-bar .chat-pick-btn.chat-action-icon { width: 26px; height: 26px; min-height: 0; padding: 0; justify-content: center; border-radius: 8px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--ring); }
 .mdoc-bar .chat-action-icon svg { width: 13px; height: 13px; stroke: var(--ink-2); }
+
+/* Picture review uses the existing resizable conversation panel. */
+chat-picture { display: none; }
+@media (min-width: 861px) {
+  html:not([data-screen-columns],[data-column-frame]) .chat-log .chat-msg.ai:not(.live) .chat-inline-image + chat-picture {
+    display: inline-flex; vertical-align: middle; margin-inline-start: 4px;
+  }
+  .chat-log .chat-msg.ai .chat-inline-image:has(+ chat-picture) { max-width: calc(100% - 44px); }
+}
+.pic-review { display: grid; gap: 12px; min-width: 0; padding: 12px 0; }
+.pic-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pic-stage { display: grid; justify-items: center; background: var(--surface-2); padding: 12px; border-radius: 12px; border: 1px solid var(--line); min-width: 0; }
+.pic-sheet { position: relative; cursor: crosshair; max-width: 100%; min-width: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.pic-sheet img { display: block; max-width: 100%; max-height: 64vh; width: auto; height: auto; pointer-events: none; }
+.pic-rect { position: absolute; pointer-events: none; box-sizing: border-box; border: 2px solid #e11d36; box-shadow: 0 0 0 1px white, inset 0 0 0 1px white; }
+@media (min-width: 861px) and (max-width: 1199px) {
+  body:has(#drawer.dock.open [data-chp="pictures"]) .chat-layout:not(.side-off) {
+    grid-template-columns: 182px minmax(0, 1fr);
+  }
+  body:has(#drawer.dock.open [data-chp="pictures"]) .chat-side-top { flex-wrap: wrap; }
+  body:has(#drawer.dock.open [data-chp="pictures"]) .chat-side-top .btn.primary { flex-basis: 100%; }
+}
+/* Match chatDockW during the resize itself, before WebKit delivers the new dock width. */
+body:has(#drawer.dock.open [data-chp="pictures"]) .view[data-route="chat"] {
+  padding-right: calc(clamp(360px, var(--dock-w, 46vw), 100vw - 520px) + 24px);
+}

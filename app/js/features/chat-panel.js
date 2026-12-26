@@ -75,13 +75,14 @@ function chpLabel(t) {
   if (t.kind === "changes") return tr("変更");
   if (t.kind === "follow") return tr("この応答の変更");
   if (t.kind === "weblib") return tr("ブックマークと履歴");
+  if (t.kind === "pictures") return tr("画像の比較");
   if (t.kind === "watch") return tr("AI の画面");
   if (t.kind === "term") return t.title || tr("ターミナル");
   if (t.kind === "screen") return chpScreen(t.id)?.title || t.title || t.id;
   if (t.kind === "web") { if (t.title) return t.title; try { return new URL(t.url).host; } catch { return "Web"; } }
   return chpBase(t.path);
 }
-const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star", watch: "eye" };
+const CHP_ICON = { home: "plus", folder: "folder", changes: "swap", follow: "swap", web: "globe", doc: "file", term: "term", screen: "split", weblib: "star", watch: "eye", pictures: "image" };
 // サイドバーの項目（今日・カレンダーなど）を1つずつ。週／月のような中の切り替えは、開いた画面の上で選ぶ。
 // id はサイドバーの項目。開くのはその中で最後に見た画面（サイドバーと同じ）。会話の画面そのものは入れない
 function chpScreens() {
@@ -212,6 +213,7 @@ async function chpOpen(t, from, restoring = false) {
   if (t.kind === "follow") { if (!chatFollowShow(t.changes || chatFollowChanges.get(CH.msgs), true)) chpOpen({ kind: "changes" }, from); return; }
   if (t.kind === "web") { const W = t.id && WEBS.get(t.id); if (W?.info) { webRender(t.id, W.mode || "page", from); return; } const u = chatWebUrl(t.url); if (u) chatOpenWeb(u, "", from, t.id); return; }
   if (t.kind === "weblib") { webLibShow(from); return; }
+  if (t.kind === "pictures") { chatPictures.show(t, from); return; }
   if (t.kind === "watch") { chatWatch.show(from); return; }
   if (t.kind === "term") { if (t.id) termShow(t.id, from); else termNew(chatDocCwd(), from); return; }
   if (t.kind === "screen") {
