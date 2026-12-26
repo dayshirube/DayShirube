@@ -4,6 +4,7 @@
 const node = typeof module !== "undefined" && module.exports;
 const exhibits = node ? require("./exhibits.js") : window.slideExhibits;
 const layout = node ? require("./diagrams.js") : window.slideDiagram;
+const typeset = node ? require("./typeset.js") : window.slideTypeset;
 const objects = node ? require("./objects.js") : window.slideObjects;
 function diagramMarks(slide, area, s, { pptx, C, T, fit }) {
   const sx = area.w / 1200, sy = area.h / 400;
@@ -65,8 +66,10 @@ const editorial = deck.design === "forest" && !BRAND && !DENSE;
 const z = (n) => (DENSE ? Math.max(9, Math.round(n * 0.8)) : n);   // text size for the density
 const TITLE_Y = 0.62, BODY_Y = DENSE ? 1.5 : 1.85, FOOT_Y = 6.92;
 const T = (o) => ({ fontFace: FONT, color: C.ink, margin: 0, valign: "top", isTextBox: true, ...o });
-// Width in em: CJK = 1, ASCII ≈ 0.55.
-const ems = (s) => [...String(s ?? "")].reduce((k, ch) => k + (/[\x00-\x7f]/.test(ch) ? 0.55 : 1), 0);
+const { ems, countLines, textHeight, largest, stranded } = typeset;
+// A document to read keeps its fixed sizes and boxes.
+const evenWidth = (text, w, size) => (DENSE ? w : typeset.evenWidth(text, w, size));
+const headingBreak = (text, w, base, min) => (DENSE ? { size: base, w } : typeset.headingBreak(text, w, base, min));
 const linesAt = (text, w, size) => Math.ceil(ems(text) / Math.max(1, (w * 72) / size));
 const fit = (text, base, w, lines, min = 12) => {
   let size = base;
@@ -77,7 +80,7 @@ const fit = (text, base, w, lines, min = 12) => {
 const itemsOf = (v) => (Array.isArray(v) ? v : []).map((x) => (typeof x === "string" ? { text: x } : x || {}));
 // Text sizes inside exhibits shrink with the density; panels shrink them a bit more.
 const scaled = (k) => (o) => T({ ...o, ...(o.fontSize ? { fontSize: Math.max(8, Math.round(o.fontSize * k)) } : {}) });
-const X = exhibits({ preview, pptx, C, T: DENSE ? scaled(0.85) : T, ems, fit });
+const X = exhibits({ preview, pptx, C, T: DENSE ? scaled(0.85) : T, ems, fit, roomy: !DENSE });
 const XP = exhibits({ preview, pptx, C, T: scaled(0.72), ems, fit: (t, base, w, lines) => fit(t, base, w, lines, 9), compact: true });
 let MEDIA;                              // icons and photos, loaded before the slides are drawn
 const S = pptx.ShapeType;
@@ -159,9 +162,10 @@ function frame(slide, s, n, box = { x: M, w: W - 2 * M }) {
   const head = s.message || s.title || "";
   const size = DENSE ? (linesAt(head, box.w, 20) <= 2 ? 20 : 18) : linesAt(head, box.w, 24) <= 2 ? 24 : linesAt(head, box.w, 20) <= 3 ? 20 : 18;
   const headlineSize = editorial && ems(head) * 28 < box.w * 68 ? 28 : size;
-  slide.addText(head, T({ sourceKey: s.message ? "message" : "title", x: box.x, y: kicker ? 0.83 : TITLE_Y, w: box.w, h: 1.1, fontSize: headlineSize, bold: true }));
+  const headline = headingBreak(head, box.w, headlineSize, headlineSize - 2);
+  slide.addText(head, T({ sourceKey: s.message ? "message" : "title", x: box.x, y: kicker ? 0.83 : TITLE_Y, w: headline.w, h: 1.1, fontSize: headline.size, bold: true }));
   const lines = footer(slide, s, n, box);
-  const bodyTop = kicker ? 2.08 : BODY_Y;
+  const bodyTop = kicker ? 2.08 : !DENSE && countLines(head, headline.w, headline.size) === 1 ? BODY_Y - 0.35 : BODY_Y;
   let a = { x: box.x, y: bodyTop, w: box.w, h: FOOT_Y - 0.25 - bodyTop - Math.max(0, lines) * 0.2 };
   const take = itemsOf(typeof s.takeaway === "string" ? [s.takeaway] : s.takeaway);
   // Reuse the same takeaway text when the user switches back to a standard layout.
@@ -186,8 +190,13 @@ function frame(slide, s, n, box = { x: M, w: W - 2 * M }) {
   } else if (take.length) {
     const pw = DENSE ? 3.2 : 3.5, px = W - M - pw;
     slide.addShape(S.rect, { x: px, y: a.y, w: pw, h: a.h, fill: { color: C.soft }, line: { color: C.soft } });
-    slide.addText(take.map((t, i) => ({ text: t.text || "", options: { bold: i === 0, fontSize: z(i === 0 ? 16 : 13), color: i === 0 ? C.accent : C.ink, paraSpaceAfter: 10, breakLine: i < take.length - 1 } })),
-      T({ x: px + 0.3, y: a.y + 0.3, w: pw - 0.6, h: a.h - 0.6 }));
+    // Grow the text with the free room, and avoid a size that strands a character on its own line.
+    const tw = pw - 0.6, sizeAt = (i, k) => z((i === 0 ? 16 : 13) + k), space = (k) => 10 + k * 1.5;
+    const fits = (k) => take.reduce((sum, t, i) => sum + textHeight(t.text, tw, sizeAt(i, k)) + space(k) / 72, 0) <= (a.h - 0.6) * 0.8;
+    const score = (k) => k - take.reduce((sum, t, i) => sum + (stranded(t.text, tw, sizeAt(i, k)) ? (i ? 1.5 : 4) : 0), 0);
+    const grow = DENSE ? 0 : [4, 3, 2, 1].filter(fits).reduce((best, k) => (score(k) > score(best) ? k : best), 0);
+    slide.addText(take.map((t, i) => ({ text: t.text || "", options: { bold: i === 0, fontSize: sizeAt(i, grow), color: i === 0 ? C.accent : C.ink, paraSpaceAfter: space(grow), breakLine: i < take.length - 1 } })),
+      T({ x: px + 0.3, y: a.y + 0.3, w: tw, h: a.h - 0.6, valign: DENSE ? "top" : "middle" }));
     a = { ...a, w: a.w - pw - 0.4 };
   }
   // A small exhibit header (the slide's short title) when the big title carries the message.
@@ -198,40 +207,52 @@ function frame(slide, s, n, box = { x: M, w: W - 2 * M }) {
   return a;
 }
 
-function bulletRuns(items, size) {
+function bulletRuns(items, size, space = size < 14 ? 4 : 8) {
   const runs = [];
   for (const it of items) {
-    runs.push({ text: it.text || "", options: { bullet: { indent: 16 }, fontSize: size, color: C.ink, paraSpaceAfter: size < 14 ? 4 : 8, breakLine: true } });
+    runs.push({ text: it.text || "", options: { bullet: { indent: 16 }, fontSize: size, color: C.ink, paraSpaceAfter: space, breakLine: true } });
     for (const sub of itemsOf(it.sub)) {
-      runs.push({ text: sub.text || "", options: { bullet: { indent: 16 }, indentLevel: 1, fontSize: size - 2, color: C.sub, paraSpaceAfter: size < 14 ? 3 : 6, breakLine: true } });
+      runs.push({ text: sub.text || "", options: { bullet: { indent: 16 }, indentLevel: 1, fontSize: size - 2, color: C.sub, paraSpaceAfter: space * 0.75, breakLine: true } });
     }
   }
   if (runs.length) runs[runs.length - 1].options.breakLine = false;
   return runs;
 }
+// Height of bulletRuns(items, size, space) in a box of width w.
+const bulletsHeight = (items, size, w, space) => items.reduce((sum, it) => sum + textHeight(it.text, w - 0.25, size) + space / 72
+  + itemsOf(it.sub).reduce((k, sub) => k + textHeight(sub.text, w - 0.65, size - 2) + space * 0.75 / 72, 0), 0);
 
 // Rows with a bold heading on the left and the explanation on the right (executive summary style).
 function headedRows(slide, a, items, numbered) {
-  const rowH = Math.min(DENSE ? 1.0 : 1.25, a.h / Math.max(1, items.length));
+  const rowH = Math.min(DENSE ? 1.0 : 1.4, a.h / Math.max(1, items.length));
   const compact = editorial && items.every(it => it.head && ems(it.head) <= 6 && !it.icon) && a.w > 10;
-  const headW = compact ? 2.3 : Math.min(3.6, a.w * 0.32);
   const withIcon = items.some((it) => it.icon);
+  const lead = withIcon ? 0.75 : numbered && !compact ? 0.6 : 0, wide = Math.min(3.6, a.w * 0.32);
+  // The heading column is as wide as the longest heading needs, so the text starts next to it.
+  const headW = compact ? 2.3 : DENSE ? wide : Math.min(wide, Math.max(1.7, lead + Math.max(...items.map((it) => ems(it.head))) * 20 / 72 + 0.25));
+  const middle = compact || !DENSE, room = rowH - 0.28;
+  // One text size for every row: the largest that fits them all.
+  const rowText = DENSE || compact ? 0 : largest(19, 0, (n) => n >= 15 && items.every((it) => textHeight(it.text, a.w - headW - 0.3, n)
+    + itemsOf(it.sub).reduce((k, x) => k + textHeight(x.text, a.w - headW - 0.5, 12), 0) <= room));
+  const rowHead = rowText ? rowText + 1 : z(17);
   items.forEach((it, i) => {
     const y = a.y + rowH * i;
     let hx = a.x;
     if (withIcon) {
-      icon(slide, it.icon, a.x, y + 0.1, 0.56);
+      icon(slide, it.icon, a.x, middle ? y + (rowH - 0.56) / 2 : y + 0.1, 0.56);
       hx += 0.75;
     } else if (numbered && !compact) {
-      slide.addShape(S.ellipse, { x: a.x, y: y + 0.16, w: 0.42, h: 0.42, fill: { color: C.accent }, line: { color: C.accent } });
-      slide.addText(String(i + 1), T({ x: a.x, y: y + 0.16, w: 0.42, h: 0.42, fontSize: 14, bold: true, color: C.onAccent, align: "center", valign: "middle" }));
+      const cy = middle ? y + (rowH - 0.42) / 2 : y + 0.16;
+      slide.addShape(S.ellipse, { x: a.x, y: cy, w: 0.42, h: 0.42, fill: { color: C.accent }, line: { color: C.accent } });
+      slide.addText(String(i + 1), T({ x: a.x, y: cy, w: 0.42, h: 0.42, fontSize: 14, bold: true, color: C.onAccent, align: "center", valign: "middle" }));
       hx += 0.6;
     }
-    slide.addText(it.head || "", T({ x: hx, y: y + 0.14, w: headW - (hx - a.x), h: rowH - 0.28, valign: compact ? "middle" : "top", fontSize: fit(it.head, z(17), headW - (hx - a.x), 2, z(13)), bold: true, color: C.accent }));
+    slide.addText(it.head || "", T({ x: hx, y: y + 0.14, w: headW - (hx - a.x), h: room, valign: middle ? "middle" : "top", fontSize: fit(it.head, rowHead, headW - (hx - a.x), 2, z(13)), bold: true, color: C.accent }));
     const tw = a.w - headW - 0.3;
-    const body = [{ text: it.text || "", options: { fontSize: fit(it.text, compact ? 17 : z(15), tw, Math.max(1, Math.floor((rowH - 0.25) / (DENSE ? 0.26 : 0.32))), z(12)), color: C.ink, breakLine: !!itemsOf(it.sub).length } },
+    const size = rowText || fit(it.text, compact ? 17 : z(15), tw, Math.max(1, Math.floor((rowH - 0.25) / (DENSE ? 0.26 : 0.32))), z(12));
+    const body = [{ text: it.text || "", options: { fontSize: size, color: C.ink, breakLine: !!itemsOf(it.sub).length } },
       ...itemsOf(it.sub).map((x, k, arr) => ({ text: x.text || "", options: { bullet: { indent: 14 }, fontSize: z(12), color: C.sub, breakLine: k < arr.length - 1 } }))];
-    slide.addText(body, T({ x: a.x + headW + 0.3, y: y + 0.14, w: tw, h: rowH - 0.28, valign: compact ? "middle" : "top" }));
+    slide.addText(body, T({ x: a.x + headW + 0.3, y: y + 0.14, w: itemsOf(it.sub).length ? tw : evenWidth(it.text, tw, size), h: room, valign: middle ? "middle" : "top" }));
     if (i < items.length - 1) X.hline(slide, a.x, y + rowH, a.w, C.line, 0.75);
   });
 }
@@ -242,7 +263,8 @@ function lightCover(slide, s, b) {
   logo(slide, BRAND.logo, 0.9, 0.8, 3.0, 0.7);
   const tw = W - 1.8 - (b.image ? W * 0.45 - 0.5 : 0);
   if (b.image) photo(slide, b.image, W - W * 0.45, 0, W * 0.45, H);
-  slide.addText(s.title || deck.title || "", T({ sourceKey: "title", x: 0.9, y: 2.2, w: tw, h: 1.9, fontSize: fit(s.title, 40, tw, 2, 26), bold: true, valign: "bottom" }));
+  const base = fit(s.title, 40, tw, 2, 26), cover = headingBreak(s.title, tw, base, Math.round(base * 0.85));
+  slide.addText(s.title || deck.title || "", T({ sourceKey: "title", x: 0.9, y: 2.2, w: cover.w, h: 1.9, fontSize: cover.size, bold: true, valign: "bottom" }));
   if (b.subtitle || s.message) slide.addText(b.subtitle || s.message, T({ x: 0.9, y: 4.6, w: tw, h: 0.9, fontSize: 18, color: C.sub }));
   const foot = [b.presenter, b.date].filter(Boolean).join("　｜　");
   if (foot) slide.addText(foot, T({ x: 0.9, y: H - 1.1, w: tw, h: 0.4, fontSize: 13, color: C.sub }));
@@ -320,7 +342,8 @@ const kinds = {
     // With a photo: the picture takes the right side, the title stays on the dark left side.
     const pw = b.image ? W * 0.45 : 0, tw = W - 1.8 - (pw ? pw - 0.5 : 0);
     if (pw) photo(slide, b.image, W - pw, 0, pw, H);
-    slide.addText(s.title || deck.title || "", T({ sourceKey: "title", x: 0.9, y: 2.0, w: tw, h: 1.9, fontSize: fit(s.title, 40, tw, 2, 26), bold: true, color: C.onDark, valign: "bottom" }));
+    const base = fit(s.title, 40, tw, 2, 26), cover = headingBreak(s.title, tw, base, Math.round(base * 0.85));
+    slide.addText(s.title || deck.title || "", T({ sourceKey: "title", x: 0.9, y: 2.0, w: cover.w, h: 1.9, fontSize: cover.size, bold: true, color: C.onDark, valign: "bottom" }));
     if (b.subtitle || s.message) slide.addText(b.subtitle || s.message, T({ x: 0.9, y: 4.4, w: tw, h: 0.9, fontSize: 18, color: C.darkSub }));
     const foot = [b.presenter, b.date].filter(Boolean).join("　｜　");
     if (foot) slide.addText(foot, T({ x: 0.9, y: H - 1.1, w: tw, h: 0.4, fontSize: 13, color: C.darkSub }));
@@ -358,8 +381,9 @@ const kinds = {
     const items = itemsOf((s.body || {}).items);
     if (items.some((it) => it.head)) return headedRows(slide, a, items, false);
     const count = items.reduce((k, it) => k + 1 + itemsOf(it.sub).length, 0);
-    const size = z(count > 8 ? 15 : count > 5 ? 17 : 19);
-    slide.addText(bulletRuns(items, size), T({ ...a, x: a.x + 0.1, w: a.w - 0.1 }));
+    const base = z(count > 8 ? 15 : count > 5 ? 17 : 19);
+    const size = DENSE ? base : largest(24, base, (n) => bulletsHeight(items, n, a.w - 0.1, 16) <= a.h * 0.9);
+    slide.addText(size > base ? bulletRuns(items, size, 16) : bulletRuns(items, size), T({ ...a, x: a.x + 0.1, w: a.w - 0.1 }));
   },
   summary(slide, s, n) {
     if (s.body?.focus) return diagram(slide, s, n);
@@ -368,14 +392,17 @@ const kinds = {
   two(slide, s, n) {
     const a = frame(slide, s, n);
     const b = s.body || {};
-    const gap = b.arrow ? 0.9 : 0.5, w = (a.w - gap) / 2;
-    [b.left || {}, b.right || {}].forEach((side, i) => {
+    const gap = b.arrow ? 0.9 : 0.5, w = (a.w - gap) / 2, sides = [b.left || {}, b.right || {}];
+    const tall = (n) => Math.max(...sides.map((side) => bulletsHeight(itemsOf(side.items), n, w - 0.55, n > 15 ? 12 : 8)));
+    const size = DENSE ? z(15) : largest(20, 15, (n) => tall(n) <= (a.h - 1.1) * 0.9);
+    if (!DENSE) a.h = Math.min(a.h, Math.max(a.h * 0.72, tall(size) + 1.35));   // no half-empty panel
+    sides.forEach((side, i) => {
       const x = a.x + i * (w + gap), on = (b.emphasis || (b.arrow ? "right" : "")) === (i ? "right" : "left");
       if (on) slide.addShape(S.rect, { x, y: a.y, w, h: a.h, fill: { color: C.soft }, line: { color: C.soft } });
       const ix = icon(slide, side.icon, x + 0.25, a.y + 0.12, 0.52, { on, dim: !on && !!(b.emphasis || b.arrow) }) ? 0.68 : 0;
-      slide.addText(side.head || "", T({ x: x + 0.25 + ix, y: a.y + 0.2, w: w - 0.5 - ix, h: 0.45, fontSize: z(17), bold: true, color: on ? C.accent : C.ink }));
+      slide.addText(side.head || "", T({ x: x + 0.25 + ix, y: a.y + 0.2, w: w - 0.5 - ix, h: 0.45, fontSize: DENSE ? z(17) : fit(side.head, Math.max(17, size + 1), w - 0.5 - ix, 1, 17), bold: true, color: on ? C.accent : C.ink }));
       X.hline(slide, x + 0.25, a.y + 0.75, w - 0.5, on ? C.accent : C.ink, 1.25);
-      slide.addText(bulletRuns(itemsOf(side.items), z(15)), T({ x: x + 0.3, y: a.y + 0.95, w: w - 0.55, h: a.h - 1.1 }));
+      slide.addText(bulletRuns(itemsOf(side.items), size, size > 15 ? 12 : undefined), T({ x: x + 0.3, y: a.y + 0.95, w: w - 0.55, h: a.h - 1.1 }));
     });
     if (b.arrow) slide.addShape(S.chevron, { x: a.x + w + gap / 2 - 0.22, y: a.y + a.h / 2 - 0.35, w: 0.44, h: 0.7, fill: { color: C.mute }, line: { color: C.mute } });
   },
@@ -388,13 +415,13 @@ const kinds = {
       const x = a.x + i * w;
       if (i) X.vline(slide, x, top0, 2.9 + lift, C.line, 1);
       if (lift) icon(slide, it.icon, x + 0.3, top0, 0.62);
-      slide.addText(String(it.value || ""), T({ x: x + 0.3, y: top, w: w - 0.6, h: 1.3, fontSize: fit(it.value, 50, w - 0.6, 1, 26), bold: true, color: C.accent, valign: "bottom" }));
-      slide.addText(it.label || "", T({ x: x + 0.3, y: top + 1.4, w: w - 0.6, h: 0.75, fontSize: 15, bold: true }));
+      slide.addText(String(it.value || ""), T({ x: x + 0.3, y: top, w: w - 0.6, h: 1.3, fontSize: fit(it.value, DENSE ? 50 : 60, w - 0.6, 1, 26), bold: true, color: C.accent, valign: "bottom" }));
+      slide.addText(it.label || "", T({ x: x + 0.3, y: top + 1.4, w: w - 0.6, h: 0.75, fontSize: DENSE ? 15 : fit(it.label, 17, w - 0.6, 2, 15), bold: true }));
       if (it.delta) {
         const bad = /^[-−▲]/.test(String(it.delta)) !== (it.good === "down");   // good:"down" when a fall is good news
-        slide.addText(String(it.delta), T({ x: x + 0.3, y: top + 2.15, w: w - 0.6, h: 0.35, fontSize: 14, bold: true, color: bad ? C.neg : C.pos }));
+        slide.addText(String(it.delta), T({ x: x + 0.3, y: top + 2.15, w: w - 0.6, h: 0.35, fontSize: DENSE ? 14 : fit(it.delta, 16, w - 0.6, 1, 14), bold: true, color: bad ? C.neg : C.pos }));
       }
-      if (it.note) slide.addText(it.note, T({ x: x + 0.3, y: top + (it.delta ? 2.5 : 2.15), w: w - 0.6, h: 0.6, fontSize: 11, color: C.sub }));
+      if (it.note) slide.addText(it.note, T({ x: x + 0.3, y: top + (it.delta ? 2.5 : 2.15), w: w - 0.6, h: 0.6, fontSize: DENSE ? 11 : fit(it.note, 13, w - 0.6, 2, 11), color: C.sub }));
     });
   },
   flow(slide, s, n) {
@@ -414,20 +441,23 @@ const kinds = {
     const steps = itemsOf((s.body || {}).steps).slice(0, 6);
     const overlap = 0.12, w = (a.w + overlap * (steps.length - 1)) / Math.max(1, steps.length);
     const anyHi = steps.some((st) => st.highlight);
-    const top = a.y + Math.max(0, a.h - 3.6) * 0.35;
+    // Size the arrows and the text to the free room, then place the whole block a little above the middle.
+    const bh = DENSE ? 0.8 : 1, tw = w - overlap - 0.24, lift = steps.some((st) => st.icon) ? 0.8 : 0;
+    const tall = (n) => Math.max(0, ...steps.map((st) => (itemsOf(st.items).length ? bulletsHeight(itemsOf(st.items), n, tw, 8) : textHeight(st.text, tw, n))));
+    const size = DENSE ? 14 : largest(18, 14, (n) => bh + 0.25 + lift + tall(n) <= a.h * 0.85);
+    const top = a.y + (DENSE ? Math.max(0, a.h - 3.6) * 0.35 : Math.max(0, a.h - (bh + 0.25 + lift + tall(size))) * 0.42);
     steps.forEach((st, i) => {
       const x = a.x + i * (w - overlap), hi = st.highlight;
       const fill = hi || !anyHi ? C.accent : C.mute2;
       // Custom outlines: Quick Look draws the homePlate preset wrongly.
-      const tip = 0.32 / w, pts = i
-        ? [{ x: 0, y: 0 }, { x: w * (1 - tip), y: 0 }, { x: w, y: 0.4 }, { x: w * (1 - tip), y: 0.8 }, { x: 0, y: 0.8 }, { x: w * tip, y: 0.4 }, { close: true }]
-        : [{ x: 0, y: 0 }, { x: w * (1 - tip), y: 0 }, { x: w, y: 0.4 }, { x: w * (1 - tip), y: 0.8 }, { x: 0, y: 0.8 }, { close: true }];
-      slide.addShape(S.custGeom, { x, y: top, w, h: 0.8, points: pts, fill: { color: fill }, line: { color: C.bg, width: 1.5 } });
-      slide.addText(st.head || "", T({ x: x + (i ? 0.38 : 0.18), y: top, w: w - 0.65, h: 0.8, fontSize: fit(st.head, 15, w - 0.65, 2, 11), bold: true, color: fill === C.accent ? C.onAccent : "FFFFFF", align: "center", valign: "middle" }));
+      const tip = 0.32 / w, pts = [{ x: 0, y: 0 }, { x: w * (1 - tip), y: 0 }, { x: w, y: bh / 2 }, { x: w * (1 - tip), y: bh }, { x: 0, y: bh },
+        ...(i ? [{ x: w * tip, y: bh / 2 }] : []), { close: true }];
+      slide.addShape(S.custGeom, { x, y: top, w, h: bh, points: pts, fill: { color: fill }, line: { color: C.bg, width: 1.5 } });
+      slide.addText(st.head || "", T({ x: x + (i ? 0.38 : 0.18), y: top, w: w - 0.65, h: bh, fontSize: fit(st.head, DENSE ? 15 : 18, w - 0.65, 2, 11), bold: true, color: fill === C.accent ? C.onAccent : "FFFFFF", align: "center", valign: "middle" }));
       const items = itemsOf(st.items);
-      const body = items.length ? bulletRuns(items, 14) : [{ text: st.text || "", options: { fontSize: 14 } }];
-      const dy = icon(slide, st.icon, x + 0.12, top + 1.05, 0.6, { dim: anyHi && !hi }) ? 0.8 : 0;
-      slide.addText(body, T({ x: x + 0.12, y: top + 1.05 + dy, w: w - overlap - 0.24, h: a.y + a.h - top - 1.1 - dy }));
+      const body = items.length ? bulletRuns(items, size) : [{ text: st.text || "", options: { fontSize: size } }], under = top + bh + 0.25;
+      const dy = icon(slide, st.icon, x + 0.12, under, 0.6, { dim: anyHi && !hi }) ? 0.8 : 0;
+      slide.addText(body, T({ x: x + 0.12, y: under + dy, w: items.length ? tw : evenWidth(st.text, tw, size), h: a.y + a.h - under - 0.05 - dy }));
     });
   },
   chart(slide, s, n) { X.chart(slide, frame(slide, s, n), s.body || {}); },
@@ -503,47 +533,52 @@ const kinds = {
     const gap = 0.3, cw = (a.w - gap * (cols - 1)) / cols, tw = cw - 0.6;
     const full = (a.h - gap * (rows - 1)) / rows;
     const side = rows > 1;                       // two rows: the icon sits beside the heading to save height
-    const iconD = side ? 0.56 : 0.76;
-    const photoH = Math.min(cw * 0.6, full * 0.55);
-    const headH = (it) => (linesAt(it.head, side && it.icon ? tw - 0.75 : tw, 17) > 1 ? 0.78 : 0.44);
     const textOf = (it) => it.text || itemsOf(it.items).map((x) => x.text || "").join("\n");
-    // Cards as tall as the fullest one: empty card bottoms look unfinished.
-    const need = Math.max(...items.map((it) => (it.image ? photoH + 0.22 : 0.3) + (!it.image && it.icon && !side ? iconD + 0.22 : 0)
-      + Math.max(headH(it), side && it.icon ? iconD : 0) + 0.1 + Math.max(1, linesAt(textOf(it), tw, 14) + itemsOf(it.items).length) * 0.3 + 0.35));
-    const ch = Math.min(full, Math.max(need, full * 0.55));
+    // Cards as tall as the fullest one: empty card bottoms look unfinished. "k" grows the text with the free room.
+    const headAt = (k) => 17 + k, textAt = (k) => 14 + k, iconAt = (k) => (side ? 0.56 : 0.76 + k * 0.04);
+    const photoH = Math.min(cw * 0.6, full * 0.55);
+    const headH = (it, k) => (linesAt(it.head, side && it.icon ? tw - 0.75 : tw, headAt(k)) > 1 ? 0.78 : 0.44) * headAt(k) / 17;
+    const needAt = (k) => Math.max(...items.map((it) => (it.image ? photoH + 0.22 : 0.3) + (!it.image && it.icon && !side ? iconAt(k) + 0.22 : 0)
+      + Math.max(headH(it, k), side && it.icon ? iconAt(k) : 0) + 0.1 + Math.max(1, linesAt(textOf(it), tw, textAt(k)) + itemsOf(it.items).length) * 0.3 * textAt(k) / 14 + 0.35));
+    const grow = DENSE ? 0 : largest(5, 0, (k) => needAt(k) <= full * 0.9 && items.every((it) => headH(it, k) / headAt(k) <= headH(it, 0) / 17 + 1e-6)), iconD = iconAt(grow), need = needAt(grow);
+    const ch = Math.min(full, Math.max(need, full * (DENSE ? 0.55 : 0.8)));
+    const inset = !DENSE && !side && !items.some((it) => it.image) ? Math.max(0, ch - need) * 0.5 : 0;   // share the spare height
     const anyHi = items.some((it) => it.highlight);
     items.forEach((it, i) => {
       const x = a.x + (i % cols) * (cw + gap), y = a.y + Math.floor(i / cols) * (ch + gap);
       const on = !!it.highlight, dim = anyHi && !on;
       slide.addShape(S.rect, { x, y, w: cw, h: ch, fill: { color: on ? C.soft : C.bg }, line: { color: on ? C.soft : C.line, width: 0.75 } });
-      let ty = y + 0.3, hx = x + 0.3, hh = headH(it);
+      let ty = y + 0.3 + inset, hx = x + 0.3, hh = headH(it, grow);
       if (it.image) {
         photo(slide, it.image, x, y, cw, photoH);
         ty = y + photoH + 0.22;
-      } else if (icon(slide, it.icon, x + 0.3, y + 0.3, iconD, { on, dim })) {
+      } else if (icon(slide, it.icon, x + 0.3, ty, iconD, { on, dim })) {
         if (side) { hx += iconD + 0.19; hh = Math.max(hh, iconD); } else ty += iconD + 0.22;
       }
-      const hs = fit(it.head, 17, x + cw - 0.3 - hx, 2, 13);
+      const hs = fit(it.head, headAt(grow), x + cw - 0.3 - hx, 2, 13);
       slide.addText(it.head || "", T({ x: hx, y: ty, w: x + cw - 0.3 - hx, h: hh, fontSize: hs, bold: true, color: dim ? C.ink : C.accent, valign: side && it.icon ? "middle" : "top" }));
       const subs = itemsOf(it.items);
       const left = y + ch - ty - hh - 0.2;
-      const body = subs.length ? bulletRuns(subs, 13) : [{ text: it.text || "", options: { fontSize: fit(it.text, 14, tw, Math.max(1, Math.floor(left / 0.3)), 11), color: C.ink } }];
-      if (left > 0.2) slide.addText(body, T({ x: x + 0.3, y: ty + hh + 0.1, w: tw, h: left }));
+      const size = subs.length ? textAt(grow) - 1 : fit(it.text, textAt(grow), tw, Math.max(1, Math.floor(left / (0.3 * textAt(grow) / 14))), 11);
+      const body = subs.length ? bulletRuns(subs, size) : [{ text: it.text || "", options: { fontSize: size, color: C.ink } }];
+      if (left > 0.2) slide.addText(body, T({ x: x + 0.3, y: ty + hh + 0.1, w: subs.length ? tw : evenWidth(it.text, tw, size), h: left }));
     });
   },
   closing(slide, s, n) {
     const a = frame(slide, s, n);
     const items = itemsOf((s.body || {}).items).slice(0, 5);
     if (items.some((it) => it.head)) return headedRows(slide, a, items, true);
+    const contact = (s.body || {}).contact, free = a.h - (contact ? 0.55 : 0);
+    const step = DENSE ? 0.9 : Math.min(1.35, Math.max(0.9, free / Math.max(3, items.length))), d = DENSE ? 0.5 : 0.6;
+    const size = DENSE ? 19 : largest(24, 19, (n) => items.every((it) => textHeight(it.text, a.w - d - 0.25, n) <= step - 0.2));
     items.forEach((it, i) => {
-      const y = a.y + i * 0.9;
-      if (!icon(slide, it.icon, a.x, y + 0.05, 0.5, { on: true })) {
-        slide.addShape(S.ellipse, { x: a.x, y: y + 0.05, w: 0.5, h: 0.5, fill: { color: C.accent }, line: { color: C.accent } });
-        slide.addText(String(i + 1), T({ x: a.x, y: y + 0.05, w: 0.5, h: 0.5, fontSize: 16, bold: true, color: C.onAccent, align: "center", valign: "middle" }));
+      const y = a.y + i * step, cy = y + (step - 0.3 - d) / 2;
+      if (!icon(slide, it.icon, a.x, cy, d, { on: true })) {
+        slide.addShape(S.ellipse, { x: a.x, y: cy, w: d, h: d, fill: { color: C.accent }, line: { color: C.accent } });
+        slide.addText(String(i + 1), T({ x: a.x, y: cy, w: d, h: d, fontSize: DENSE ? 16 : 19, bold: true, color: C.onAccent, align: "center", valign: "middle" }));
       }
-      slide.addText(it.text || "", T({ x: a.x + 0.75, y, w: a.w - 0.75, h: 0.6, fontSize: 19, valign: "middle" }));
+      slide.addText(it.text || "", T({ x: a.x + d + 0.25, y: y - 0.05, w: evenWidth(it.text, a.w - d - 0.25, size), h: step - 0.2, fontSize: size, valign: "middle" }));
     });
-    const contact = (s.body || {}).contact;
     if (contact) slide.addText(contact, T({ x: a.x, y: a.y + a.h - 0.4, w: a.w, h: 0.4, fontSize: 13, color: C.sub }));
   },
 };

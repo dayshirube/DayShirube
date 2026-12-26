@@ -7,6 +7,7 @@
 function exhibits(ctx) {
   const { pptx, C, T, ems, fit } = ctx;
   const K = ctx.compact ? 0.65 : 1;              // room for axis and value labels (smaller inside panels)
+  const roomy = !!ctx.roomy;                     // a slide to present: rows and text may grow into the free height
   const S = pptx.ShapeType;
   const box = (slide, x, y, w, h, color, o = {}) =>
     slide.addShape(o.shape || S.rect, { x, y, w, h, fill: { color }, line: { color: o.line || color, width: o.lw || 0.75 }, ...(o.extra || {}) });
@@ -83,7 +84,7 @@ function exhibits(ctx) {
     const slot = a.w / n, groupW = slot * (series.length > 1 && !stacked ? 0.78 : 0.56);
     const bw = stacked ? groupW : groupW / series.length;
     const centers = [], tops = [];
-    const valSize = n > 10 ? 10 : 12;
+    const valSize = n > 10 ? 10 : roomy && n <= 6 ? 15 : 12, catSize = roomy && n <= 6 ? 14 : 12;
     cats.forEach((cat, i) => {
       const x0 = a.x + slot * i + (slot - groupW) / 2;
       const hi = isHi(b, i, cat);
@@ -103,7 +104,7 @@ function exhibits(ctx) {
       if (stacked) slide.addText(fmt(totals[i], b), T({ x: x0 - 0.2, y: baseY - plotH * totals[i] / max - valueH, w: groupW + 0.4, h: valueH, fontSize: valSize, bold: true, align: "center", valign: "bottom" }));
       centers.push(x0 + groupW / 2);
       tops.push(baseY - plotH * totals[i] / max - (stacked ? valueH : valueH));
-      slide.addText(String(cat), T({ x: a.x + slot * i, y: baseY + 0.08, w: slot, h: labelH - 0.08, fontSize: fit(cat, 12, slot, 2, 9), color: hi === true ? C.ink : C.sub, bold: hi === true, align: "center" }));
+      slide.addText(String(cat), T({ x: a.x + slot * i, y: baseY + 0.08, w: slot, h: labelH - 0.08, fontSize: fit(cat, catSize, slot, roomy ? 1 : 2, 9), color: hi === true ? C.ink : C.sub, bold: hi === true, align: "center" }));
     });
     hline(slide, a.x, baseY, a.w, C.sub, 1);
     deltaMark(slide, centers, tops, b.delta);
@@ -112,14 +113,14 @@ function exhibits(ctx) {
   function bar(slide, a, b) {
     const series = seriesOf(b), vals = series[0].values, cats = b.categories || [];
     let top = a.y + unitLabel(slide, a, b);
-    const n = cats.length, rowH = Math.min(0.62, (a.y + a.h - top) / Math.max(1, n));
+    const n = cats.length, rowH = Math.min(roomy ? 0.95 : 0.62, (a.y + a.h - top) / Math.max(1, n));
     const labelW = Math.min(3.2, a.w * 0.3), valW = 1.1;
     const plotW = a.w - labelW - valW - 0.15, max = Math.max(...vals.map((v) => Math.abs(v)), 0) || 1;
-    const size = rowH < 0.42 ? 11 : 13;
+    const size = rowH < 0.42 ? 11 : roomy && rowH > 0.6 ? 16 : 13;
     cats.forEach((cat, i) => {
       const y = top + rowH * i, hi = isHi(b, i, cat), v = vals[i] || 0;
       const w = plotW * Math.abs(v) / max;
-      slide.addText(String(cat), T({ x: a.x, y, w: labelW - 0.15, h: rowH, fontSize: size, bold: hi === true, align: "right", valign: "middle" }));
+      slide.addText(String(cat), T({ x: a.x, y, w: labelW - 0.15, h: rowH, fontSize: roomy ? fit(cat, size, labelW - 0.15, rowH > 0.6 ? 2 : 1, 11) : size, bold: hi === true, align: "right", valign: "middle" }));
       if (w > 0) box(slide, a.x + labelW, y + rowH * 0.18, w, rowH * 0.64, hi === false ? C.mute : C.accent);
       slide.addText(fmt(v, b), T({ x: a.x + labelW + w + 0.1, y, w: valW, h: rowH, fontSize: size, bold: hi === true, valign: "middle" }));
     });
@@ -140,7 +141,7 @@ function exhibits(ctx) {
     const X = (i) => a.x + (n === 1 ? plotW / 2 : step * i), Y = (v) => baseY - plotH * (v - min) / (max - min);
     const colors = series.length === 1 ? [C.accent] : series.map((_, k) => (isHi(b, k, series[k].name) === false ? C.mute : k === 0 ? C.accent : [C.mute2, C.mute][(k - 1) % 2]));
     hline(slide, a.x, baseY, plotW, C.sub, 1);
-    cats.forEach((cat, i) => slide.addText(String(cat), T({ x: X(i) - step / 2, y: baseY + 0.08, w: Math.max(step, 0.8), h: labelH - 0.08, fontSize: n > 12 ? 9 : 11, color: C.sub, align: "center" })));
+    cats.forEach((cat, i) => slide.addText(String(cat), T({ x: X(i) - step / 2, y: baseY + 0.08, w: Math.max(step, 0.8), h: labelH - 0.08, fontSize: n > 12 ? 9 : roomy ? 13 : 11, color: C.sub, align: "center" })));
     // End labels (value + series name) pushed apart so close lines do not print on top of each other.
     const endY = series.map((s) => Y(s.values[s.values.length - 1]));
     const order = endY.map((y, k) => k).sort((p, q) => endY[p] - endY[q]), gapY = 0.5;
@@ -217,9 +218,9 @@ function exhibits(ctx) {
       box(slide, x, y1, bw, Math.max(0.02, y2 - y1), estimated ? C.soft : color,
         estimated ? { line: C.accent, lw: 2 } : {});
       const label = isT ? fmt(q, b) : (up ? "+" : "−") + fmt(Math.abs(q - p), b);
-      slide.addText(label, T({ x: x - 0.2, y: y1 - valueH, w: bw + 0.4, h: valueH, fontSize: 12, bold: isT, color: isT ? C.ink : color, align: "center", valign: "bottom" }));
+      slide.addText(label, T({ x: x - 0.2, y: y1 - valueH, w: bw + 0.4, h: valueH, fontSize: roomy ? 15 : 12, bold: isT, color: isT ? C.ink : color, align: "center", valign: "bottom" }));
       if (i < cats.length - 1) hline(slide, x + bw, Y(q), slot - bw, C.sub, 0.75, "dash");
-      slide.addText(String(cat), T({ x: a.x + slot * i, y: baseY + 0.08, w: slot, h: labelH - 0.08, fontSize: fit(cat, 12, slot, 2, 9), color: C.sub, align: "center" }));
+      slide.addText(String(cat), T({ x: a.x + slot * i, y: baseY + 0.08, w: slot, h: labelH - 0.08, fontSize: roomy ? fit(cat, 14, slot, 1, 11) : fit(cat, 12, slot, 2, 9), color: C.sub, align: "center" }));
     });
     hline(slide, a.x, Y(0), a.w, C.sub, 1);
   }
@@ -342,20 +343,20 @@ function exhibits(ctx) {
     const periods = b.periods || [], rows = b.rows || [], ms = b.milestones || [];
     const nameW = Math.min(3, a.w * 0.24), gx = a.x + nameW, gw = a.w - nameW, cw = gw / Math.max(1, periods.length);
     const headH = 0.4, msH = ms.length ? 0.75 : 0;
-    const rowH = Math.min(0.7, (a.h - headH - msH) / Math.max(1, rows.length));
+    const rowH = Math.min(roomy ? 1 : 0.7, (a.h - headH - msH) / Math.max(1, rows.length)), up = roomy && rowH > 0.6 ? 3 : 0;
     periods.forEach((p, i) => {
-      slide.addText(String(p), T({ x: gx + cw * i, y: a.y, w: cw, h: headH, fontSize: 12, bold: true, color: C.sub, align: "center", valign: "middle" }));
+      slide.addText(String(p), T({ x: gx + cw * i, y: a.y, w: cw, h: headH, fontSize: up ? fit(p, 14, cw, 1, 12) : 12, bold: true, color: C.sub, align: "center", valign: "middle" }));
       if (i) vline(slide, gx + cw * i, a.y + headH, rowH * rows.length + msH, C.line, 0.75, "dash");
     });
     hline(slide, a.x, a.y + headH, a.w, C.sub, 1);
     const idx = (v) => (typeof v === "number" ? v : Math.max(0, periods.indexOf(v)));
     rows.forEach((r, i) => {
       const y = a.y + headH + rowH * i;
-      slide.addText(r.name || "", T({ x: a.x, y, w: nameW - 0.15, h: rowH, fontSize: 13, bold: true, valign: "middle" }));
+      slide.addText(r.name || "", T({ x: a.x, y, w: nameW - 0.15, h: rowH, fontSize: up ? fit(r.name, 13 + up, nameW - 0.15, 2, 13) : 13, bold: true, valign: "middle" }));
       const s = idx(r.start), e = idx(r.end ?? r.start);
       const x = gx + cw * s + 0.05, w = cw * (e - s + 1) - 0.1;
       box(slide, x, y + rowH * 0.18, w, rowH * 0.64, r.highlight ? C.accent : C.soft2, { shape: S.roundRect, extra: { rectRadius: 0.06 } });
-      if (r.label) slide.addText(r.label, T({ x: x + 0.1, y: y + rowH * 0.18, w: w - 0.2, h: rowH * 0.64, fontSize: fit(r.label, 12, w - 0.2, 1, 9), color: r.highlight ? C.onAccent : C.ink, valign: "middle" }));
+      if (r.label) slide.addText(r.label, T({ x: x + 0.1, y: y + rowH * 0.18, w: w - 0.2, h: rowH * 0.64, fontSize: fit(r.label, 12 + up, w - 0.2, 1, 9), color: r.highlight ? C.onAccent : C.ink, valign: "middle" }));
       hline(slide, a.x, y + rowH, a.w, C.line, 0.5);
     });
     const my = a.y + headH + rowH * rows.length + 0.12;
@@ -363,7 +364,7 @@ function exhibits(ctx) {
       const at = idx(m.at) + (typeof m.at === "number" && !Number.isInteger(m.at) ? 0 : 0.5);
       const cx = gx + cw * at;
       box(slide, cx - 0.12, my, 0.24, 0.24, m.highlight ? C.accent : C.ink, { shape: S.diamond });
-      slide.addText(m.label || "", T({ x: cx - 1.1, y: my + 0.28, w: 2.2, h: 0.32, fontSize: 11, bold: !!m.highlight, align: "center" }));
+      slide.addText(m.label || "", T({ x: cx - 1.1, y: my + 0.28, w: 2.2, h: 0.32, fontSize: up ? 13 : 11, bold: !!m.highlight, align: "center" }));
     });
     if (ms.length) slide.addText("節目", T({ x: a.x, y: my, w: nameW - 0.15, h: 0.3, fontSize: 12, color: C.sub }));
   }
@@ -403,11 +404,20 @@ function exhibits(ctx) {
       return "left";
     });
     let size = rows.length > 8 ? 12 : 14;
-    const lines = (text, w, sz) => Math.max(1, Math.ceil(ems(text) / Math.max(1, ((w - 0.2) * 72) / sz)));
+    const lines = (text, w, sz, k = 1) => Math.max(1, Math.ceil(ems(text) / Math.max(1, ((w - 0.2) * 72 * k) / sz)));
     const heights = (sz) => rows.map((r) => Math.max(0.42, ...r.map((c, i) => lines(c, cw[i], sz) * sz * 1.45 / 72 + 0.18)));
     const headH = (sz) => Math.max(0.42, ...head.map((c, i) => lines(c, cw[i], sz) * sz * 1.45 / 72 + 0.16));
     let hs = heights(size);
     while (size > 10 && headH(size) + hs.reduce((k, v) => k + v, 0) > a.h) { size -= 1; hs = heights(size); }
+    // Free height goes to larger text first, then to taller rows (the table fills at most 85% of the body).
+    if (roomy) {
+      const total = (sz) => headH(sz) + heights(sz).reduce((k, v) => k + v, 0), lineCount = (sz, k) => rows.reduce((sum, r) => r.reduce((m, c, i) => m + lines(c, cw[i], sz, k), sum), 0);
+      const start = lineCount(size);
+      while (size < 17 && total(size + 1) <= a.h * 0.85 && lineCount(size + 1, 0.96) <= start) size += 1;
+      hs = heights(size);
+      const sum = hs.reduce((k, v) => k + v, 0), stretch = Math.min(1.55, (a.h * 0.85 - headH(size)) / sum);
+      if (stretch > 1) hs = hs.map((v) => v * stretch);
+    }
     const hh = head.length ? headH(size) : 0;
     const tableH = hh + hs.reduce((k, v) => k + v, 0);
     if (hiCol >= 0) box(slide, xs[hiCol], a.y, cw[hiCol], tableH, C.soft);
@@ -422,7 +432,7 @@ function exhibits(ctx) {
       if (ri === hiRow) box(slide, a.x, y, a.w, h, C.soft);
       r.forEach((c, i) => {
         const v = String(c ?? ""), m = v.match(/^H([0-4])$/);
-        if (m) return harvey(slide, xs[i] + cw[i] / 2, y + h / 2, Math.min(0.15, h * 0.3), Number(m[1]), i === hiCol || ri === hiRow ? C.accent : C.ink);
+        if (m) return harvey(slide, xs[i] + cw[i] / 2, y + h / 2, Math.min(roomy ? 0.2 : 0.15, h * 0.3), Number(m[1]), i === hiCol || ri === hiRow ? C.accent : C.ink);
         const marks = /^[◎○△×✓－-]$/.test(v);
         slide.addText(v, T({ x: xs[i] + 0.1, y, w: cw[i] - 0.2, h, fontSize: marks ? size + 4 : size, bold: i === 0 || ri === hiRow, color: marks && v === "◎" ? C.accent : C.ink,
           align: colAlign[i], valign: "middle" }));
