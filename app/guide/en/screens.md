@@ -217,8 +217,12 @@ Take the tour, or ask AI right there.
 
 Hide screens you don’t use, and group the ones you open now and then.
 
-- **Group**: drop one tab onto another to make a **tab group**.
-- **Hide or reorder**: use the slider icon at the bottom of the sidebar.
+- **Collapse a section** by clicking its heading, such as Work or Notes, in the desktop sidebar. Click again to expand it. This browser remembers which sections you closed.
+- **Create a group** with the **+** beside a heading. Select at least two tabs and choose **Save**. Tabs from that section come first. You can also select tabs from other sections or drag one tab onto another in the sidebar.
+- **Open a group** by clicking its folder and choosing a screen. The number shows how many tabs you can open. Use **Edit group** to rename it, change its tabs or ungroup them.
+- **Hide screens** using the slider icon at the bottom of the sidebar. You can also choose **Create tab group** there.
+
+In icon view and on narrow screens, tabs in collapsed sections remain available.
 
 ![A “Now and then” group opened to show the screens inside](images/sidebar-tab-groups.png)
 

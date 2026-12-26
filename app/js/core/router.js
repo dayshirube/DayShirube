@@ -221,7 +221,7 @@ function moveIndicator(target) {
   const active = $("#nav a.active");
   const selected = navFolderRow(active);
   $$("#nav > [data-nav-folder]").forEach((folder) => folder.classList.toggle("active", folder === selected));
-  const a = target instanceof Element ? navFolderRow(target) : selected;
+  const a = navSectionRow(target instanceof Element ? navFolderRow(target) : selected);
   const ind = $("#navIndicator"); if (!a || !ind) return;
   const instant = target != null && !(target instanceof Element);
   const horizontal = matchMedia("(max-width: 860px)").matches;

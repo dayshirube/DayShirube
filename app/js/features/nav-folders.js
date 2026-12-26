@@ -31,25 +31,74 @@ function navFoldersApply(links) {
     buttons.delete(key);
     const name = navFolderName(folder);
     button.dataset.tip = name;
-    const preview = shown.slice(0, 4).map(navFolderIcon).join("");
-    const html = `<span class="nav-folder-preview" aria-hidden="true">${preview}</span><span class="nav-folder-label">${esc(name)}</span>`;
+    const html = `${I.folder}<span class="nav-folder-label">${esc(name)}</span><span class="nav-folder-count">${shown.length}</span>`;
     if (button._folderHtml !== html) { button.innerHTML = html; button._folderHtml = html; }
     shown.forEach((link) => { link.dataset.navFolderMember = key; });
     if (button.nextElementSibling !== shown[0]) shown[0].before(button);
   }
   buttons.forEach((button) => button.remove());
-  $$(".nav-group", nav).forEach((heading) => {
-    let row = heading.nextElementSibling;
-    while (row && !row.matches(".nav-group, [data-nav-folder], a[data-route]:not([hidden], [data-nav-folder-member])")) {
-      row = row.nextElementSibling;
+  navSectionsApply(nav);
+}
+
+// Keep real links available to shortcut assignment and the horizontal bar.
+// Only the desktop layout with visible section controls hides folded rows.
+const navSectionHeads = new WeakMap();
+const navFoldKey = "bridge.navFolded";
+const navFolded = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(navFoldKey));
+  if (Array.isArray(saved)) saved.forEach((key) => navFolded.add(key));
+} catch { /* Storage is optional. */ }
+
+function navSectionKey(head) {
+  return head.dataset.group || "title:" + (uiShellSource.get(head)?.text || head.textContent);
+}
+
+function navSectionFold(head, fold) {
+  const key = navSectionKey(head);
+  if (fold) navFolded.add(key);
+  else navFolded.delete(key);
+  try { localStorage.setItem(navFoldKey, JSON.stringify([...navFolded])); } catch { /* Keep this session's choice. */ }
+  navSectionsApply(navFolderNav);
+  moveIndicator();
+}
+
+function navSectionsApply(nav) {
+  const available = 'a[data-route]:not([hidden], [data-nav-folder-member], [data-route="chat"])';
+  const canGroup = SERVED && nav.querySelectorAll(available).length >= 2;
+  for (const head of $$(".nav-group", nav)) {
+    const fold = navFolded.has(navSectionKey(head));
+    let visible = false, eligible = false;
+    for (let row = head.nextElementSibling; row && !row.matches(".nav-group"); row = row.nextElementSibling) {
+      if (!row.matches("a[data-route], [data-nav-folder]")) continue;
+      navSectionHeads.set(row, head);
+      row.classList.toggle("nav-folded", fold);
+      if (row.matches(available)) eligible = true;
+      if (!row.hidden && !row.hasAttribute("data-nav-folder-member")) visible = true;
     }
-    heading.hidden = !row || row.matches(".nav-group");
-  });
+    head.hidden = !visible;
+    // The language switch replaces the heading text. Rebuild only when necessary
+    // so a refresh keeps keyboard focus and the original text used by extensions.
+    if (!head.querySelector(".nav-section-toggle")) {
+      const title = head.textContent;
+      head.innerHTML = `<button type="button" class="nav-section-toggle">${I.chevronDown}<span>${esc(title)}</span></button><button type="button" class="nav-section-add">${I.plus}</button>`;
+    }
+    const toggle = head.querySelector(".nav-section-toggle");
+    toggle.setAttribute("aria-expanded", String(!fold));
+    const add = head.querySelector(".nav-section-add");
+    add.hidden = !canGroup || !eligible;
+    add.dataset.tip = tr("タブグループを作る");
+    add.setAttribute("aria-label", add.dataset.tip + " · " + head.textContent);
+  }
 }
 
 function navFolderRow(link) {
   const key = link?.dataset.navFolderMember;
   return key ? $(`#nav > [data-nav-folder="${CSS.escape(key)}"]`) : link;
+}
+
+function navSectionRow(row) {
+  return row?.classList.contains("nav-folded") && !row.offsetHeight ? navSectionHeads.get(row) : row;
 }
 
 async function navFolderSave(next, previous) {
@@ -134,7 +183,7 @@ function navFolderSettings(slot) {
   };
 }
 
-function navFolderEdit(key, settings) {
+function navFolderEdit(key, settings, section) {
   if ($(".nav-folder-editor[open]")) return;
   const previous = navFolders();
   const existing = previous.find((folder) => folder.routes[0] === key);
@@ -143,13 +192,19 @@ function navFolderEdit(key, settings) {
   const links = new Map(navFolderLinks().map((a) => [a.dataset.route, a]));
   const choices = [...new Set([...members, ...links.keys()])].filter((r) => members.includes(r) ||
     (!unavailable.has(r) && !links.get(r).hidden));
+  const inSection = (r) => navSectionHeads.get(links.get(r)) === section;
+  if (section) choices.sort((a, b) => Number(inSection(b)) - Number(inSection(a)));
+  let lastHead;
   const editor = navFolderDialog("editor", tr(existing ? "グループを編集" : "タブグループを作る"), `
     <label>${esc(tr("グループ名"))}<input name="folderName" maxlength="48" value="${esc(existing?.name || "")}"
       placeholder="${esc(tr("タブグループ"))}"></label>
     <p class="ask-hint" id="nav-folder-selection-hint">${esc(tr("まとめるタブを2つ以上選んでください。"))}</p>
     <div class="ne-list" role="group" aria-labelledby="nav-folder-selection-hint">${choices.map((r) => {
       const link = links.get(r);
-      return `<label class="ne-row"><input type="checkbox" name="member" value="${esc(r)}"${members.includes(r) ? " checked" : ""}>
+      const head = section && navSectionHeads.get(link);
+      const label = head && head !== lastHead ? `<h4>${esc(head.textContent)}</h4>` : "";
+      lastHead = head;
+      return `${label}<label class="ne-row"><input type="checkbox" name="member" value="${esc(r)}"${members.includes(r) ? " checked" : ""}>
         <span class="ne-ic" aria-hidden="true">${link ? navFolderIcon(link) : ""}</span>
         <span class="ne-name">${esc(link ? navFolderLabel(link) : r)}</span></label>`;
     }).join("")}</div>
@@ -176,7 +231,10 @@ function navFolderEdit(key, settings) {
         $(`[data-nav-folder-settings-key="${CSS.escape(newKey)}"]`, settings)?.focus({ preventScroll: true });
       } else {
         const r = value?.routes[0] || key;
-        navFolderRow($(`#nav a[data-route="${CSS.escape(r)}"]`))?.focus({ preventScroll: true });
+        const link = $(`#nav a[data-route="${CSS.escape(r)}"]`);
+        const head = navSectionHeads.get(link);
+        if (section && head && navFolded.has(navSectionKey(head))) navSectionFold(head, false);
+        navFolderRow(link)?.focus({ preventScroll: !section });
       }
     } else {
       controls.forEach((el) => { el.disabled = false; });
@@ -211,6 +269,12 @@ function navFolderDropTarget(event) {
 }
 
 navFolderNav.addEventListener("click", (event) => {
+  const head = event.target.closest(".nav-group button")?.parentElement;
+  if (head) {
+    if (event.target.closest(".nav-section-add")) navFolderEdit("", null, head);
+    else navSectionFold(head, !navFolded.has(navSectionKey(head)));
+    return;
+  }
   const button = event.target.closest("[data-nav-folder]");
   if (button) navFolderOpen(button);
 });

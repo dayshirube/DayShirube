@@ -18,19 +18,49 @@
 .nav > [data-nav-folder]:hover { color: var(--ink); background: var(--surface-2); }
 .nav > [data-nav-folder].active { color: var(--accent); font-weight: 650; }
 .nav-folder-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-folder-preview {
+.nav-folder-count {
   flex: none;
-  width: 20px;
-  height: 20px;
-  display: grid;
-  grid: repeat(2, 1fr) / repeat(2, 1fr);
-  gap: 1px;
-  padding: 2px;
-  border-radius: 6px;
-  background: color-mix(in srgb, currentColor 13%, transparent);
+  margin-inline-start: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: calc(11px * var(--fs, 1));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
-.nav-folder-preview svg { width: 100%; height: 100%; }
-.nav-folder-preview svg:nth-child(2):last-child { grid-area: 2 / 2; }
+.nav-section-toggle, .nav-section-add { display: none; }
+@media (min-width: 861px) {
+  :root:not([data-nav="icons"]) .nav > .nav-folded { display: none; }
+  :root:not([data-nav="icons"]) .nav-group:not([hidden]) {
+    display: flex;
+    align-items: center;
+    padding: 6px 6px 0;
+  }
+  .nav-group button:not([hidden]) {
+    display: flex;
+    align-items: center;
+    height: 28px;
+    padding: 0;
+    border-radius: 7px;
+    letter-spacing: inherit;
+  }
+  :root[data-nav="icons"] .nav-group button { display: none; }
+  .nav-section-toggle {
+    flex: 1;
+    min-width: 0;
+    gap: 7px;
+    margin-inline-start: 8px;
+  }
+  .nav-section-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-section-add { width: 28px; flex: none; justify-content: center; }
+  .nav-section-add svg { width: 16px; height: 16px; }
+  .nav-section-toggle svg { width: 14px; height: 14px; stroke-width: 2.3; }
+  .nav-section-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+  .nav-group button:hover, .nav-group button:focus-visible { color: var(--accent); background: var(--accent-soft); }
+}
 .nav:has(> [data-nav-folder].active) > .nav-indicator { display: block; }
 .nav:not(:has(> [data-nav-folder].active, > a.active:not([hidden], [data-nav-folder-member]))) > .nav-indicator { display: none; }
 .nav > .nav-folder-drop {
@@ -41,6 +71,7 @@
 }
 @media (min-width: 861px) {
   :root[data-nav="icons"] .nav > [data-nav-folder] { justify-content: center; padding: 11px 0; }
+  :root[data-nav="icons"] .nav-folder-count { position: absolute; top: 1px; right: 1px; min-width: 15px; padding: 0 3px; font-size: 10px; background: var(--surface); }
   :root[data-nav="icons"] .nav-folder-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; }
 }
 @media (min-width: 861px) and (hover: hover) {
@@ -56,6 +87,7 @@
     font-size: calc(11px * var(--fs, 1));
   }
   .nav-folder-label { max-width: 100%; }
+  .nav-folder-count { position: absolute; top: 1px; left: calc(50% + 5px); min-width: 15px; padding: 0 3px; font-size: 10px; background: var(--surface); }
 }
 
 dialog.nav-folder-picker {
