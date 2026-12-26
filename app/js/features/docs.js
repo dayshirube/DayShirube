@@ -557,7 +557,45 @@ function docFileUrl(path) {
   const rooted = path.replace(/\\/g, "/");
   return "/doc-file" + (rooted.startsWith("/") ? "" : "/") + rooted.split("/").map(encodeURIComponent).join("/");
 }
-async function openDoc(path, { push = true, from = null, focus = true } = {}) {
+function withTaskDocuments(action) {
+  if (!SERVED || !D?.packs?.some(p => p.enabled && p.routes?.includes("docs"))) return;
+  import("./task-documents.js").then(({ taskDocuments }) => action(taskDocuments)).catch(error => console.warn("Task documents unavailable", error));
+}
+
+// The task drawer is replaced on every refresh, including same-task edits.
+document.addEventListener("DOMContentLoaded", () => {
+  const mount = () => {
+    const task = BY_ID[drawer.dataset.task];
+    const after = drawer.querySelector(".d-next")?.closest(".d-sec") || drawer.querySelector(".task-top");
+    if (!task || !after || drawer.querySelector("[data-task-documents]")) return;
+    withTaskDocuments(refs => {
+      if (!after.isConnected || drawer.dataset.task !== task.id) return;
+      const slot = document.createElement("div");
+      slot.dataset.taskDocuments = task.id;
+      after.after(slot);
+      return refs.show(task, slot);
+    });
+  };
+  new MutationObserver(mount).observe(drawer, { attributes: true, attributeFilter: ["data-task"] });
+  mount();
+});
+
+async function openDoc(path, opts = {}) {
+  const source = opts.from;
+  const pane = source?.closest?.(".chat-main[data-pane]");
+  const task = source && drawer.contains(source) ? drawer.dataset.task :
+    pane ? CH.panes[Number(pane.dataset.pane)]?.task : opts.referenceTask;
+  const before = DOCS.cur;
+  await openDocContent(path, opts);
+  if (!docShown() || DOCS.cur?.path !== path || DOCS.cur === before) return;
+  const bar = drawer.querySelector(".mdoc-bar");
+  withTaskDocuments(refs => {
+    if (task) refs.change(task, path, { read: Date.now() });
+    if (bar?.isConnected) refs.attach(bar, path);
+  });
+}
+
+async function openDocContent(path, { push = true, from = null, focus = true } = {}) {
   const current = chatPanelOpening();
   if (typeof docEditLeaveOk === "function" && !(await docEditLeaveOk())) return;   // 編集中で保存していなければ確かめる
   if (!current()) return;

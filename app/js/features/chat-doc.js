@@ -244,7 +244,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("click", (e) => {
   const o = e.target.closest?.("[data-chat-docpick]"); if (!o) return;
-  const btn = o.closest(".chat-pick")?.querySelector("[data-chat-pick]"); chatPickClose(); openDoc(o.dataset.chatDocpick, { from: btn || o });
+  const btn = o.closest(".chat-pick")?.querySelector("[data-chat-pick]"); chatPickClose(); openDoc(o.dataset.chatDocpick, { from: btn || o, referenceTask: CH.task });
 });
 
 // ================= 「作った・直した資料」のカードの「差分」: その会話で直す前 → 今を、右の列に出す（ai-edits.js の openAiSession） =================

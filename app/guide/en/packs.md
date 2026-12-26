@@ -137,6 +137,17 @@ In **Discussions & tips** in [Packs](#/packs) on your PC, write down what’s ha
 
 > Anyone who can read the shared folder sees your posts, and anyone who can edit it can change them. Use it only with people you trust, and don’t write personal information. Withdrawing a post doesn’t remove it from files already saved.
 
+## Open documents from a task
+
+On desktop, the Document creation pack shows up to three **Related documents** in task details. Each title includes a reason, such as a work link, resume note, next action or progress log. Use **Show more** for the rest.
+
+![Related documents in task details](images/task-documents.png)
+
+- **Pin** keeps a document at the top. To undo **Hide**, expand the hidden list and choose **Show again**.
+- In the document viewer, **Related tasks** takes you back to tasks, including completed ones.
+- Documents opened from the task or its chat appear in the history. Documents reported as created by its chat appear as outputs. Only documents listed in registered folders appear.
+- Pins, hidden items, history and output associations stay in this browser. Clearing site data removes these records. Original files stay in place.
+
 ## Make and present slides
 
 Tell the chat at the bottom right the topic, audience, purpose and length.

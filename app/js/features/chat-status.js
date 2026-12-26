@@ -4,6 +4,12 @@
 const chatRunOfMsgs = (msgs) => chatRuns().find((r) => r.msgs === msgs);
 // Background commands and subagents have independent lifetimes within the main turn.
 function chatPhase(run, e) {
+  // Keep the originating pane even if the user switches chats mid-turn.
+  if (run.referenceTask === undefined) run.referenceTask = CH.panes.find(p => p.msgs === run.msgs)?.task || null;
+  if (run.referenceTask && e.k === "tool" && e.path && ["Write", "Delete"].includes(e.name)) {
+    const made = e.name === "Write" ? Date.now() : 0;
+    withTaskDocuments(refs => refs.change(run.referenceTask, e.path, { made }));
+  }
   if (e.k === "outside") return chatOutsideSet(run.sid, e.sources);
   if (e.k === "agent") return chatAgentNote(run, e);
   if (e.k === "shell") {

@@ -1,0 +1,145 @@
+/* PC task references. Only the document catalog can authorize a displayed path. */
+import "../locales/task-documents.js";
+
+export const taskDocuments = (() => {
+  const enabled = () => SERVED && D?.packs?.some(p => p.enabled && p.routes?.includes("docs"));
+  const documentPath = /\.(?:md|markdown|pdf|docx|pptx|html?|drawio|svg|png|jpe?g|webp|gif|txt|csv)$/i;
+  const key = id => "focus-task-documents-v1:" + id;
+  function records(id) {
+    try {
+      const entries = JSON.parse(localStorage.getItem(key(id)) || "[]");
+      return new Map(entries.filter(pair => Array.isArray(pair) && typeof pair[0] === "string" && pair[1] && typeof pair[1] === "object"));
+    } catch { return new Map(); }
+  }
+  function change(id, path, patch) {
+    if (!enabled() || !BY_ID[id] || !documentPath.test(path) || !path.startsWith("/") || path.includes("/.")) return;
+    const entries = records(id);
+    const value = { ...entries.get(path), ...patch };
+    entries.delete(path);
+    if (value.state || value.read || value.made) entries.set(path, value);
+    const recent = [...entries].filter(([, v]) => !v.state).slice(-100);
+    try { localStorage.setItem(key(id), JSON.stringify([...entries].filter(([, v]) => v.state).concat(recent))); }
+    catch { toast(tr("保存できませんでした。"), "err"); }
+  }
+
+  // Ambiguous relative names must never select an arbitrary root.
+  function index(docs) {
+    const paths = new Map(), relative = new Map();
+    for (const doc of docs) {
+      if (!documentPath.test(doc.path)) continue;
+      paths.set(doc.path, doc);
+      const k = JSON.stringify([doc.project, doc.rel]);
+      relative.set(k, relative.has(k) && relative.get(k) !== doc.path ? null : doc.path);
+    }
+    return { paths, relative };
+  }
+  function collect(t, catalog) {
+    const saved = records(t.id), found = new Map();
+    function add(raw, reason, rank, time = 0) {
+      if (!raw || /^https?:/i.test(raw)) return;
+      const name = String(raw).split("#")[0].replace(/^\.\//, "");
+      const path = name.startsWith("/") ? name : name.startsWith("file:") ? linuxPath(name) : catalog.relative.get(JSON.stringify([t.project.id, name]));
+      const doc = catalog.paths.get(path);
+      if (!doc) return;
+      const entry = saved.get(path);
+      const row = found.get(path) || { doc, reasons: new Set(), rank, time, state: entry?.state };
+      row.reasons.add(reason);
+      row.rank = Math.min(rank, row.rank);
+      row.time = Math.max(time, row.time);
+      found.set(path, row);
+    }
+    function scan(text, reason, rank) {
+      for (const m of String(text || "").matchAll(/`([^`\n]+)`|\]\(([^)\n]+)\)|(?:^|[\s、。「（:：])([^\s`「」、。()（）]+?\.[a-z0-9]+)(?=$|[\s、。」）,:：;]|#|$)/gi))
+        add(m[1] || m[2] || m[3], reason, rank);
+    }
+    for (const l of t.links || []) add(l.url, "作業リンク", 0);
+    scan(t.resume_note, "再開メモ", 1);
+    scan(t.next_action, "次の一手", 1);
+    for (const [path, entry] of saved) {
+      if (entry.made) add(path, "成果物", 2, entry.made);
+      if (entry.read) add(path, "参照履歴", 3, entry.read);
+      if (entry.state === "pin") add(path, "固定済み", -1);
+    }
+    for (const log of [...(t.log || [])].reverse()) scan(log.note, "進捗ログ", 4);
+    for (const l of t.parentT?.links || []) add(l.url, "親タスク", 5);
+    return [...found.values()].sort((a, b) => a.rank - b.rank || b.time - a.time);
+  }
+
+  let pending, cached, source, checked = 0;
+  async function catalog() {
+    if (DOCS.list && Date.now() - checked > 15000) {
+      checked = Date.now();
+      await docsCheckIndex({ self: true });
+    }
+    if (!DOCS.list) {
+      pending ||= apiGetAnswer("/api/docs?fresh=1").then(j => {
+        if (!DOCS.list) docsSetCatalog(j);
+      }).finally(() => { pending = null; });
+      await pending;
+    }
+    if (source !== DOCS.list) {
+      source = DOCS.list;
+      cached = index(source);
+      checked = Date.now();
+    }
+    return cached;
+  }
+  async function show(t, container) {
+    if (!enabled() || !container) return;
+    let db;
+    try { db = await catalog(); } catch { return; }
+    if (!container.isConnected || !enabled()) return;
+    const paint = () => {
+      const rows = collect(t, db);
+      const visible = rows.filter(r => r.state !== "hide");
+      const hidden = rows.filter(r => r.state === "hide");
+      const button = (state, label) => `<button type="button" class="btn sm" data-ref-state="${state}">${esc(tr(label))}</button>`;
+      const row = ({ doc, reasons, state }) => `<div data-ref-path="${esc(doc.path)}" style="display:flex;gap:6px;align-items:center;margin:6px 0">
+        <button type="button" class="btn sm" style="flex:1;min-width:0;display:block;text-align:start;height:auto;white-space:normal;overflow-wrap:anywhere" data-doc="${esc(doc.path)}" title="${esc(doc.path)}">
+        <b>${esc(doc.title || doc.rel)}</b><small class="sub" style="display:block">${esc([...reasons].map(k => tr(k)).join(" · "))}</small></button>
+        ${state === "hide" ? button("", "再表示") : state === "pin" ? button("", "固定を解除") : button("pin", "資料を固定") + button("hide", "資料を隠す")}</div>`;
+      const extra = (list, label) => list.length ? `<details><summary>${esc(tr(label))} (${list.length})</summary>${list.map(row).join("")}</details>` : "";
+      container.innerHTML = rows.length ? `<section class="d-sec"><h4>${I.file}${tr("関連資料")}</h4>${visible.slice(0,3).map(row).join("")}${extra(visible.slice(3),"もっと見る")}${extra(hidden,"非表示")}</section>` : "";
+    };
+    container.onclick = e => {
+      if (!e.target.closest("[data-doc]")) e.stopPropagation();
+      const button = e.target.closest("[data-ref-state]");
+      if (!button) return;
+      change(t.id, button.closest("[data-ref-path]").dataset.refPath, { state: button.dataset.refState });
+      paint();
+    };
+    paint();
+  }
+  function attach(bar, path) {
+    if (!documentPath.test(path) || bar.querySelector("[data-related-tasks]")) return;
+    const anchor = bar.querySelector(".mdoc-path");
+    if (!anchor) return;
+    anchor.insertAdjacentHTML("afterend", iconBtn(I.board, tr("関連タスク"), "data-related-tasks"));
+    bar.querySelector("[data-related-tasks]").onclick = async () => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "ask wide";
+      dialog.innerHTML = `<h3>${tr("関連タスク")}</h3><div class="sub" style="overflow-wrap:anywhere">${esc(path.split("/").pop())}</div><div role="status">${tr("読み込み中…")}</div><button class="btn sm" type="button">${tr("閉じる")}</button>`;
+      dialog.querySelector("button").onclick = () => dialog.close();
+      dialog.onclose = () => dialog.remove();
+      dialog.onkeydown = e => e.stopPropagation();
+      document.body.append(dialog);
+      dialog.showModal();
+      const list = dialog.querySelector("[role=status]");
+      let db;
+      try { db = await catalog(); } catch (error) { list.textContent = error.message; return; }
+      if (!dialog.open) return;
+      const items = TASKS.flatMap(t => {
+        const row = collect(t, db).find(r => r.doc.path === path && r.state !== "hide");
+        return row ? [`<p><button type="button" class="btn sm" style="max-width:100%;white-space:normal;height:auto;text-align:start" data-ref-task="${esc(t.id)}">${esc(t.title)} · ${esc(t.id)}</button><br><small class="sub">${esc([...row.reasons].map(k => tr(k)).join(" · "))}</small></p>`] : [];
+      });
+      list.innerHTML = items.join("") || `<p>${tr("関連タスクはありません")}</p>`;
+      list.onclick = async e => {
+        const target = e.target.closest("[data-ref-task]");
+        if (!target) return;
+        dialog.close();
+        if (await docEditLeaveOk()) openTask(target.dataset.refTask);
+      };
+    };
+  }
+  return { show, change, attach };
+})();
