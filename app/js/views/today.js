@@ -179,6 +179,7 @@ function viewWorkToday() {
   ${planMorningBand(plan, day)}
   ${isT ? overdueBand(ts) : ""}
   ${isT ? nowPanel() : ""}
+  ${isT && EDIT ? meetingPrepSlot() : ""}
   ${(top => top ? `<div class="today-top-slot">${top}</div>` : "")(packSlot("today.top", day))}
 
   <section class="stats">
@@ -306,3 +307,19 @@ const TODAY_FOLD = 5, TODAY_OPEN = new Set();
 const todayMore = (k) => TODAY_OPEN.has(k);
 const moreBtn = (k, n) => n > TODAY_FOLD ? `<button class="btn sm more-btn" data-today-more="${k}">${todayMore(k) ? tr("畳む") : tr("残り {count}件を表示", { count: n - TODAY_FOLD })}</button>` : "";
 document.addEventListener("click", (e) => { const b = e.target instanceof Element && e.target.closest("[data-today-more]"); if (!b) return; const k = b.dataset.todayMore; TODAY_OPEN.has(k) ? TODAY_OPEN.delete(k) : TODAY_OPEN.add(k); render(false); });
+
+// Only load the local editor on a writable work day.
+function meetingPrepSlot() {
+  if (!customElements.get("meeting-prep") && !document.querySelector("script[data-prep-loader]")) {
+    const labels = document.createElement("script");
+    labels.async = false;
+    labels.src = "js/locales/meeting-prep.js";
+    const script = document.createElement("script");
+    script.async = false;
+    script.dataset.prepLoader = "";
+    script.src = "js/features/meeting-prep.js";
+    script.onerror = () => script.remove();
+    document.head.append(labels,script);
+  }
+  return "<meeting-prep></meeting-prep>";
+}

@@ -37,6 +37,16 @@ PC load monitoring and phone connections stay active when you close the window i
 
 To launch DayShirube when you sign in to Windows, select **Set up later** on the setup completion screen, then **Start at login**. The app opens minimized and is available from the taskbar. Use **Remove startup shortcut** on the same screen to turn this off.
 
+### Prepare for a meeting in advance
+
+On your computer, open Today in work mode and turn editing on. Open **Prepare a meeting** (or **List** if a draft is showing). Choose **Set up AI prep** for a meeting, then choose the project, assistant, lead time, minutes per demo and minimum Q&A time. Nothing runs until you select **Allow AI prep**. For a weekly meeting you can also choose to repeat it.
+
+![Choosing the project, assistant, lead time and demo and Q&A durations](images/meeting-ahead.png)
+
+While DayShirube is running on this computer, the selected assistant receives the meeting name and up to eight completed task titles. This uses your subscription allowance. Review the suggested questions and timing before accepting the draft or putting it on hold. Nothing goes to attendees.
+
+**Stop** in the meeting list prevents future runs and discards a pending reply. It cannot recall data already sent to the assistant. Existing drafts stay available. You can still prepare manually if time runs out or no suitable tasks are found.
+
 ## Talk to AI, or do it on screen
 
 | When you want to | Use |
