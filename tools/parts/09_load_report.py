@@ -61,7 +61,7 @@ def capacity(day: dt.date, now: bool = False) -> dict:
     hol = holidays(profile)
     idx = task_index(projects)
     alive = lambda t: t.get("status") not in ("done", "dropped")
-    units, missing = [], []
+    units, missing, missing_due = [], [], {}
 
     def walk(t, due):
         due = to_date(t.get("due")) or due
@@ -82,26 +82,48 @@ def capacity(day: dt.date, now: bool = False) -> dict:
                     units.append({"id": u["id"], "title": u.get("title", ""), "est": est, "due": max(due, day), "overdue": due < day})
                 else:
                     missing.append(u["id"])
+                    missing_due[u["id"]] = max(day, due)
     rows, need, free, plan = [], 0.0, 0, 0
     now_min = dt.datetime.now().hour * 60 + dt.datetime.now().minute if now and day == dt.date.today() else None
     cur, today_free = day, []
-    for due in sorted({u["due"] for u in units}):
+    budget, checkpoints, included = [], [], set()
+    deadlines = {u["due"] for u in units} | set(missing_due.values())
+    for due in sorted(deadlines):
         while cur <= due:
             a, b = day_free_minutes(profile, cur, hol, now_min if cur == day else None, calendar=calendar,
                                     personal=personal, capture=today_free if cur == day else None)
             free, plan = free + a, plan + b
+            budget.append({"date": cur, "free_min": free})
             cur += dt.timedelta(days=1)
         ts = [u for u in units if u["due"] == due]
         need += sum(u["est"] for u in ts)
+        included.update(t["id"] for t in ts)
+        checkpoints.append({"due": due, "free_min": free, "plan_min": plan, "need_min": round(need * 60),
+                            "unknown": [i for i, d in missing_due.items() if d == due], "included": included.copy()})
+        if not ts:
+            continue
         level = "short" if need * 60 > free else "tight" if need * 60 > plan else "ok"
         rows.append({"due": due, "bd": business_days_between(day, due, hol), "need_h": round(need, 2),
                      "free_min": free, "free_h": round(free / 60, 1), "plan_h": round(plan / 60, 1), "level": level,
                      "tasks": [{"id": u["id"], "title": u["title"], "est": u["est"], "overdue": u["overdue"]} for u in ts]})
     worst = "short" if any(r["level"] == "short" for r in rows) else "tight" if any(r["level"] == "tight" for r in rows) else "ok"
     external = {k: calendar[k] for k in ("first", "stop", "days", "pending", "at") if k in calendar}
-    if availability.pending(calendar, rows[-1]["due"] if rows else day):
+    if availability.pending(calendar, max(deadlines, default=day)):
         external["pending"] = True
-    return {"external": external, "today_free": today_free, "as_of": day, "fill": float((profile.get("preferences") or {}).get("fill_ratio", 0.75)),
+    goals = []
+    if now and not external.get("pending"):
+        goals = goal_slots(day, now_min, projects, profile, hol, calendar, personal, checkpoints)
+        # The completion range can extend beyond the last deadline.
+        if units:
+            for _ in range(7):
+                if availability.pending(calendar, cur):
+                    break
+                free += day_free_minutes(profile, cur, hol, calendar=calendar, personal=personal)[0]
+                budget.append({"date": cur, "free_min": free})
+                cur += dt.timedelta(days=1)
+    for point in checkpoints:
+        point.pop("included")
+    return {"budget": budget, "checkpoints": checkpoints, "goals": goals, "external": external, "today_free": today_free, "as_of": day, "fill": float((profile.get("preferences") or {}).get("fill_ratio", 0.75)),
             "rows": rows, "missing": missing, "worst": worst}
 
 

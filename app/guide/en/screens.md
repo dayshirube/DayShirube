@@ -48,6 +48,9 @@ Today’s schedule and what’s coming up.
 
 **Today**
 
+- On desktop, a long-term goal with no time this week may have a suggested slot. Select the time to review it and choose **Apply to schedule** to add it.
+- Under Workload, open **Schedule-based forecast** to see if tasks fit by each deadline. Simulations require ten completed tasks with estimates and scheduled time per project. For missing estimates, check how much more work would exceed available time.
+
 - Press an empty slot to add an event. Press an event to edit it.
 - When a block begins, press **Start work**. A chat opens in the task’s work folder.
 - On PC, automatic drafts wait until connected Google and ICS calendars have been checked. Free time is recalculated after the calendars refresh.
@@ -85,7 +88,7 @@ How tasks are going, and the people you work with.
 
 When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. Select the month and year at the top to jump to another month. Saturdays are blue; Sundays and holidays are red. On a computer, other date fields open the same calendar. Time fields open a list: select the hour, then the minute. For a minute between the five-minute steps, type it in the field. The − and + buttons adjust the estimate in 15-minute steps.
 
-Tasks with no estimate get a suggestion from similar finished work. Press it to use it (when the same project has at least two finished tasks with recorded time).
+When the estimate is blank, suggestions use the scheduled time of completed tasks in the same project, preferring similar titles. With at least two records, you can see the count and range and select the median.
 
 ![A suggested estimate based on finished tasks](images/estimate-suggestion.png)
 

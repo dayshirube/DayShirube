@@ -55,6 +55,11 @@ def week_schedule_apply(req: dict, today: dt.date | None = None) -> dict:
         raise ValueError("Invalid source block")
     days = dict.fromkeys((origin, destination)) if origin else {destination: None}
     with worklog_lock():
+        if "goal" in req:
+            current = capacity(today, now=True)["goals"]
+            slot = {"date": str(destination), "start": start, "end": end}
+            if origin or not any(g["goal"] == req["goal"] and g["id"] == req.get("id") and g["slot"] == slot for g in current):
+                raise ValueError("予定が変わりました。新しい案を確認してください")
         before = {day: _daily_text(day) for day in days}
         blocks = {day: parse_daily_text(before[day] or "")["blocks"] for day in days}
         if origin:

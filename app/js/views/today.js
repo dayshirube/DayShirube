@@ -202,6 +202,7 @@ function viewWorkToday() {
       ${googleCalendarDayPanel(googleCalendar, day)}
       ${icsDayPanel(icsCalendar, day)}
       ${capPanel(false, 4)}
+      ${isT ? planningOutlook.goalPanel() : ""}
       ${packSlot("today.side", day)}
       <section class="panel reveal" style="--i:4" id="sec-focus">
         <div class="panel-head"><h2>${I.target}${tr("今日のフォーカス")} <span class="count">${focus.length}</span></h2></div>
