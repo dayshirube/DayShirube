@@ -13,6 +13,7 @@ import autonomy as core
 import work_execution
 import work_files
 import work_media
+import work_source_gaps
 
 PROMPT = """Identify the evidence needed to prepare the requested deliverable. Return only
 {"terms":["..."]} with up to 10 short, specific literal search terms, most useful first.
@@ -34,8 +35,12 @@ def terms_from(reply):
     obj = json.loads(reply)
     if not isinstance(obj, dict) or set(obj) != {"terms"} or not isinstance(obj["terms"], list) or len(obj["terms"]) > 10:
         raise ValueError(BUSY)
+    return keywords(obj["terms"])
+
+
+def keywords(words):
     terms = {}
-    for word in obj["terms"]:
+    for word in words:
         if (not isinstance(word, str) or not 2 <= len(word) <= 48 or not word.isprintable()
                 or not work_files.clean(word) or re.search(r"[/\\<>:]", word)):
             raise ValueError(BUSY)
@@ -46,12 +51,21 @@ def terms_from(reply):
 
 
 def match(docs, terms):
+    groups, partial = match_groups(docs, [terms], set(), work_files.SOURCE_LIMIT)
+    return dict(matches=groups[0], partial=partial)
+
+
+def match_groups(docs, groups, excluded, limit):
+    """Share one scan and one OCR budget across all evidence needs."""
+    terms = {key for group in groups for key in group}
     if not terms:
-        return dict(matches=[], partial=False)
+        return [[] for _ in groups], False
     deadline = time.monotonic() + SEARCH_SECONDS
     candidates = []
     partial = False
     for path in docs.choices(sources=True):
+        if path in excluded:
+            continue
         file = Path(path)
         stem = normalize(file.stem)
         name_hits = [key for key in terms if key in stem]
@@ -63,7 +77,7 @@ def match(docs, terms):
         candidates.append((-len(name_hits), -modified, path, name_hits))
 
     # Check matching names first, then look for evidence inside other recent files.
-    ranked = []
+    ranked = [[] for _ in groups]
     media_count = 0
     checked = 0
     for _, _, path, names in sorted(candidates):
@@ -82,12 +96,29 @@ def match(docs, terms):
             partial = True
             continue
         text = normalize(preview["original"])
-        hits = [key for key in terms if key in text or key in names]
-        if hits:
-            score = sum(20 - i for i, key in enumerate(terms) if key in hits) + 5 * len(names)
-            ranked.append((score, dict(path=path, terms=[terms[key] for key in hits[:3]])))
-    ranked.sort(key=lambda row: -row[0])
-    return dict(matches=[item for _, item in ranked[:work_files.SOURCE_LIMIT]], partial=partial)
+        for group, rows in zip(groups, ranked):
+            hits = [key for key in group if key in text or key in names]
+            if hits:
+                score = sum(20 - i + (5 if key in names else 0)
+                            for i, key in enumerate(group) if key in hits)
+                rows.append((score, dict(path=path, terms=[group[key] for key in hits[:3]])))
+    for rows in ranked:
+        rows.sort(key=lambda row: -row[0])
+    return [[item for _, item in rows[:limit]] for rows in ranked], partial
+
+
+def check_gaps(view, agent, payload, request):
+    gaps = work_source_gaps.review(view, agent, payload, request)
+    if isinstance(gaps, dict):
+        return gaps
+    groups = [keywords(gap["terms"]) for gap in gaps]
+    excluded = {src["path"] for src in request["sources"]}
+    matches, partial = match_groups(view["documents"], groups, excluded, 2)
+    refs = request["sources"]
+    if view["documents"].source_versions(refs, request["file"]) != [ref["version"] for ref in refs]:
+        return dict(changed=True)
+    return dict(gaps=[dict(need=gap["need"], why=gap["why"], matches=rows)
+                      for gap, rows in zip(gaps, matches)], partial=partial)
 
 
 # The editor holds the workspace write lock. Never wait for an AI call or OCR under it.
@@ -95,12 +126,15 @@ _lock = threading.Lock()
 _jobs = {}
 
 
-def _run(token, view, agent, payload):
+def _run(token, view, agent, payload, review):
     try:
         if not view["search_ready"](agent):
             raise ValueError(BUSY)
-        reply = core.generate(agent, payload, PROMPT)
-        result = match(view["documents"], terms_from(reply))
+        if review is None:
+            reply = core.generate(agent, payload, PROMPT)
+            result = match(view["documents"], terms_from(reply))
+        else:
+            result = check_gaps(view, agent, payload, review)
     except Exception:
         result = dict(failed=True)
     with _lock:
@@ -115,7 +149,12 @@ def _forget(token):
         _jobs.pop(token, None)
 
 
-def start(scope, entry, note, view):
+def start(scope, entry, note, view, *, review=None):
+    if review is not None:
+        target, refs = review.get("file"), review.get("sources")
+        if (not isinstance(target, dict) or target.get("mode") != "new"
+                or not isinstance(refs, list) or len(refs) > work_files.SOURCE_LIMIT):
+            raise ValueError(work_files.SOURCE_ERROR)
     if not isinstance(note, str) or len(note) > 600:
         raise ValueError(core.STALE)
     payload = work_execution.payload(entry, note)
@@ -129,7 +168,7 @@ def start(scope, entry, note, view):
             raise ValueError(BUSY)
         _jobs[token] = dict(scope=scope)
     try:
-        threading.Thread(target=_run, args=(token, view, agent, payload), daemon=True).start()
+        threading.Thread(target=_run, args=(token, view, agent, payload, review), daemon=True).start()
     except RuntimeError:
         _forget(token)
         raise ValueError(BUSY) from None

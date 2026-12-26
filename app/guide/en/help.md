@@ -34,6 +34,12 @@ The search checks matching file names first, then recently modified files. It re
 
 Choose **Review** and expand each document to see the text the AI will receive. The numbers follow selection order and are available in history. Each source can contain up to 8,000 characters. Embedded Office images and formula cells are excluded. The original files stay unchanged.
 
+Before creating a document, choose **Check for gaps with AI** to see up to three missing sources or facts and why they matter. For example, a response count alone cannot tell you the response rate. You also need the number of people invited. Each check uses one subscription request and shares the title, draft, note, output format and selected source text with the AI.
+
+![Potential gaps and a suggested local source](images/work-source-gaps.png)
+
+Your computer looks for up to two unselected sources per gap without sending their contents to the AI. Choose **Review suggested sources** and select any you want to add. If you already have five, remove one first. You can also enter missing facts in the note. Even if the AI finds no gaps, check the evidence before starting the run.
+
 You can also select PDFs (up to 20 pages) and PNG or JPEG images, up to 10 MB each. Your computer reads the text layer of each PDF page and recognizes text in scans and images when there is no text layer. Only the extracted text goes to the AI. Photos and chart layouts are omitted. The text opens automatically for review. Check details such as amounts and dates.
 
 Mac uses built-in tools. Other computers need Poppler for PDFs and Tesseract with language data for scans and images. If any page has no readable text, remove that source or provide the relevant text in a separate file.

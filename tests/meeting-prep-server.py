@@ -141,7 +141,23 @@ with tempfile.TemporaryDirectory() as directory:
                                draft="• Check the demo unit and power supply.\n• Rehearse the main steps.\n• Prepare a backup." if english else
                                      "・実演用の商品と電源を確認する。\n・見せたい操作を順番に試す。\n・動かないときに見せる資料を用意する。"))
 
-    def simulate_search(agent, payload, prompt):
+    def simulate_search(agent, payload, prompt, **options):
+        if "sources" in payload:
+            assert options["max_chars"] >= 20000
+            assert all(set(item) == {"number", "format", "text"} for item in payload["sources"])
+            if payload["instructions"] == "Offline test":
+                return None
+            if any(item["format"] == "Markdown" for item in payload["sources"]):
+                return json.dumps(dict(gaps=[]))
+            return json.dumps(dict(gaps=[
+                dict(need="Original survey questions" if english else "アンケートの質問原文",
+                     why="Check what the rating refers to before interpreting it." if english else
+                         "評価の数字が何への回答かを確かめるためです。",
+                     terms=["demo"]),
+                dict(need="Attendance count" if english else "実演の参加者数",
+                     why="Needed to calculate the response rate." if english else "回答率を計算するために必要です。",
+                     terms=["attendance"])
+            ]))
         assert agent == "codex" and set(payload) == {"task", "material", "instructions"}
         if payload["instructions"] == "Offline test":
             return None

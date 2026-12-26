@@ -993,3 +993,79 @@ class WorkAhead(TestCase):
             model.assert_called_once()
             work.search._forget(token)
         self.assertNotIn("execution", self.edit()["history"][0])
+
+    def gap_check(self, key, preview, refs, reply, effect=None):
+        import time
+        with patch.multiple(tasks, local_off=lambda _: False, net_quiet=lambda: False,
+                            _chat_has_slot=lambda _: True), \
+                patch.object(autonomy, "generate", return_value=json.dumps(reply), side_effect=effect) as model:
+            token = self.edit("check_sources", id=key, file=preview["file"], sources=refs,
+                              note="Calculate the response rate")["token"]
+            self.addCleanup(work.search._forget, token)
+            for _ in range(200):
+                result = self.edit("source_results", id=key, token=token)
+                if not result.get("pending"):
+                    return result, model
+                time.sleep(.01)
+            self.fail("Gap check did not finish")
+
+    def test_gap_check_shares_only_reviewed_text_and_keeps_needs_without_matches(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        (docs / "selected.md").write_text("Survey responses")
+        (docs / "other.md").write_text("Confidential survey questions")
+        preview = self.edit("file_preview", id=key, mode="new", path="report.docx", sources=["selected.md"])
+        refs = [s["file"] for s in preview["sources"]]
+        before = self.path.read_bytes()
+        result, model = self.gap_check(key, preview, refs, dict(gaps=[
+            dict(need="Questions", why="Explain ratings", terms=["survey"]),
+            dict(need="Attendance", why="Compute rate", terms=[])]))
+        model.assert_called_once()
+        agent, payload, prompt = model.call_args.args
+        self.assertEqual(agent, "codex")
+        self.assertEqual(payload["format"], "Word")
+        self.assertEqual(payload["instructions"], "Calculate the response rate")
+        self.assertEqual(payload["sources"], [dict(number=1, format="Markdown", text="Survey responses")])
+        for hidden in ("selected.md", "other.md", "report.docx", "Confidential", str(self.root)):
+            self.assertNotIn(hidden, str(model.call_args))
+        self.assertEqual(result, dict(partial=False, gaps=[
+            dict(need="Questions", why="Explain ratings", matches=[dict(path="other.md", terms=["survey"])]),
+            dict(need="Attendance", why="Compute rate", matches=[])]))
+        self.assertFalse((docs / "report.docx").exists())
+        self.assertEqual(before, self.path.read_bytes())
+        self.agent.assert_not_called()
+
+    def test_gap_check_rejects_changes_before_and_during_generation(self):
+        docs = self.documents()
+        key = self.execution_idea()
+        source = docs / "input.md"
+        source.write_text("Reviewed")
+        preview = self.edit("file_preview", id=key, mode="new", path="report.docx", sources=[source.name])
+        refs = [s["file"] for s in preview["sources"]]
+
+        def change(*args, **kwargs):
+            source.write_text("Replaced")
+            return '{"gaps":[]}'
+
+        result, model = self.gap_check(key, preview, refs, {}, change)
+        model.assert_called_once()
+        self.assertEqual(result, dict(changed=True))
+        for invalid in (refs, [source.name], [dict(refs[0], version="fake")]):
+            result, model = self.gap_check(key, preview, invalid, {})
+            model.assert_not_called()
+            self.assertEqual(result, dict(changed=True))
+        with self.assertRaises(ValueError):
+            self.edit("check_sources", id=key, file=refs[0], sources=[])
+
+    def test_gap_check_empty_is_distinct_from_invalid_output(self):
+        self.documents()
+        key = self.execution_idea()
+        preview = self.edit("file_preview", id=key, mode="new", path="report.docx")
+        result, model = self.gap_check(key, preview, [], dict(gaps=[]))
+        self.assertEqual(model.call_args.args[1]["sources"], [])
+        self.assertEqual(result, dict(gaps=[], partial=False))
+        row = dict(need="Survey", why="Explain ratings", terms=["survey"])
+        for gaps in ([row]*4, [dict(row, need="")], [dict(row, why="https://example.test")],
+                     [dict(row, terms=["../private"])], [dict(row, need="[REDACTED]")], None):
+            result, _ = self.gap_check(key, preview, [], dict(gaps=gaps))
+            self.assertEqual(result, dict(failed=True))

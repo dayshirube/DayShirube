@@ -41,6 +41,47 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
       await dlg.screenshot({path:process.env.SOURCE_SHOT});
     }
   }
+  const gaps=dlg.locator("[data-source-gaps]");
+  const note=dlg.locator("[name=note]");
+  assert(!calls.includes("check_sources"));
+  await note.fill(process.env.PREP_LANGUAGE==="en"?"Include the response rate.":"回答率も記載してください。");
+  await tap("checkGaps");
+  await gaps.locator('[data-ahead="gapMatches"]').waitFor();
+  const status=gaps.locator('[role="status"]');
+  assert.equal(await status.locator(".qr-row").count(),2);
+  assert.match(await status.innerText(),/demo\.md/);
+  assert.doesNotMatch(await status.innerText(),/survey\.xlsx|agenda\.pptx/);
+  assert(!calls.includes("execute"));
+  if(process.env.GAP_SHOT){
+    await gaps.evaluate(el=>el.scrollIntoView({block:"center"}));
+    await dlg.screenshot({path:process.env.GAP_SHOT});
+  }
+  await tap("gapMatches");
+  await selected();
+  assert.equal(await dlg.locator("[name=source]").first().getAttribute("value"),"demo.md");
+  assert(!await checkbox("demo.md").isChecked());
+  if(media){
+    assert(await checkbox("demo.md").isDisabled());
+    await checkbox(names.at(-1)).uncheck();
+  }
+  await checkbox("demo.md").check();
+  await tap("checkFile");
+  await gaps.waitFor();
+  assert((await note.inputValue()).length>0);
+  assert.equal(await status.textContent(),"");
+  await tap("checkGaps");
+  await page.waitForFunction(()=>!document.querySelector('[data-ahead="checkGaps"]').disabled);
+  assert.match(await status.textContent(),/重要な不足|no significant gaps/);
+  await note.fill("Offline test");
+  assert.equal(await status.textContent(),"");
+  await tap("checkGaps");
+  await page.waitForFunction(()=>!document.querySelector('[data-ahead="checkGaps"]').disabled);
+  assert.match(await status.textContent(),/確認できません|Check failed/);
+  await tap("changeSources");
+  await checkbox("demo.md").uncheck();
+  if(media)await checkbox(names.at(-1)).check();
+  await selected();
+  await tap("checkFile");
   await summaries.nth(1).click();
   assert.match(await dlg.innerText(),/S1.B2/);
   assert(!calls.includes("execute"));

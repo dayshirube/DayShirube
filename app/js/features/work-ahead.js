@@ -25,14 +25,74 @@
   const button = (id,title,main=false) => `<button type="button" class="btn sm${main?" primary":""}" data-ahead="${id}">${tr(title)}</button>`;
   const submit = title => `<button type="submit" class="btn primary">${tr(title)}</button>`;
 
+  async function sourceRequest(node,request) {
+    const {token}=await send(request);
+    const live=()=>node.isConnected && node.closest("dialog")?.open;
+    const until=Date.now()+150000;
+    do {
+      await new Promise(resolve=>setTimeout(resolve,800));
+      if(!live())return;
+      const result=await send({action:"source_results",token,id:request.id,revision:request.revision});
+      if(!live())return;
+      if(!result.pending)return result;
+    } while(Date.now()<until);
+    throw new Error();
+  }
+
+  function bindGapCheck(form,request,actions,reselect) {
+    const panel=form.querySelector("[data-source-gaps]");
+    const check=panel.querySelector('[data-ahead="checkGaps"]');
+    const output=panel.querySelector('[role="status"]');
+    const note=form.elements.note;
+    let version=0;
+    note.addEventListener("input",()=>{
+      version++;
+      output.replaceChildren();
+      delete actions.gapMatches;
+    });
+    actions.checkGaps=async ()=>{
+      if(check.disabled)return;
+      const at=version;
+      check.disabled=true;
+      output.textContent=tr("不足している資料を確認中…");
+      try {
+        const result=await sourceRequest(panel,{...request,action:"check_sources",note:note.value});
+        if(!result || at!==version)return;
+        if(result.changed){
+          output.textContent=tr("資料が変わりました。選び直してください。");
+          return;
+        }
+        if(!Array.isArray(result.gaps))throw new Error();
+        if(!result.gaps.length){
+          output.textContent=tr("今回の確認では、重要な不足は見つかりませんでした。");
+          return;
+        }
+        const suggestions=new Map();
+        const rows=result.gaps.map(({need,why,matches})=>{
+          for(const {path} of matches)if(!suggestions.has(path))suggestions.set(path,need);
+          return `<div class="qr-row"><div><strong>${esc(need)}</strong><p>${esc(why)}</p>
+            ${matches.length?matches.map(m=>`<small>${esc(m.path)} · ${esc(m.terms.join(" / "))}</small>`).join(""):
+              `<small>${tr("候補なし。補足に情報を入力することもできます。")}</small>`}</div></div>`;
+        });
+        actions.gapMatches=()=>reselect(suggestions);
+        output.innerHTML=`<p>${tr("不足の可能性がある資料と、その候補です。")}</p>${rows.join("")}
+          ${result.partial?`<small>${tr("一部の資料は検索できませんでした。")}</small>`:""}
+          ${suggestions.size?button("gapMatches","候補から選び直す"):""}`;
+        output.scrollIntoView({block:"nearest"});
+      } catch(ex) {
+        if(at===version)output.textContent=tr("不足を確認できませんでした。選択内容は変わっていません。");
+      } finally {
+        check.disabled=false;
+      }
+    };
+  }
+
   // Search has its own lifetime. Leaving the picker must never replace the next screen.
   function bindSourceSearch(picker,boxes,selected,limit,filter,update,request) {
     const panel=picker.parentElement,find=panel.querySelector('[data-ahead="findSources"]');
     const status=panel.querySelector('[role="status"]');
     const touched=new Set();
     picker.addEventListener("change",e=>touched.add(e.target.value));
-    const live=()=>picker.isConnected && picker.closest("dialog")?.open;
-    const wait=()=>new Promise(resolve=>setTimeout(resolve,800));
     return async ()=>{
       if(find.disabled)return;
       find.dataset.running="1";
@@ -40,15 +100,8 @@
       touched.clear();
       status.textContent=tr("参照資料を検索中…");
       try {
-        const {token}=await send({...request,action:"find_sources"});
-        let result;
-        const until=Date.now()+120000;
-        do {
-          await wait();
-          if(!live())return;
-          result=await send({action:"source_results",token,id:request.id,revision:request.revision});
-          if(!live())return;
-        } while(result.pending && Date.now()<until);
+        const result=await sourceRequest(picker,{...request,action:"find_sources"});
+        if(!result)return;
         if(!Array.isArray(result.matches))throw new Error();
         const byName=new Map(boxes.map(box=>[box.value,box]));
         const rows=[];
@@ -326,6 +379,8 @@
         const render=({files,sourceLimit})=>{
           const editing=mode==="edit", creating=!editing && !saveAs;
           const selected=new Set(restore?.sources?.map(f=>f.path));
+          const suggestions=restore?.suggestions || new Map();
+          const suggested=files?.filter(name=>suggestions.has(name)) || [];
           const preferred=saveAs?extension(record.file?.path):extension(restore?.file.path)||"md";
           const options=Object.entries(formats).filter(([ext])=>!saveAs || !officeEdit(record.file) || [preferred,"md","txt"].includes(ext))
             .map(([ext,title])=>`<option value="${ext}"${ext===preferred?" selected":""}>${title} (.${ext})</option>`).join("");
@@ -351,13 +406,14 @@
             ${creating && (files.length||selected.size)?`<section class="ahead-sources">
               <div class="ahead-source-title"><strong>${tr("参照資料（任意）")}</strong><span aria-live="polite"></span></div>
               <small>${tr("複数選ぶと、内容をまとめて新しい資料を作ります。")} ${tr("PDF・PNG・JPEGは文字のみ参照できます。")}</small>
+              ${suggested.length?`<small>${tr("候補を先頭に表示しています。上限のときは先に選択を外してください。")}</small>`:""}
               <div class="qr-row"><div><small role="status">${tr("題名・下書き・補足だけをAIに渡し、定額枠で1回検索します。候補は空き枠に追加します。")}</small></div>
                 ${button("findSources","AIに資料を探してもらう")}
               </div>
               ${files.length>6?`<input class="ds-input" type="search" name="filter" aria-label="${tr("ファイル名で絞り込む")}" placeholder="${tr("ファイル名で絞り込む")}">`:""}
-              <div class="ahead-source-options">${[...new Set([...selected,...files])].map(name=>`<label>
+              <div class="ahead-source-options">${[...new Set([...suggested,...selected,...files])].map(name=>`<label>
                 <input type="checkbox" name="source" value="${esc(name)}" ${selected.has(name)?"checked":""}>
-                <span>${esc(name)}</span></label>`).join("")}</div>
+                <span>${esc(name)}${suggestions.has(name)?`<br><small>${esc(suggestions.get(name))}</small>`:""}</span></label>`).join("")}</div>
             </section>`:""}
             <small>${tr("Word・Excel・PowerPoint・Markdown・テキスト（8,000文字まで）")}</small>`,
             button("back","戻る")+(empty?"":button("checkFile","内容を確認",true)),
@@ -404,13 +460,15 @@
         else render({});
       }
       const preview=options.preview;
+      const refs=preview?.sources?.map(s=>s.file);
+      const reselect=suggestions=>choose("new",false,{file:preview.file,sources:refs,suggestions});
       const actions={
         back:()=>review(d),reloadRun:refresh,
         newFile:()=>choose("new"),editFile:()=>choose("edit"),
         clearFile:()=>execution(id,true,{note:note()}),
-        changeSources:()=>choose("new",false,{file:preview.file,sources:preview.sources?.map(s=>s.file)}),
+        changeSources:()=>reselect(),
         execute:()=>request({action:"execute",id,note:note(),...(preview?{file:preview.file}:{}),
-          ...(preview?.sources?{sources:preview.sources.map(s=>s.file)}:{})},()=>execution(id)),
+          ...(refs?{sources:refs}:{})},()=>execution(id)),
         cancelRun:()=>request({action:"cancel_execution",id},()=>execution(id)),
         copyRun:()=>copyText(record.output,tr("コピーしました")),
         reviewFile:()=>reviewFile(),saveAs:()=>choose("new",true),
@@ -435,8 +493,15 @@
             </section>${documentText(preview.file,preview.original)}${sourcePreview(preview.sources)}`:
             `<div>${button("newFile","資料を新規作成")} ${button("editFile","ファイルを編集")}</div>`}
           <label class="qr-note">${tr("補足（任意）")}<textarea class="ds-input" name="note" maxlength="600">${esc(options.note??record?.note??"")}</textarea></label>
+          ${preview?.file.mode==="new"?`<section class="ahead-sources" data-source-gaps>
+            <div class="qr-row"><div><small>${tr("題名・下書き・補足と選択した本文をAIに渡し、定額枠で1回確認します。")}</small></div>
+              ${button("checkGaps","AIに不足を確認してもらう")}</div>
+            <div role="status"></div></section>`:""}
           <p>${tr(preview?"題名・下書き・補足と表示した本文をAIに渡し、定額プランで1回実行します。保存前に確認できます。":"この題名・下書き・補足をAIに渡し、定額プランで1回だけ実行します。文章の作成までで、送信やタスク変更はしません。")}</p>`,
           button("back","戻る")+button("execute","この内容で実行",true),actions);
+        if(preview?.file.mode==="new"){
+          bindGapCheck(form,{id,revision:data.revision,file:preview.file,sources:refs||[]},handlers,reselect);
+        }
         return;
       }
       show(header,`<section class="discovery-reason"><small>${tr(runLabels[record.state])}</small>

@@ -32,6 +32,11 @@ def format_name(path):
     return office.FORMATS.get(ext, "text" if ext == ".txt" else "Markdown")
 
 
+def source_payload(sources):
+    return [dict(number=i, format=format_name(src["file"]["path"]), text=src["original"])
+            for i, src in enumerate(sources, 1)]
+
+
 def active_content(text):
     return re.search(r"<[!/?a-zA-Z]|!\[|\]\s*\(", text)
 

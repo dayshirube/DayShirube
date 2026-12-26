@@ -169,8 +169,7 @@ def tick(path, lock, snapshot, ready, enabled, groups, run, clock):
                 original = docs.verify(target)
                 if "sources" in record:
                     sources = docs.sources(target, record["sources"], checked=True)
-                    data_in["sources"] = [dict(number=i, format=work_files.format_name(src["file"]["path"]),
-                                               text=src["original"]) for i, src in enumerate(sources, 1)]
+                    data_in["sources"] = work_files.source_payload(sources)
             except (ValueError, OSError, RuntimeError):
                 record.update(state="changed", at=now.isoformat())
                 core.save(path, data)
