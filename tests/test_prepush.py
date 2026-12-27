@@ -133,6 +133,20 @@ class Prepush(unittest.TestCase):
         self.assertEqual(git(remote, "rev-parse", "main").strip(), checked)
         self.assertIn("1 件は送りません", out.getvalue())
 
+    def test_a_failing_node_test_blocks_the_push_unless_tests_are_left_out(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        remote = Path(self.tmp.name) / "remote.git"
+        git(self.d, "init", "-q", "--bare", str(remote))
+        git(self.d, "remote", "add", "origin", str(remote))
+        git(self.d, "push", "-q", "-u", "origin", "main")
+        with patch.object(prepush, "syntax", return_value=[]), patch.object(prepush, "unit_tests", return_value=[]), \
+             patch.object(prepush, "node_tests", return_value=["x.test.cjs: broken"]), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(prepush.run(), 1)
+            self.assertIn("✗ Node の試験\n    x.test.cjs: broken", out.getvalue())
+            self.assertEqual(prepush.run(tests=False), 0)
+
     def test_find_node_outside_path_prefers_newest_nvm(self):
         """PATH に node が無くても、nvm の中の新しい版を使う（版の数字で比べる。v9 より v22）。無ければ None。"""
         from unittest import mock
@@ -183,6 +197,34 @@ class SandboxedTests(unittest.TestCase):
             self.assertNotEqual(seen["home"], Path(own))
         self.assertTrue(seen["ready"])
         self.assertFalse(seen["home"].exists())
+
+
+@unittest.skipUnless(prepush.find_node(), "node is not installed")
+class NodeTests(unittest.TestCase):
+    def check(self, **files):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "tests").mkdir()
+            for name, text in files.items():
+                (Path(tmp) / "tests" / f"{name}.test.cjs").write_text(text, encoding="utf-8")
+            with patch.object(prepush, "APP", Path(tmp)):
+                return prepush.node_tests()
+
+    def test_a_failing_node_test_stops_the_push_with_its_reason(self):
+        found = self.check(good="", bad="require('node:test').test('x', () => { missing(); });")
+        self.assertEqual(len(found), 2)
+        self.assertIn("bad.test.cjs: ", found[0])
+        self.assertIn("missing is not defined", found[0])
+        self.assertEqual(self.check(good=""), [])
+
+    def test_a_pc_without_node_skips_them_and_says_so(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        out = io.StringIO()
+        with patch.object(prepush, "find_node", return_value=None), contextlib.redirect_stdout(out):
+            self.assertEqual(self.check(bad="throw 1"), [])
+        self.assertIn("Node", out.getvalue())
 
 
 class ScratchReads(unittest.TestCase):

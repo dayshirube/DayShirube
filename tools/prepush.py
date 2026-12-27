@@ -3,7 +3,7 @@
 
 1. changelog.d/ の変更履歴を CHANGELOG.md の今の版にまとめ、「Collect changelog entries」の1コミットにする
    （コミット済みで書式が正しいものだけ。書きかけの変更・CHANGELOG.md に未コミットの変更があるときは、まとめずに知らせる）
-2. 二重チェック: push に含まれるすべてのコミット（origin/<ブランチ>..HEAD。途中で消した行も）に個人の情報や公開しないパスが混ざっていないか／構文／単体テスト／未コミットの変更
+2. 二重チェック: push に含まれるすべてのコミット（origin/<ブランチ>..HEAD。途中で消した行も）に個人の情報や公開しないパスが混ざっていないか／構文／単体テスト／Node の試験（tests/*.test.cjs）／未コミットの変更
 3. 通れば「push してよい」、1つでも引っかかれば理由を出して終わる（push はしない）
 
 個人の値（ユーザー名・メール）は、コードに書かず、この PC の Git の設定とホームのフォルダ名から実行時に取る（本体に個人の情報を入れない決まり）。
@@ -253,6 +253,27 @@ def unit_tests() -> list[str]:
     return out
 
 
+def node_tests() -> list[str]:
+    """tests/*.test.cjs: they need neither a browser nor a port, so they run inside a command sandbox too."""
+    files, node = sorted((APP / "tests").glob("*.test.cjs")), find_node()
+    if files and not node:   # as in syntax(): a PC without node only skips them
+        print("（node が見つからないので Node の試験は飛ばします。node を入れると確かめます）")
+        return []
+    out = []
+    for f in files:
+        try:
+            r = subprocess.run([node, "--test-reporter=spec", str(f)], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=APP, timeout=120)
+        except subprocess.TimeoutExpired:
+            out.append(f"{f.name}: 120秒で終わりません")
+            continue
+        if r.returncode:
+            reason = re.search(r"^.*\b\w*Error\b.*:.*$", r.stdout + r.stderr, re.M)
+            out.append(f"{f.name}: {reason.group(0).strip()[:200] if reason else f'終了コード {r.returncode}'}")
+    if out:
+        out.append("詳しく見る: python3 tests/verify.py '*.test.cjs'")
+    return out
+
+
 def run(*, tests: bool = True, push: bool = False) -> int:
     base = upstream()
     ok = True
@@ -273,7 +294,7 @@ def run(*, tests: bool = True, push: bool = False) -> int:
     print(f"・push するコミット: {ahead} 件")
     for row in git("log", "--format=%h %s", f"{base}..{head}").splitlines()[:20]:   # 題名の一覧（ほかの会話のコミットが混ざっていないかを見るため）
         print("    " + row)
-    for label, hits in (("個人の情報の混入", personal_info(base)), ("公開しないパスの混入", private_paths(base)), ("構文", syntax()), *((("単体テスト", unit_tests()),) if tests else ())):
+    for label, hits in (("個人の情報の混入", personal_info(base)), ("公開しないパスの混入", private_paths(base)), ("構文", syntax()), *((("単体テスト", unit_tests()), ("Node の試験", node_tests())) if tests else ())):
         if hits:
             ok = False
             print(f"✗ {label}")

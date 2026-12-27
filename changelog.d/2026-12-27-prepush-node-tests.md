@@ -1,0 +1,1 @@
+- 開発用: push の前の確認（`tools/release.py prepush`）で、Node の試験（`tests/*.test.cjs`）も流すようにした
