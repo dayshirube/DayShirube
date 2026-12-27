@@ -1,10 +1,12 @@
-"""ファイルを PC の既定のアプリで開く（チャットの「アプリで開く」。PowerPoint・Word・Excel・Keynote などの書類）。
+"""Hand a file in the chat to the rest of the PC: open it in its default app, show it in the file manager, or copy the file itself.
 
-画面の中で表示できない書類だけが対象。開いてよい場所の検査は serve の doc_safe_path（登録フォルダか AI が作ったもの）。
+serve decides which files are allowed (doc_safe_path / doc_safe_any: registered folders, or made by the AI).
 """
 from __future__ import annotations
 
+import base64
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -12,20 +14,68 @@ from pathlib import Path
 OPEN_EXT = {".pptx", ".pptm", ".ppt", ".key", ".docx", ".docm", ".doc", ".pages",
             ".xlsx", ".xlsm", ".xls", ".numbers", ".odp", ".odt", ".ods", ".vsdx"}
 EXPLORER = "/mnt/c/Windows/explorer.exe"
+POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+# Puts the file (not its path or contents) on the pasteboard, as Finder's Copy does. The path arrives as an argument, never as code.
+MAC_COPY = """ObjC.import("AppKit");
+function run(argv) {
+  const board = argv[1] ? $.NSPasteboard.pasteboardWithName(argv[1]) : $.NSPasteboard.generalPasteboard;
+  board.clearContents;
+  if (!board.writeObjects($([$.NSURL.fileURLWithPath(argv[0])]))) throw new Error("pasteboard");
+}"""
+
+
+def _start(argv: list[str]) -> None:
+    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def _windows_path(path: Path) -> str:
+    """The path as Windows apps see it. Under WSL it is translated."""
+    if os.name == "nt":
+        return str(path)
+    return subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def open_with_app(path: Path) -> str:
-    """既定のアプリで開く（Mac: open・Windows: 関連付け・WSL: エクスプローラー・Linux: xdg-open）。開いたファイル名を返す"""
-    p = str(path)
+    """Open in the default app (Mac: open, Windows: association, WSL: Explorer, Linux: xdg-open). Returns the file name."""
     if sys.platform == "darwin":
-        argv = ["open", p]
+        _start(["open", str(path)])
     elif os.name == "nt":
-        os.startfile(p)  # type: ignore[attr-defined]
-        return path.name
+        os.startfile(str(path))  # type: ignore[attr-defined]
     elif Path(EXPLORER).exists():
-        win = subprocess.run(["wslpath", "-w", p], capture_output=True, text=True).stdout.strip()
-        argv = [EXPLORER, win]
+        _start([EXPLORER, _windows_path(path)])
     else:
-        argv = ["xdg-open", p]
-    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        _start(["xdg-open", str(path)])
+    return path.name
+
+
+def reveal(path: Path) -> str:
+    """Show the file selected in Finder / Explorer. Linux opens the folder it is in. Returns the file name."""
+    if sys.platform == "darwin":
+        _start(["open", "-R", str(path)])
+    elif os.name == "nt" or Path(EXPLORER).exists():
+        _start(["explorer.exe" if os.name == "nt" else EXPLORER, "/select,", _windows_path(path)])
+    else:
+        _start(["xdg-open", str(path.parent)])
+    return path.name
+
+
+def powershell_copy(path: str) -> list[str]:
+    """Arguments that copy a file on Windows. PowerShell also ends a string at a curly quote, so every kind is doubled."""
+    quoted = re.sub("['\u2018\u2019\u201a\u201b]", r"\g<0>\g<0>", path)
+    script = f"$ErrorActionPreference = 'Stop'; Set-Clipboard -LiteralPath '{quoted}'"
+    return ["-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode()]
+
+
+def copy_file(path: Path, board: str = "") -> str:
+    """Copy the file itself, ready to paste into a post, a mail or a folder. `board` names another pasteboard (tests). Returns the file name."""
+    if sys.platform == "darwin":
+        argv = ["osascript", "-l", "JavaScript", "-e", MAC_COPY, str(path), *([board] if board else [])]
+    elif os.name == "nt" or Path(POWERSHELL).exists():
+        argv = ["powershell.exe" if os.name == "nt" else POWERSHELL, *powershell_copy(_windows_path(path))]
+    else:
+        raise OSError("この OS ではファイルのコピーを使えません。フォルダで表示してください")
+    try:
+        subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=True)
+    except (OSError, subprocess.SubprocessError) as ex:
+        raise OSError("クリップボードに入れられませんでした") from ex
     return path.name

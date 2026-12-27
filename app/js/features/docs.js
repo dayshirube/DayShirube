@@ -1110,7 +1110,7 @@ document.addEventListener("click", async (e) => {
 function zoomImage(im, attachmentActions) {
   let w0 = im.naturalWidth || im.width || 600, h0 = im.naturalHeight || w0, z = 1;
   const ov = document.createElement("div"); ov.className = "zoom-ov"; ov.id = "zoomOv";
-  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1" aria-label="${tr("縮小")}">${I.minus}</button><span class="zoom-pct"></span><button class="btn sm" data-z="1" aria-label="${tr("拡大")}">${I.plus}</button><button class="btn sm" data-z="0">${tr("全体")}</button><button class="btn sm" data-z="100">${tr("原寸")}</button>${iconBtn(I.copy, tr("画像をコピー"), 'data-z="copy"')}
+  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1" aria-label="${tr("縮小")}">${I.minus}</button><span class="zoom-pct"></span><button class="btn sm" data-z="1" aria-label="${tr("拡大")}">${I.plus}</button><button class="btn sm" data-z="0">${tr("全体")}</button><button class="btn sm" data-z="100">${tr("原寸")}</button>${iconBtn(I.copy, tr("画像をコピー"), 'data-z="copy"')}${typeof chatPickPath === "function" && chatAppOk() && chatPickPath(im.src) ? chatPickReveal(chatPickPath(im.src)) : ""}
     ${attachmentActions ? chatImagePreviewButtons() : ""}${closeBtn('data-z="x"', { escKey: true })}</div><div class="zoom-body"></div>`;
   const body = ov.querySelector(".zoom-body"), pct = ov.querySelector(".zoom-pct");
   const c = new Image(); c.alt = im.alt; c.className = "zoom-img"; c.referrerPolicy = im.referrerPolicy;

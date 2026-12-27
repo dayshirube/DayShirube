@@ -1528,6 +1528,7 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 @media (max-width: 860px) { .chat-source-open { display: none; } }
 .chat-tool-images { display: flex; flex-wrap: wrap; gap: 8px; max-width: 92%; }
 .chat-md img, .chat-tool-images img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; }
+.chat-file-pick { display: inline-flex; gap: 2px; margin-inline: .35em; vertical-align: middle; }
 .chat-img-zoom.chat-inline-image { display: inline-block; max-width: 100%; border: 0; background: transparent; vertical-align: middle; }
 /* A picture from the web, with its source underneath (chatImageFigure). */
 .chat-md .chat-fig { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 4px 0; vertical-align: top; }

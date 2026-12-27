@@ -2497,13 +2497,17 @@ def serve(port: int = 8765) -> None:
                     raise ValueError("Invalid app update request")
                 except ValueError as ex:
                     return self._json(400, {"error": str(ex)})
-            if self.path == "/api/open-file":  # チャットの「アプリで開く」（.pptx などを PC の既定のアプリで。tools/open_file.py）
+            if self.path == "/api/open-file":  # a file in the chat: open in its app, show in the file manager, or copy the file (tools/open_file.py)
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
                 try:
                     import open_file
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-                    f = doc_safe_path(str(Path(str(req.get("path") or "")).expanduser()), open_file.OPEN_EXT)
+                    raw = str(Path(str(req.get("path") or "")).expanduser())
+                    if (how := req.get("how")) in ("reveal", "copy"):
+                        f = chat_media.workspace_preview_path(raw, GEN, chat_media.PREVIEW_SUFFIXES | set(chat_media.VIDEO_MIME)) or doc_safe_any(raw)
+                        return self._json(200, {"name": open_file.reveal(f) if how == "reveal" else open_file.copy_file(f)})
+                    f = doc_safe_path(raw, open_file.OPEN_EXT)
                     return self._json(200, {"opened": open_file.open_with_app(f)})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
