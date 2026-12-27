@@ -316,10 +316,72 @@ def _session_bulk_seen(where, params=(), session=None):
     return read
 
 
+_SESSION_BRIEFS = {}
+
+
+def _session_digest(running):
+    """Summarize pending work without loading chat histories or calling external services."""
+    import session_brief
+    global _SESSION_BRIEFS
+    links, snapshots, fresh = {}, {}, {}
+    active = {r["id"] for r in running if r["id"]}
+    sources = session_brief.sources(DATA, work_folders)
+    # Pending jobs are immutable. Reuse only short summaries, and only while still pending.
+    previous = _SESSION_BRIEFS
+    if (GEN / "session_reviews.sqlite3").is_file():
+        with _session_review_db() as db:
+            db.execute("BEGIN")
+            links = dict(db.execute("SELECT session, task FROM session_tasks"))
+            pending = db.execute(f"""SELECT job, session, arrived FROM reviews
+                                     WHERE place IS NOT NULL ORDER BY {_REVIEW_ORDER}""").fetchall()
+            for job, sid, arrived in pending:
+                if sid in active:
+                    continue
+                task = links.get(sid)
+                key = (GEN, job, arrived, task)
+                cached = previous.get(key)
+                if cached and cached[0][0] is sources[0] and cached[0][1] == sources[1]:
+                    snapshots[key] = None
+                else:
+                    item = dict(db.execute("""SELECT job, session, agent, title, cwd, kind, work, request, result
+                                              FROM reviews WHERE job = ?""", (job,)).fetchone())
+                    snapshots[key] = {**item, "task": task}
+    # Release the database read lock before ranking rules and formatting excerpts.
+    for key, item in snapshots.items():
+        fresh[key] = previous[key] if item is None else (sources, session_brief.brief(sources, item))
+    _SESSION_BRIEFS = fresh
+    for run in running:
+        run["task"] = links.get(run["id"])
+        if run["request"]:
+            rules = session_brief.candidates(sources, run, run["request"])
+            run["conflict"] = session_brief.conflict(rules, [run["request"]])
+    enabled = bridge_ai_enabled()
+    return {"items": [entry for _, entry in fresh.values()], "ai": enabled, "unavailable": sources[0] is None}
+
+
+def _session_inspect(req):
+    import session_brief
+    if not bridge_ai_enabled() or req.get("consent") is not True or not isinstance(req.get("job"), str):
+        raise ValueError("AIによる確認を開始できません。")
+    with _session_review_db() as db:
+        row = db.execute("""SELECT job, session, request, result, cwd, task FROM reviews
+                            LEFT JOIN session_tasks USING(session) WHERE place IS NOT NULL AND job = ?""",
+                         (req["job"],)).fetchone()
+    if not row or row["task"] != req.get("task"):
+        raise ValueError("対象の返事かタスクが変わりました。")
+    try:
+        return session_brief.analyze(ROOT, session_brief.sources(DATA, work_folders), dict(row))
+    except Exception:
+        # Do not include provider errors, user content or credential details in the response.
+        raise ValueError("AIによる確認を完了できませんでした。") from None
+
+
 def ai_sessions_review(req):
     action, jid = req.get("action"), req.get("job")
     read_session = None
     reply_job = None
+    if action == "inspect":
+        return _session_inspect(req)
     if action == "read":   # 普段のチャットで、その会話の返事を読んだ・続けて送った
         sid = req.get("session")
         if not isinstance(sid, str) or not sid:
@@ -399,12 +461,12 @@ def ai_sessions_overview(query):
                     phase, tool = chat_activity.phase(job["events"])
                     # 会話名とは別に、今回本人が送った依頼だけを短く出す。
                     request = " ".join((job.get("user_request") or "").split(None, 100))
-                    approvals = job.get("approvals") if job["agent"] == "claude" else None
+                    approvals = job.get("approvals")
                     # 最後に動きがあってからの秒数。承認待ちは人を待っているので止まっているとはみなさない。
                     count, now = len(job["events"]), time.monotonic()
                     if job.get("_sd_seen", (None,))[0] != count:
                         job["_sd_seen"] = (count, now)
-                    pending = len(approvals.pending) if approvals else 0
+                    pending = len(getattr(approvals, "pending", ())) or int(phase == "approval")
                     idle = int(now - job["_sd_seen"][1])
                     running.append({**row, "phase": phase, "tool": tool, "approvals": pending,
                                     "request": request[:120] + ("…" if len(request) > 120 else ""),
@@ -431,6 +493,11 @@ def ai_sessions_overview(query):
                 tracked = {r[0] for r in db.execute(f"SELECT DISTINCT session FROM reviews WHERE session IN ({ids})", unread)}
             unread = [sid for sid in unread if sid not in tracked]
         result["older_unread"] = unread
+        if query.get("brief") == ["1"]:
+            try:
+                result["brief"] = _session_digest(running)
+            except Exception:
+                result["brief"] = {"unavailable": True, "items": []}
     if query.get("catalog") == ["1"]:
         links = _session_tasks()
         result["sessions"] = [{**{k: s.get(k) for k in ("id", "title", "cwd", "updated", "agent", "model", "parent", "running", "active_session")},

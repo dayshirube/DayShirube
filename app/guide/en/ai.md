@@ -147,6 +147,12 @@ Start another chat without waiting for a reply.
 
 ![The … menu at the top of a chat](images/chat-top-menu.png)
 
+On your computer, open **AI Control Tower** from the left side of Chat. In **Secretary’s overview**, select **Check** to see questions, approvals, failures and stalled work. A possible conflict shows the earlier decision alongside the current statement. **All** also includes work in progress and optional suggestions.
+
+The overview runs on your computer. If you select **Review with AI** and confirm, DayShirube sends excerpts of the request and reply and related decisions to OpenAI. Usage charges apply. You still reply and approve actions yourself.
+
+![A possible conflict with a previous decision in a sample Japanese conversation](images/session-brief.png)
+
 ## Start a new chat
 
 A new chat uses the same folder as the one you’re viewing. You can choose another folder at the top.

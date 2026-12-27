@@ -209,3 +209,24 @@ body:has(#drawer.dock.open) .view:has([data-compact-chat] .chat-main) { padding-
 .sq-tests .ok b { color: var(--good); }
 .sq-tests .ng b { color: var(--critical); }
 .sq-tests code { min-width: 0; overflow-wrap: anywhere; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
+
+/* A compact, read-only triage strip above the original review card. */
+[data-sb]:not(:empty) { margin: 12px 0; padding: 9px 12px; background: var(--surface-2); border-radius: var(--r-sm); font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
+.sb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sb-bar b { margin-inline-end: auto; display: flex; align-items: center; gap: 6px; }
+.sb-bar svg, .sb-link svg { width: 15px; height: 15px; flex: none; }
+.sb-bar button[aria-expanded=true] { background: var(--accent-soft); color: var(--accent); }
+.sb-list { margin: 8px 0 0; padding: 0; max-height: 42vh; overflow: auto; }
+.sb-row { display: grid; grid-template-columns: minmax(86px, 15%) minmax(0, 1fr); gap: 10px; padding: 10px 4px; border-top: 1px solid var(--line); line-height: 1.55; }
+.sb-info p, [data-sb] p { margin: 3px 0; }
+.sb-link { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; color: var(--accent); text-align: start; font-weight: 600; overflow-wrap: anywhere; }
+.sb-link:hover { text-decoration: underline; }
+.sb-state span, .sb-info small, .sb-info strong { display: block; }
+.sb-state span, .sb-info p { color: var(--ink-2); }
+.sb-info .btn { margin-top: 5px; }
+.sb-state .sb-failed, .sb-state .sb-approval, .sb-risk b { color: var(--serious); }
+.sb-risk { margin: 6px 0; border-inline-start: 3px solid var(--serious); padding: 6px 10px; background: var(--surface); }
+@media (max-width: 600px) {
+  .sb-row { grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .sb-state { display: flex; gap: 8px; flex-wrap: wrap; }
+}

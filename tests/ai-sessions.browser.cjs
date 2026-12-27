@@ -230,16 +230,25 @@ const launchChromium = require('./browser-launch.cjs');
         work:{files:[{path:'notes/retro.md', add:12, del:3}, {path:'app/main.py', add:4, del:1}], file_count:5, add:30, del:6,
           tests:[{cmd:'python3 -m unittest tests.test_main', ok:true}, {cmd:'node tests/app.browser.cjs', ok:false}]}}];
     reviews[0].kind = 'question';
+    const digest = () => ({ai:true, items:reviews.map((r) => ({
+      job:r.job, session:r.session, title:r.title, agent:r.agent, state:r.kind || 'failed',
+      summary:r.kind ? '火曜と木曜が候補です。' : '試験で失敗がありました。',
+      conflict:r.kind ? {id:'D-001', rule:'日程表は非公開にする', line:'日程表を公開しました。'} : null
+    })).concat([{job:'optional', session:ids[4], agent:'claude', state:'optional', title:'追加案', summary:'下書きが完成しました。'}])});
     const answer = () => ({count:reviews.length, head:reviews[0] || null, next:reviews[1]?.title || null, reports:reviews.length === 2 ? 2 : 0, old:reviews.length === 2 ? 2 : 0});
     await page.route('**/api/ai-sessions?*', route => route.fulfill({json:{
-      sessions, agents, running:[], finished:[], limit:4, cursor:'latest', review:answer(), older_unread:[]
+      sessions, agents, running:[], finished:[], limit:4, cursor:'latest', review:answer(), brief:digest(), older_unread:[]
     }}));
-    const posted = [], closed = [];
+    const posted = [], closed = [], checks = [];
     await page.route('**/api/raw?chat=1&path=%2Fwork%2Fcalendar.png', route => route.fulfill({
       contentType:'image/png', body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII=', 'base64')
     }));
     await page.route('**/api/ai-sessions/review', route => {
       const data = route.request().postDataJSON();
+      if (data.action === 'inspect') {
+        checks.push(data);
+        return route.fulfill({json:{need:'required',point:'日程を決めてください。',rule:'D-002 会議は午前のみ'}});
+      }
       if (data.action === 'close') { closed.push(data.session); return route.fulfill({json:{...answer(), read_sessions:[data.session]}}); }
       posted.push(data);
       if (posted.length === 1) return route.fulfill({status:400, json:{error:'試験用の空き枠待ち'}});
@@ -256,11 +265,38 @@ const launchChromium = require('./browser-launch.cjs');
     await card.getByRole('button', {name:'報告2件をまとめて確認'}).waitFor();
     await card.getByRole('button', {name:'前日までの2件をまとめて確認'}).waitFor();
     // 通知は見出しを押し下げず、狭い画面では見出しと操作を折り返す。
+    const brief = card.locator('[data-sb]');
+    await brief.locator('[data-sb-filter="focus"]').click();
+    assert.equal(await brief.locator('li').count(), 2);
+    assert.match(await brief.innerText(), /日程表を公開しました。/);
+    assert.doesNotMatch(await brief.innerText(), /下書きが完成/);
+    await brief.locator('[data-sb-filter="all"]').click();
+    assert.equal(await brief.locator('li').count(), 3);
+    if (process.env.SESSION_BRIEF_SHOTS) {
+      await page.setViewportSize({width:1080,height:1320});
+      for (const lang of ['en','ja']) {
+        await page.evaluate(l => setUiLanguage(l), lang);
+        await brief.locator('[data-sb-filter="focus"]').click();
+        await brief.locator('[data-sb-filter="all"]').click();
+        await brief.screenshot({path:process.env.SESSION_BRIEF_SHOTS + '/' + lang + '.png'});
+      }
+      await page.setViewportSize({width:1360,height:940});
+    }
+    await brief.locator('[data-sb-check="done-one"]').click();
+    await page.locator('dialog.ask-ok button[value="cancel"]').click();
+    assert.deepEqual(checks, []);
+    await brief.locator('[data-sb-check="done-one"]').click();
+    await page.locator('dialog.ask-ok button[value="ok"]').click();
+    await brief.getByText('D-002 会議は午前のみ').waitFor();
+    assert.deepEqual(checks, [{action:'inspect', job:'done-one', consent:true}]);
+    assert.deepEqual(posted, []);
     const queueTop = await toolbar.evaluate(el => el.getBoundingClientRect().top);
     await page.evaluate(() => srvUpShow('<span>更新のお知らせ</span><button data-srv-hide>閉じる</button>', 'test-layout'));
     assert.equal(await toolbar.evaluate(el => el.getBoundingClientRect().top), queueTop);
     for (const width of [1360, 620, 360]) {
       await page.setViewportSize({ width, height: 940 });
+      assert.ok(await brief.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      if (process.env.SESSION_BRIEF_SHOTS) await brief.screenshot({path:process.env.SESSION_BRIEF_SHOTS + '/' + width + '.png'});
       await page.waitForFunction(() => {
         const bar = document.querySelector('.sq-bar');
         const bounds = bar.getBoundingClientRect();
@@ -271,6 +307,7 @@ const launchChromium = require('./browser-launch.cjs');
         });
       }, undefined, { timeout: 5000 });
     }
+    await brief.locator('[data-sb-filter="all"]').click();
     await page.locator('[data-srv-hide]').click();
     await page.setViewportSize({ width: 1360, height: 940 });
     assert.equal(await card.getByRole('button', {name:'この会話は終わり'}).count(), 1);
