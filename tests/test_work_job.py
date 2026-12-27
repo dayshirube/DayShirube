@@ -95,6 +95,64 @@ class Reading(Base):
             self.assertIn(work_job.MASK, text)
 
 
+LOG = "tasks:\n" + "".join(
+    f"  - id: T-{n}\n    title: \"仕事{n}\"\n    status: doing\n    log:\n" + "".join(f"      - {{date: 2026-12-01, note: \"記録{n}-{d} {'あ' * 20}\"}}\n" for d in range(1, 41))
+    for n in range(1, 9))
+
+
+class LongDocuments(Base):
+    """A task file grows to hundreds of thousands of characters. Only the lines that matter leave the PC."""
+    def setUp(self):
+        super().setUp()
+        self.log = self.put("data/projects/p.yaml", LOG)
+        self.desk = work_job.Desk(self.ws)
+        self.line = next(i for i, x in enumerate(LOG.splitlines(), 1) if "記録3-5" in x)
+
+    def test_named_lines_go_with_the_task_they_belong_to(self):
+        docs, _, unusable = self.desk.take([f"data/projects/p.yaml:{self.line}"], [])
+        text = docs[0]["text"]
+        self.assertEqual((docs[0]["id"], unusable), ("data/projects/p.yaml", []))
+        for x in ("id: T-3", "仕事3", "status: doing", "記録3-5", "行を省略"):
+            self.assertIn(x, text)
+        for x in ("記録3-4", "T-2", "T-4"):
+            self.assertNotIn(x, text)
+
+    def test_without_named_lines_what_the_search_saw_goes(self):
+        self.desk.call("grep", json.dumps({"pattern": "記録6-2"}))
+        text = self.desk.take(["data/projects/p.yaml"], [])[0][0]["text"]
+        self.assertIn("記録6-2", text)
+        self.assertNotIn("記録6-3", text)
+
+    def test_a_long_document_nobody_looked_at_is_reported(self):
+        self.assertEqual(self.desk.take(["data/projects/p.yaml"], []), ([], [], ["data/projects/p.yaml"]))
+
+    def test_a_document_to_correct_goes_whole(self):
+        self.put("data/docs/long.md", "行\n" * 4000)
+        docs, editable, _ = self.desk.take(["data/docs/long.md:3-4"], ["data/docs/long.md"])
+        self.assertEqual((len(docs[0]["text"]), editable), (8000, ["data/docs/long.md"]))
+
+    def test_only_a_change_of_the_used_lines_counts(self):
+        self.desk.take([f"data/projects/p.yaml:{self.line}"], [])
+        self.log.write_text(LOG + "  - id: T-9\n", encoding="utf-8")
+        self.assertEqual(self.desk.moved(), [])
+        self.log.write_text(LOG.replace("記録3-5", "訂正3-5"), encoding="utf-8")
+        self.assertEqual(self.desk.moved(), ["data/projects/p.yaml"])
+
+    def test_a_match_far_into_a_line_is_shown(self):
+        self.put("data/memos/b.md", "い" * 400 + "検索よけを外した" + "う" * 400)
+        self.assertIn("検索よけを外した", self.desk.call("grep", json.dumps({"pattern": "検索よけ"})))
+
+    def test_too_much_to_hand_over_stops_before_it_is_sent(self):
+        self.put("data/docs/plan.md", "行\n" * 31000)
+        asked = []
+        def ask(stage, given):
+            asked.append(stage)
+            return found(files=[])
+        end = work_job.run(self.desk, JOB, ask)
+        self.assertEqual((end["outcome"], asked), ("handback", ["find"]))
+        self.assertIn("data/docs/plan.md", end["message"])
+
+
 class Applying(Base):
     def setUp(self):
         super().setUp()

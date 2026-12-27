@@ -25,9 +25,13 @@ PLACES = {"data/daily": "日ごとの計画と記録", "data/docs": "資料", "d
 TEXT = {".md", ".markdown", ".txt", ".yaml", ".yml", ".csv"}
 EDITABLE = {".md", ".markdown", ".txt"}
 MAX_GOAL = 2000
-MAX_ROWS, MAX_LINES, MAX_READ, MAX_ANSWER, MAX_BYTES = 300, 60, 400, 16000, 2_000_000
+MAX_ROWS, MAX_LINES, MAX_READ, MAX_ANSWER, MAX_BYTES = 300, 25, 400, 5000, 2_000_000   # what the search is shown is most of its cost
 MAX_LOOKS = 30       # the gateway stops a search earlier; this ends the loop if it ever does not
 REPAIRS = 1
+LONG = 3000          # characters. A longer document that is only consulted is handed over in part: the lines the search
+                     # names ("path:120-135"), or else every line it was shown
+MAX_HAND = 60000     # characters of all documents together; the gateway takes no more
+WHOLE_ITEM = 25      # lines. A YAML entry up to this size is kept whole around a line that was shown
 MASK = "[REDACTED]"
 OUTCOMES = ("done", "nothing", "handback", "changed", "failed")
 GATE = threading.RLock()   # job.json is read by the screen while a job writes it
@@ -46,6 +50,32 @@ def _hide(text: str) -> str:
     return redact(text)
 
 
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def _around(lines: list[str], i: int, is_yaml: bool) -> set[int]:
+    """The lines that say what line i belongs to: the YAML entry and its parents (a task's id, title, status), or the heading above it."""
+    keep = {i}
+    if not is_yaml:
+        head = next((k for k in range(i, -1, -1) if lines[k].startswith("#")), None)
+        return keep if head is None else keep | {head}
+    depth, k = _indent(lines[i]), i
+    while True:
+        if lines[k].lstrip().startswith("- "):
+            end = next((n for n in range(k + 1, len(lines)) if lines[n].strip() and _indent(lines[n]) <= depth), len(lines))
+            keep.update(range(k, end if end - k <= WHOLE_ITEM else k + 3))
+        k = next((n for n in range(k - 1, -1, -1) if lines[n].strip() and _indent(lines[n]) < depth), None)
+        if k is None:
+            return keep
+        depth = _indent(lines[k])
+        keep.add(k)
+
+
+def _line_mark(line: str) -> str:
+    return hashlib.sha256(line.encode()).hexdigest()[:12]
+
+
 class Desk:
     """What the AI may see and touch: text under PLACES, and copies of it. It has no way to write an original."""
 
@@ -54,11 +84,14 @@ class Desk:
         self.ws = ws.resolve()
         self.box = Box(self.ws)
         self.places = [p for p in PLACES if (self.ws / p).exists()]
-        self.docs: dict[str, str] = {}      # as handed over: the full text
-        self.seen: dict[str, str] = {}      # path -> digest of the file when it was read for the job
+        self.docs: dict[str, str] = {}      # the full text of what was handed over
+        self.seen: dict[str, str] = {}      # path -> what _same() compares: the digest of the file, or the lines that were used
+        self.shown: dict[str, set[int]] = {}   # path -> lines the search was shown
 
     def folders(self) -> str:
-        return "\n".join(f"{p}{'/' if (self.ws / p).is_dir() else ''}（{PLACES[p]}）" for p in self.places)
+        rows = [f"{p}{'/' if (self.ws / p).is_dir() else ''}（{PLACES[p]}）" for p in self.places]
+        return "\n".join(rows) + (f"\n\n{LONG}文字を超える資料（タスクの YAML など）を参考として渡すときは、hand_over の files に「パス:開始行-終了行」の形で、"
+                                  "仕事に要る行だけを書く（例: data/projects/a.yaml:120-135）。離れた行は1つずつ分けて並べる。渡すのは合わせて5000文字くらいまで。全体を読まず、grep で見つけた行の前後だけを読む。")
 
     # ---- reading ----
     def _open(self, f: Path) -> bool:
@@ -128,9 +161,11 @@ class Desk:
             except (OSError, ValueError):
                 continue
             for i, line in enumerate(lines, 1):
-                if seek.search(line[:2000]):
-                    if len(hits) < MAX_LINES:
-                        hits.append(f"{name}:{i}:{line[:200]}")
+                m = seek.search(line[:2000])
+                if m:
+                    if len(hits) < MAX_LINES:   # show the match itself: an entry of a task's log is one long line
+                        cut = max(0, m.start() - 80) if m.end() > 200 else 0
+                        hits.append(f"{name}:{i}:{'…' if cut else ''}{line[cut:cut + 200]}")
                     else:
                         more += 1
         return ("\n".join(hits) or "ありません") + (f"\n（ほかに {more} 行。言葉を絞ってください）" if more else "")
@@ -154,13 +189,51 @@ class Desk:
         except (OSError, TypeError, ValueError) as ex:
             return f"読めません: {type(ex).__name__ if isinstance(ex, (OSError, TypeError)) else ex}"
         out = _hide(out)
-        return out if len(out) <= MAX_ANSWER else out[:MAX_ANSWER] + "\n（長いので、ここまで。範囲を絞ってください）"
+        if len(out) > MAX_ANSWER:
+            out = out[:MAX_ANSWER] + "\n（長いので、ここまで。範囲を絞ってください）"
+        self._note_shown(name, args, out)
+        return out
+
+    def _note_shown(self, name: str, args: dict, out: str) -> None:
+        """Remember which lines the search has seen, for part()."""
+        if name == "read":
+            self.shown.setdefault(self._name(self._file(args["path"])), set()).update(int(n) - 1 for n in re.findall(r"^(\d+)\t", out, re.M))
+        elif name == "grep":
+            for path, n in re.findall(r"^(.+?):(\d+):", out, re.M):
+                self.shown.setdefault(path, set()).add(int(n) - 1)
+
+    def part(self, name: str, text: str, named: set[int]) -> tuple[str, list[str]]:
+        """(what is handed over of a long document, its lines): the named or shown lines, with what those lines belong to."""
+        lines = text.splitlines()
+        keep: set[int] = set()
+        for i in named or self.shown.get(name, ()):
+            if i < len(lines) and lines[i].strip():
+                keep |= _around(lines, i, name.endswith((".yaml", ".yml")))
+        out, last = [], -1
+        for i in sorted(keep):
+            if i > last + 1:
+                out.append(f"（{i - last - 1}行を省略）")
+            out.append(lines[i])
+            last = i
+        if last + 1 < len(lines):
+            out.append(f"（{len(lines) - last - 1}行を省略）")
+        kept = [lines[i] for i in sorted(keep)]
+        return "（長い資料なので、関係する行だけを抜き出しています）\n" + "\n".join(out), kept
 
     # ---- handing over ----
     def take(self, files: list, edit: list) -> tuple[list[dict], list[str], list[str]]:
         """(documents, those whose copy may be edited, names that could not be used)."""
         docs, unusable, names = [], [], {}
-        for path in dict.fromkeys(str(p) for p in [*files, *edit]):
+        lines: dict[str, set[int]] = {}   # path -> the lines the search named
+        paths = []
+        for path in map(str, files):
+            m = re.fullmatch(r"(.+?):(\d+)(?:-(\d+))?", path)
+            if m:
+                path = m[1]
+                lines.setdefault(path, set()).update(range(int(m[2]) - 1, min(int(m[3] or m[2]), int(m[2]) + MAX_READ)))
+            paths.append(path)
+        edit = [str(p) for p in edit]
+        for path in dict.fromkeys([*paths, *edit]):
             try:
                 f = self._file(path)
                 digest = self._digest(f)
@@ -169,9 +242,17 @@ class Desk:
                 unusable.append(path)
                 continue
             name = names[path] = self._name(f)
-            if name not in self.docs:
-                self.docs[name], self.seen[name] = text, digest
-                docs.append({"id": name, "title": f.name, "text": _hide(text)})
+            if name in self.docs:
+                continue
+            given = text
+            if len(text) > LONG and path not in edit:   # a copy is corrected everywhere, so all of it is needed
+                given, kept = self.part(name, text, lines.get(path, set()))
+                if not kept:   # handed over without having been looked at
+                    unusable.append(path)
+                    continue
+                digest = "lines:" + ",".join(sorted({_line_mark(x) for x in kept}))
+            self.docs[name], self.seen[name] = text, digest
+            docs.append({"id": name, "title": f.name, "text": _hide(given)})
         editable = list(dict.fromkeys(n for n in (names.get(str(p)) for p in edit) if n and Path(n).suffix.lower() in EDITABLE))
         return docs, editable, unusable
 
@@ -179,13 +260,20 @@ class Desk:
     def _digest(f: Path) -> str:
         return hashlib.sha256(f.read_bytes()).hexdigest()
 
+    def _same(self, name: str, mark: str) -> bool:
+        """Of a long document only the lines that were used have to be there still: task files get new entries all day."""
+        f = self._file(name)
+        if not mark.startswith("lines:"):
+            return self._digest(f) == mark
+        return set(mark[6:].split(",")) <= {_line_mark(x) for x in self._text(f).splitlines()}
+
     def moved(self) -> list[str]:
         """Documents that are no longer what the result was made from."""
         out = []
         for name, digest in self.seen.items():
             try:
-                same = self._digest(self._file(name)) == digest
-            except OSError:
+                same = self._same(name, digest)
+            except (OSError, ValueError):
                 same = False
             if not same:
                 out.append(name)
@@ -246,6 +334,9 @@ def run(desk: Desk, job: dict, ask, tell=lambda stage: None) -> dict:
     base = {"sources": list(desk.docs), "missing": found["missing"], "unusable": unusable}
     if not docs:
         return {**base, "outcome": "handback", "message": found["missing"] or "使える資料が見つかりませんでした", "result": None}
+    if sum(len(d["text"]) for d in docs) > MAX_HAND:
+        longest = max(docs, key=lambda d: len(d["text"]))["id"]
+        return {**base, "outcome": "handback", "message": "資料が長く、1件で使える量を超えるため止めました。範囲を絞って頼み直してください: " + longest, "result": None}
     given = {"documents": docs, "may_edit": editable}
 
     def end(outcome, message="", result=None):
