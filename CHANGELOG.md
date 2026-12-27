@@ -5,6 +5,7 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- 服の「写真で仕上げる」で、特定の計算で処理が停止するおそれがある Pillow の画像演算機能（ImageMath）を読み込まないようにした。
 - Reuse the Windows preview’s installed speech tools with the shared voice setup and keep Windows Hello available in the updated password vault.
 - Wait for the dictation test to receive the first preview before checking for duplicate requests.
 - Start pack browser tests away from the sidebar so the first click reaches the intended control.
