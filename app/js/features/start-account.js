@@ -47,3 +47,104 @@ function startAccountTick() {
   const el = document.querySelector("[data-start-account-left]"), pend = ACCT.data?.pairing;
   if (el && pend) el.textContent = startAccountLeft(pend);
 }
+
+/* "I already have an account" on the first screen: sign in, then receive what the person's other PCs share.
+ * The list and the receiving are the ones of Settings > Account (task-sync.js, /api/task-sync). */
+// state: "" not asked yet · "loading" · "ready" · "error". left: projects the person unticked. got: received here.
+const START_SIGNIN = { owner: "", state: "", git: false, cloud: "", newer: 0, there: [], left: new Set(), got: [], failed: {}, busy: false };
+const startSigninLinked = (a = ACCT.data) => !!a?.linked && !a.pairing && !a.key_invalid;
+const startSigninPage = () => route() === "start" && !!document.querySelector('#view [data-start-page="account"]');
+const startSigninPaint = () => { if (startSigninPage()) render(false); };
+const startSigninClash = (p) => PROJECTS.some((mine) => mine.id === p.id || mine.prefix === p.prefix);
+const startSigninChosen = () => START_SIGNIN.there.filter((p) => !START_SIGNIN.left.has(p.id) && !startSigninClash(p));
+
+async function startSigninBegin() {
+  const win = window.open("", "_blank");   // opened on the click, so the sign-in page is not blocked
+  while (ACCT.loading) await new Promise((done) => setTimeout(done, 50));
+  if (!ACCT.data) await loadAccount();
+  startGo("account");
+  if (startSigninLinked()) { win?.close(); return; }
+  await accountConnect(win, undefined, false);
+}
+
+async function startSigninLoad() {
+  const owner = accountIdentity(ACCT.data);
+  if (START_SIGNIN.owner !== owner) Object.assign(START_SIGNIN, { owner, state: "", there: [], left: new Set(), got: [], failed: {} });
+  if (START_SIGNIN.state) return;
+  START_SIGNIN.state = "loading";
+  checkStartAgent("bridge-ai");   // a plan that includes DayShirube AI is ready by the time the AI step opens
+  let found = null;
+  try {
+    const here = await api("/api/task-sync");
+    found = here.git ? { git: true } : await api("/api/task-sync?there=1");
+  } catch { /* shown with a retry button */ }
+  if (START_SIGNIN.owner !== owner) return;
+  Object.assign(START_SIGNIN, { state: found && found.cloud !== "offline" ? "ready" : "error", git: !!found?.git, cloud: found?.cloud || "", newer: found?.newer || 0, there: found?.there || [] });
+  startSigninPaint();
+}
+
+async function startSigninReceive() {
+  if (START_SIGNIN.busy) return;
+  START_SIGNIN.busy = true;
+  START_SIGNIN.failed = {};
+  render(false);
+  for (const project of startSigninChosen()) {
+    try {
+      const done = await api("/api/task-sync", { action: "join", project: project.id });
+      if (done.data) apply(done.data, false);
+      START_SIGNIN.there = START_SIGNIN.there.filter((p) => p.id !== project.id);
+      START_SIGNIN.got.push(project);
+    } catch (e) { START_SIGNIN.failed[project.id] = e.code && e.code !== "offline" ? tsWhy(e.code) : tr("受け取れませんでした。もう一度試してください。"); }
+    startSigninPaint();
+  }
+  START_SIGNIN.busy = false;
+  await loadStart(true);   // the project step may be answered now
+  startSigninPaint();
+}
+
+function startSigninRow(p) {
+  const got = START_SIGNIN.got.includes(p), clash = !got && startSigninClash(p), failed = START_SIGNIN.failed[p.id];
+  const count = PROJECTS.find((mine) => mine.id === p.id)?.tasks.length || 0;
+  const note = got ? tr("受け取りました · タスク {count} 件", { count }) : clash ? tsWhy("already_here") : failed || "";
+  return `<li><label><input type="checkbox" data-start-receive-pick="${esc(p.id)}" ${got || (!clash && !START_SIGNIN.left.has(p.id)) ? "checked" : ""}
+    ${got || clash || START_SIGNIN.busy ? "disabled" : ""}><span><b>${esc(p.name || p.id)}</b>${note ? `<small class="sub" ${failed ? 'role="alert"' : ""}>${esc(note)}</small>` : ""}</span></label></li>`;
+}
+
+function startSigninTasks() {
+  const s = START_SIGNIN, again = `<button type="button" class="btn sm" data-start-receive-again>${tr("もう一度確かめる")}</button>`;
+  if (!s.state || s.state === "loading") return `<div role="status" aria-label="${esc(tr("確認しています…"))}">${loadingShape("lines")}</div>`;
+  if (s.state === "error") return notice("warn", tr("ほかの PC のタスクを確認できませんでした"), again);
+  if (s.git) return notice("info", esc(tsWhy("git_sync")));
+  if (s.cloud === "no_plan") return notice("info", tr("ほかの PC のタスクは、Cloud のプランで受け取れます"));
+  if (s.cloud !== "ok") return `<p>${tr("タスクは、この PC で新しく始めます。")}</p>`;
+  const newer = s.newer ? notice("info", tr("ほかに {count} 件あります。この PC の DayShirube を更新すると受け取れます", { count: s.newer })) : "";
+  if (!s.there.length && !s.got.length) return newer || `<p>${tr("ほかの PC から預けたタスクは、まだありません。")}<br>${tr("ほかの PC の「設定 → アカウント」で大枠を選ぶと、ここに出ます。")}</p>${again}`;
+  const chosen = startSigninChosen().length;
+  return `<h2>${tr("ほかの PC のタスク")}</h2><ul class="start-receive">${[...s.got, ...s.there].map(startSigninRow).join("")}</ul>${newer}
+    ${s.there.some((p) => !startSigninClash(p)) ? `<button type="button" class="btn primary" data-start-receive ${chosen && !s.busy ? "" : "disabled"}>${s.busy ? startSpinner() : ""}${tr(s.busy ? "タスクを受け取っています…" : "この PC でも使う")}</button>` : ""}`;
+}
+
+function startSigninBody() {
+  if (!startSigninLinked()) return startAccountLink();
+  startSigninLoad();
+  const email = ACCT.data.email;
+  return `<div class="start-signin"><p class="start-signin-who"><span class="start-ok">${I.check}</span>${email ? `<bdi>${esc(email)}</bdi>` : tr("アカウントにつなぎました")}</p>
+    ${startSigninTasks()}</div>`;
+}
+
+const startSigninActions = () => startButton("intro", "戻る", false, START_SIGNIN.busy)
+  + startButton("welcome", startSigninLinked() ? "続ける" : "ログインせずに進む", startSigninLinked() && !startSigninChosen().length, START_SIGNIN.busy);
+
+document.addEventListener("click", (event) => {
+  const el = event.target;
+  if (!(el instanceof Element)) return;
+  if (el.closest("[data-start-signin]")) startSigninBegin();
+  else if (el.closest("[data-start-receive]")) startSigninReceive();
+  else if (el.closest("[data-start-receive-again]")) { START_SIGNIN.state = ""; render(false); }
+});
+document.addEventListener("change", (event) => {
+  const id = event.target.dataset?.startReceivePick;
+  if (!id) return;
+  START_SIGNIN.left[event.target.checked ? "delete" : "add"](id);
+  render(false);
+});

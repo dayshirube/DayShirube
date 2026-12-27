@@ -6,7 +6,7 @@ const START = { data: null, loading: false, language: null, at: 0, error: "",
   enter: { page: "", at: 0, dir: 1 }, point: null };
 const START_PAGES = ["ai", "hours", "projects", "phone", "buy"];
 const START_SETUP_PAGES = ["welcome", ...START_PAGES];
-const START_ORDER = ["intro", ...START_SETUP_PAGES, "complete", "later"];
+const START_ORDER = ["intro", "account", ...START_SETUP_PAGES, "complete", "later"];
 const startMotion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Milliseconds since `at` while an entrance animation is still running, otherwise -1.
 // Repaints pass it as a negative delay so status updates do not restart the animation.
@@ -42,7 +42,7 @@ function paintStart() {
 }
 function startPage() {
   const next = startNext(), current = startParam();
-  if (["welcome", "ai", "later"].includes(current)) return current;
+  if (["account", "welcome", "ai", "later"].includes(current)) return current;
   if (START_PAGES.includes(current) && (startIsDone(current) || current === next)) return current;
   if (current || startOpened() || next === "complete") return next;
   return localStorage.getItem(startKey()) === "appearance" ? "welcome" : "intro";
@@ -129,6 +129,7 @@ function startIntro() {
       <div class="start-intro-actions" style="--start-last-stroke:${strokes.length - 1}">
         ${startButton("welcome", "セットアップを始める", true)}
         <small>${esc(tr("Enter キーでも進めます"))}</small>
+        <button type="button" class="btn" data-start-signin>${esc(tr("アカウントを持っている"))}</button>
       </div>
     </div>
     <div class="start-intro-skip">${startButton("today", "スキップ")}</div>
@@ -154,12 +155,15 @@ function viewStart() {
     START.enter.celebrate = page === "complete" && START_PAGES.includes(from) && startMotion();
   }
   if (page === "intro") return startIntro();
-  const titles = { buy: "内容を確認して申し込む", phone: "どこにいても、あなたの秘書と。", welcome: "表示を設定する", complete: "あなたの仕事環境が整いました。", later: "あとから設定" };
+  const titles = { account: startSigninLinked() ? "アカウントにつなぎました" : "アカウントにログイン", buy: "内容を確認して申し込む", phone: "どこにいても、あなたの秘書と。", welcome: "表示を設定する", complete: "あなたの仕事環境が整いました。", later: "あとから設定" };
   const n = START_PAGES.indexOf(page);
   const previous = n > 0 ? startButton(START_PAGES[n - 1], "戻る") : n === 0 ? startButton("welcome", "戻る") : "";
   const next = startButton("next", "続ける", true, page === "ai" && !startAgents().length && !startWish().ai);
   let body = "", actions = "";
-  if (page === "welcome") {
+  if (page === "account") {
+    body = startSigninBody();
+    actions = startSigninActions();
+  } else if (page === "welcome") {
     body = `<div class="start-preferences">
       ${START.data.existing || START.data.sync_ready ? `<details class="start-result"><summary>${tr("この PC のデータで続ける・ほかの PC から引き継ぐ")}</summary>
         <p>${tr("そのまま進むと、登録済みの仕事を使えます。")}</p>
@@ -200,7 +204,7 @@ function viewStart() {
   const enter = entering < 0 ? "" : ` start-enter${START.enter.dir < 0 ? " back" : ""}" style="--start-elapsed:${entering}ms`;
   const hero = page === "complete" ? startDoneMark() : "";
   return `<section class="panel start-wizard${enter}" data-start-page="${page}">
-    <header>${startProgress(page)}
+    <header>${page === "account" ? "" : startProgress(page)}
       ${startButton("today", ["complete", "later"].includes(page) ? "閉じる" : "中断して今日へ")}</header>
     ${hero}<h1 tabindex="-1">${esc(s?.title || tr(titles[page]))}</h1>
     <div class="start-wizard-body">${body}</div>
@@ -504,7 +508,7 @@ function startGo(target, discard = false) {
     root.classList.add("start-from-intro");
     setTimeout(() => root.classList.remove("start-from-intro"), 1200);
   }
-  if (dest !== "welcome") localStorage.setItem(startKey(), "1");
+  if (!["account", "welcome"].includes(dest)) localStorage.setItem(startKey(), "1");
   else if (!startOpened()) localStorage.setItem(startKey(), "appearance");
   const hash = "#/start?step=" + dest;
   if (location.hash === hash) render(false);

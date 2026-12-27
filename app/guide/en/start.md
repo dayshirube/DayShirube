@@ -112,6 +112,13 @@ Press **Start setup** and answer the questions in order. You can stop at any tim
 
 ![The first screen, with the Start setup button](images/start-intro.png)
 
+If you already have an account, for example on a second PC, press **I have an account**.
+
+1. A browser opens. Sign in with your usual account.
+2. When it shows the same number as the screen, press **この PC をつなぐ** (Connect this PC). This page is in Japanese.
+3. Tasks shared from your other PCs appear in a list. Tick the ones you want and press **Use on this PC**.
+4. Press **Continue** to finish the remaining settings.
+
 1. **Choose the look and language**
    - There are 10 languages. Chat replies and voice input use the same one. Tasks and notes you write are not translated.
    - You can change the language later in [Settings → General](#/settings?tab=general) and the look in [Appearance](#/settings?tab=look).
