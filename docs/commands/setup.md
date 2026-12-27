@@ -44,6 +44,14 @@ ZIP で試す場合はエクスプローラーで「すべて展開」し、`bri
 
 ### Windows で始める（WSL）
 
+**専用ウィンドウの試験版**は Windows 11 x64、WSL 2、Ubuntu 24.04 と WSLg で使えます。[GitHub の試験版](https://github.com/dayshirube/DayShirube/releases/tag/v1.12.0-wsl.1) の `DayShirube-WSL-Setup.zip` をすべて展開し、`Install-WSL.cmd` を開きます。対象の Ubuntu を選び、案内に従って必要な部品を入れます。詳しい手順と取り外し方は [同梱の README](../../tools/wsl_desktop/README.txt) にあります。
+
+- デスクトップの「DayShirube (WSL)」で開きます。タスクや AI の設定は Ubuntu 側のものです。Windows 単体版とは別に使えます。
+- 既存の WSL 版があるときは、その作業フォルダとリンク先の本体を使います。新規の場合は初回起動時に `~/DayShirube` を作ります。
+- 窓を閉じても WSL のサーバーは動き続けます。ブラウザの「Bridge」と共用できます。
+
+**ブラウザで使う場合**
+
 Ubuntu 24.04 の WSL を起動し、本体を WSL のホーム内に置きます。本体のフォルダで実行します。
 
 ```bash

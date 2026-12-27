@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+umask 077
+cd "$HOME/.local/share/dayshirube-wsl"
+mkdir -p logs
+exec >>logs/desktop.log 2>&1
+export QT_QPA_PLATFORM=xcb QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software
+unset QTWEBENGINE_DISABLE_SANDBOX
+if [[ ! -S "/run/user/$(id -u)/bus" ]]; then
+    exec dbus-run-session -- "$PWD/desktop/runtime/bin/python" -I -u "$PWD/desktop/app.py"
+fi
+exec "$PWD/desktop/runtime/bin/python" -I -u "$PWD/desktop/app.py"

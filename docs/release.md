@@ -87,6 +87,14 @@ python3 ~/projects/bridge/tools/release.py rollback                     # 1つ�
 - 本体が Git の作業コピー（開発者）のときは止める。`git pull` で更新する。
 - 本体のファイルを直接書き換えていた場合、その変更は新しい版で消える（ワークスペースの `.bridge/core-edits/` に控えが残り、更新後に画面で知らせる。[extensions.md](extensions.md)）。自分だけの変更は `extensions/`・`skills/`・`CLAUDE.md` に置く。
 
+## WSL 専用ウィンドウの試験版
+
+`python3 tools/wsl_installer.py` で `dist/wsl/DayShirube-WSL-Setup.zip` と照合用の `.zip.sha256` を作ります。配布ファイルの一覧は `tools/wsl_installer.py` で指定しています。開発用ワークスペースやインストール済みの実行環境は含めません。
+
+新規導入時の本体は `tools/wsl_desktop/install.py` の公開タグとコミットで固定します。変更時は両方と README を更新します。Qt 関連の部品は Ubuntu 側でハッシュを照合して取得します。Ubuntu 24.04 で新規起動、既存の本体との接続、再導入、Windows 単体版との共存を確認します。
+
+GitHub Releases では安定版と異なるタグ（例 `v1.12.0-wsl.1`）を使い、プレリリースとして ZIP と SHA-256 の両方を添付します。ホームページの変更は別作業です。
+
 ## Windows 単体用 ZIP
 
 Windows または WSL の Git の作業コピーで `python3 tools/windows_app.py` を実行すると、`dist/DayShirube-<版>-windows-x64.zip` を作れます。作成側では `curl`・`zstd`・Windows の .NET Framework の C# コンパイラを使います。CPython・PyYAML・WebView2 SDK の版と SHA-256 は `tools/windows_app.py` に固定してあり、取得物を確認してから同梱します。変更履歴の取り込み前に起動を試す場合は `--preview` を付けると `-windows-x64-preview.zip` になります。
