@@ -2,18 +2,24 @@
 import { handsFree } from "./chat-handsfree.js";
 import { replyReader, incomingLines } from "./chat-live-speech.js";
 import "../locales/chat-speech.js";
-import { installed, qwenId, qwenName, readQwen, warmQwen } from "./chat-qwen.js";
+import { prepareSpeech, installed, qwenId, qwenName, readQwen, warmQwen } from "./chat-qwen.js";
 const chatSpeech = (() => {
   const styles = [
     ["03A", "中性", "フラット"], ["03B", "中性", "軽快"],
     ["F1", "女性", "落ち着き"], ["F2", "女性", "明るさ"],
     ["M1", "男性", "深い低音"], ["M2", "男性", "穏やか"],
   ];
-  let ready = false, iro = false, preview;
+  let ready = false, iro = false, preview, win = null;
+  const winVoice = pref => win?.voices.find(code => pref.voice === "supertonic:" + code);
   const profile = pref => styles.find(([code]) => pref.voice === "iro:" + code)?.[0];
-  const useQwen = pref => ready && uiLocale().startsWith("ja") && (!pref.voice || pref.voice === qwenId || (iro && !!profile(pref)));
+  const useQwen = pref => ready && uiLocale().startsWith("ja") && (!pref.voice || (win ? !!winVoice(pref) : pref.voice === qwenId) || (iro && !!profile(pref)));
   const qwenRate = pref => pref.qwenRate >= 0.75 && pref.qwenRate <= 1.3 ? Number(pref.qwenRate) : 1.08;
-  const checkVoice = () => installed().then(status => { ready = status?.ready === true; iro = ready && status.irodori === true; });
+  function updateVoice(status) {
+    win = status?.engine === "supertonic" ? status : null;
+    ready = status?.ready === true;
+    iro = ready && status.irodori === true;
+  }
+  const checkVoice = () => installed().then(updateVoice);
   checkVoice();
   const speaker = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>';
   const square = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>';
@@ -44,6 +50,7 @@ const chatSpeech = (() => {
     dialog.innerHTML = `<form method="dialog"><h2 id="ct-voice-title">${esc(tr("声と速さ"))}</h2>${DSUI.closeButton({ submit: true })}</form>
       <div class="chat-dictation-body">
         <label>${esc(tr("声の種類"))}<select></select></label>
+        <button type="button" class="ds-btn" data-win-speech hidden></button>
         <section class="ct-iro" hidden></section>
         <label>${esc(tr("読み上げ速度"))} <output></output><input type="range" min="0.75" max="1.3" step="0.05"></label>
         <label><input type="checkbox" data-ct-auto> ${esc(tr("返事を一文目から自動で読み上げる"))}</label>
@@ -108,13 +115,35 @@ const chatSpeech = (() => {
       rate();
     }
     const rate = () => { dialog.querySelector("output").textContent = Number(slider.value).toFixed(2) + "×"; };
+    const setup = dialog.querySelector("[data-win-speech]");
+    let progressTimer;
+    setup.onclick = async () => {
+      setup.disabled = true;
+      try {
+        updateVoice(await prepareSpeech());
+        if (dialog.open) refresh();
+      }
+      catch { setup.disabled = false; setup.textContent = tr("再試行"); }
+    };
     function refresh() {
+      clearTimeout(progressTimer);
+      setup.hidden = !win || ready;
+      if (!setup.hidden) {
+        setup.disabled = win.preparing;
+        setup.textContent = win.preparing ? tr("高音質の声を準備中…") : win.failed ? tr("声の準備を再試行") : tr("高音質の声を準備する（約460 MB）");
+        if (win.preparing) progressTimer = setTimeout(async () => {
+          await checkVoice();
+          if (dialog.open) refresh();
+        }, 2000);
+      }
       const list = voices();
       auto.checked = pref.automatic === true;
       const anna = useQwen({});
-      const name = anna ? qwenName : list[0]?.name;
+      const name = anna ? (win ? "Supertonic 3 · F1" : qwenName) : list[0]?.name;
       select.replaceChildren(new Option(name ? tr("自動選択") + " · " + name : tr("この言語で端末内の音声を再生できません"), ""));
-      if (anna) select.add(new Option(qwenName, qwenId));
+      if (anna && win) for (const voice of win.voices)
+        select.add(new Option("Supertonic 3 · " + voice, "supertonic:" + voice));
+      if (anna && !win) select.add(new Option(qwenName, qwenId));
       if (iro) for (const [code,type,name] of styles)
         select.add(new Option("Irodori · " + type + " · " + name, "iro:" + code));
       showStyles();
@@ -159,6 +188,7 @@ const chatSpeech = (() => {
     dialog.addEventListener("close", () => {
       preview?.();
       clearInterval(timer);
+      clearTimeout(progressTimer);
       window.speechSynthesis?.removeEventListener?.("voiceschanged", refresh);
       if (current?.b === sample) stop();
       dialog.remove();
@@ -315,11 +345,11 @@ const chatSpeech = (() => {
     if (!useQwen(pref)) return play(job);
     b.setAttribute("aria-busy", "true");
     const code = profile(pref);
-    readQwen(job, code ? Number(pref.iroRate) || 1 : qwenRate(pref), code, pref.iroFast !== false).then(() => {
+    readQwen(job, code ? Number(pref.iroRate) || 1 : qwenRate(pref), code, pref.iroFast !== false, winVoice(pref)).then(() => {
       if (job === current) stop(false);
     }).catch(() => {
       if (job !== current) return;
-      if (job.started || code || pref.voice === qwenId || job.run) return unavailable(job);
+      if (job.started || code || winVoice(pref) || pref.voice === qwenId || job.run) return unavailable(job);
       job.closeAudio?.();
       b.removeAttribute("aria-busy");
       job.closeAudio = null;

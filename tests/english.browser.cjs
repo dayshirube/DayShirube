@@ -2,7 +2,7 @@
 // 一時ワークスペースでストアから英会話パックを入れ、文字で会話して振り返り・表現帳の復習・動画・設定を通す。
 // AI の返事（talk・finish の振り返り）は画面の通信を差し替える。保存は本物のサーバーを通す。
 const assert = require("node:assert/strict");
-const {execFileSync, spawn} = require("node:child_process");
+const {execFile, execFileSync, spawn} = require("node:child_process");
 const {once} = require("node:events");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -65,6 +65,12 @@ async function waitForServer(origin, server) {
     });
     const errors = [];
     page.on("pageerror", e => errors.push(e.stack || e.message));
+    // Without blocking this process: a click whose answer runs a command here would not hear that it is done
+    const tasks = (args, body) => new Promise((resolve, reject) => {
+      const child = execFile("python3", [path.join(app, "tools/tasks.py"), "english", ...args], {cwd: ws, env: {...process.env, BRIDGE_HOME: ws, HOME: testHome}, encoding: "utf8"},
+        (error, out) => error ? reject(error) : resolve(out));
+      child.stdin.end(body && JSON.stringify(body));
+    });
     const apply = body => execFileSync("python3", [path.join(app, "tools/tasks.py"), "english", "apply"],
       {cwd: ws, env: {...process.env, BRIDGE_HOME: ws, HOME: testHome}, input: JSON.stringify(body), encoding: "utf8"});
 
@@ -85,8 +91,8 @@ async function waitForServer(origin, server) {
         assert.ok(body.minutes >= 0);
         assert.deepEqual(body.targets, ["t1"]);
         // サーバーで AI を呼ばないよう、振り返り済みの会話として CLI で同じ記録を作る
-        apply({action: "phrase-add", en: "It was a nice change of pace.", ja: "いい気分転換になった", source: "テストの会話"});
-        const state = JSON.parse(execFileSync("python3", [path.join(app, "tools/tasks.py"), "english"], {cwd: ws, env: {...process.env, BRIDGE_HOME: ws, HOME: testHome}, encoding: "utf8"}));
+        await tasks(["apply"], {action: "phrase-add", en: "It was a nice change of pace.", ja: "いい気分転換になった", source: "テストの会話"});
+        const state = JSON.parse(await tasks([]));
         const session = {id: "s1", date: new Date().toLocaleDateString("sv-SE"), minutes: 1, mode: body.mode, topic: body.topic, videoId: null,
           turns: body.turns, review: {summary: "週末の京都旅行について話した。", good: ["質問に答えられた"],
             better: [{said: "I go to Kyoto.", natural: "I went to Kyoto.", ja: "京都に行きました", note: "過去のことは過去形", kind: "tense"}],

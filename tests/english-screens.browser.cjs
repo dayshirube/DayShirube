@@ -89,6 +89,7 @@ print(json.dumps([{**i, "status": "unknown", "vulns": None, "held": held, "unche
     await page.waitForFunction(() => typeof VIEWS === "object" && uiLanguage === "en");
 
     if (want("words")) {   // every message a script asks for has an English entry
+      await page.evaluate(() => chpLoadVisual());   // the scripts and messages the chat loads on first use (chat-panel.js)
       const files = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean));
       for (const url of files) {
         const name = new URL(url).pathname; if (/\/(locales|vendor)\//.test(name)) continue;

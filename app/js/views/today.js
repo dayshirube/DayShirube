@@ -326,7 +326,7 @@ document.addEventListener("click", (e) => {
 });
 // Only load the local editor on a writable work day.
 function meetingPrepSlot() {
-  for (const name of ["meeting-prep", "work-ahead"]) {
+  for (const name of ["meeting-prep", "work-compare", "work-ahead"]) {
     if (customElements.get(name) || document.querySelector(`script[data-prep-loader="${name}"]`)) continue;
     const labels = document.createElement("script");
     labels.async = false;

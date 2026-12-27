@@ -74,7 +74,7 @@ function lookSetTheme(theme) {
   const go = () => { lookSave({ theme }); };   // 保存の返事は待たない（待つと、その間の画面が固まる）
   const motion = document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (motion && route() === "start" && typeof startThemeReveal === "function") startThemeReveal(go);   // start.js
-  else if (motion && route() !== "start") document.startViewTransition(go);
+  else if (motion && route() !== "start") startScreenTransition(go);
   else go();
 }
 

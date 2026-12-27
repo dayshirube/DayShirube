@@ -106,7 +106,7 @@ def identity_problems(ws: Path, manifest: dict) -> list[str]:
     if developer_profile.reserved_name(manifest.get("author")):
         return [f"「{developer_profile.OFFICIAL_NAME}」は公式の名義です。author を自分の開発者名にしてください"]
     if not mine:
-        return ["設定 → アカウント → 開発者プロフィールで、開発者 ID を決めてください（開発者ページにも使います）"]
+        return ["設定 → 開発者 → 開発者プロフィールで、開発者 ID を決めてください（開発者ページにも使います）"]
     if not theirs:
         return [f"pack.yaml に author_id: {mine} を書いてください"]
     if theirs != mine:

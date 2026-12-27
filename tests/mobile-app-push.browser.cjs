@@ -41,6 +41,8 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     await a.page.locator('a[href="https://cloud.example/ai/trial/consent"]').waitFor();
     await a.page.locator('[aria-labelledby="m-settings-account"] a[href="https://cloud.example/mypage"]').waitFor();
     assert.equal(await a.page.locator('a[href="/mypage"]').count(), 0);
+    assert.equal(await a.page.locator('a[href$="/mypage"]').innerText(), 'アカウント管理');
+    assert.equal(await a.page.locator('a[href$="/account/delete"],a[href$="/auth/logout"]').count(), 0);
     assert.equal(await a.page.locator('a[href="https://cloud.example/billing"]').count(), 0);
     await a.page.getByText(/許可待ち・完了・失敗/).waitFor();
     await a.page.getByText(/米国の Apple に渡します/).waitFor();

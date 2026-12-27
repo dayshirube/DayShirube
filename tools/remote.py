@@ -215,10 +215,10 @@ def device_of(ws: Path, token: str | None) -> dict | None:
 def mobile_connection(device: dict | None = None, *, ws: Path | None = None) -> dict:
     """スマホの設定に出す接続情報と Cloud の入口。"""
     import account
-    from cloud_link import DEFAULT_URL
+    from cloud_link import DEFAULT_URL, browser_url
     from release import version
     try:
-        cloud_url = account.cloud_url(ws) if ws is not None else DEFAULT_URL
+        cloud_url = browser_url(account.cloud_url(ws)) if ws is not None else DEFAULT_URL
         if "@" in urlparse(cloud_url).netloc:
             cloud_url = None
     except ValueError:
@@ -1090,12 +1090,13 @@ def _cloud_status(ws: Path) -> dict:
     conf, cloud, pend = cloud_link.load(ws) or {}, _BG["cloud"], get_pairing(ws)
     expires = conf.get("key_expires")
     key_id = conf.get("key_id")
-    return {"cloud_ready": bool(conf), "cloud_url": conf.get("url"), "cloud_user": conf.get("user"),
+    return {"cloud_ready": bool(conf), "cloud_url": cloud_link.browser_url(conf["url"]) if conf else None, "cloud_user": conf.get("user"),
             "cloud_key_id": key_id[:8] if isinstance(key_id, str) else None,
             "cloud_key_expires": expires if isinstance(expires, int) else None,
             "cloud_key_rejected": bool(cloud and cloud.conf == conf and cloud.key_rejected),
             "cloud_connected": bool(cloud and cloud.connected), "cloud_error": (cloud.error if cloud else ""),
-            "cloud_pairing": {k: pend[k] for k in ("code", "verify_url", "expires")} if pend and time.time() < pend["expires"] else None}
+            "cloud_pairing": {"code": pend["code"], "expires": pend["expires"], "verify_url": cloud_link.browser_url(pend["verify_url"])}
+            if pend and time.time() < pend["expires"] else None}
 
 
 def _cloud_action(ws: Path, req: dict, serve_port: int) -> dict:

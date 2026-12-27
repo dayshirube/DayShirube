@@ -9,9 +9,10 @@ const net = require("node:net");
 const { once } = require("node:events");
 const { spawn, execFileSync } = require("node:child_process");
 const { lang, images } = require("./guide-lang.cjs");
-// In English only guide-shots-details.browser.cjs works (the feature tests press Japanese buttons), and the
-// automatic reading starts switched on only in Japanese, so that one photo is left out.
-const jobs = lang === "ja" ? require("./guide-shot-jobs.cjs") : require("./guide-shot-jobs.cjs").filter(job => job.test === "guide-shots-details").map(job => {
+// Most feature tests press Japanese buttons, so in English only guide-shots-details.browser.cjs and the jobs marked "en"
+// work. The automatic reading starts switched on only in Japanese, so that one photo is left out.
+const jobs = lang === "ja" ? require("./guide-shot-jobs.cjs") : require("./guide-shot-jobs.cjs").filter(job => job.en || job.test === "guide-shots-details").map(job => {
+  if (job.en) return { ...job, photos: job.en === true ? job.photos : job.en };
   const photos = Object.fromEntries(Object.entries(job.photos).filter(([name]) => name !== "chat-live-speech" && (!process.argv[5] || process.argv.slice(5).includes(name))));
   return { ...job, photos, args: dir => [dir, ...Object.keys(photos)] };
 });
@@ -40,11 +41,11 @@ async function freePort() {
   return port;
 }
 
-async function fixture(flags, dir) {
+async function fixture(flags, dir, script = "code-viewer-server.py", vars) {
   const home = path.join(dir, "home"), temp = path.join(dir, "tmp");
   fs.mkdirSync(home); fs.mkdirSync(temp);
   const port = await freePort();
-  const server = start("python3", [path.join(__dirname, "code-viewer-server.py"), ...flags], { cwd: core, env: { ...process.env,
+  const server = start("python3", [path.join(__dirname, script), ...flags], { cwd: core, env: { ...process.env, ...vars,
     HOME: home, CODEX_HOME: path.join(home, ".codex"), TMPDIR: temp, PYTHONUSERBASE, BRIDGE_AUTORELOAD: "0",
     FIXTURE_PORT: String(port), BRIDGE_REMOTE_PORT: String(await freePort()) } });
   const origin = "http://127.0.0.1:" + port;
@@ -61,10 +62,11 @@ async function take(job) {
   try {
     const shots = path.join(dir, "shots"); fs.mkdirSync(shots);
     let origin = [];
-    if (job.server) { const made = await fixture(job.server, dir); server = made.server; origin = [made.origin]; }
+    const vars = { PREP_LANGUAGE: lang, ...job.vars };
+    if (job.server) { const made = await fixture(job.server, dir, job.script, vars); server = made.server; origin = [made.origin]; }
     const file = job.file || path.join(__dirname, job.test + ".browser.cjs");
     const lead = job.lead ? job.lead(playwright, chromium, shots) : [playwright, chromium, ...origin];
-    const test = start(process.execPath, [file, ...lead, ...(job.args?.(shots) || [])], { cwd: path.dirname(path.dirname(file)), env: { ...process.env, PYTHONUSERBASE, ...job.env?.(shots) } });
+    const test = start(process.execPath, [file, ...lead, ...(job.args?.(shots) || [])], { cwd: path.dirname(path.dirname(file)), env: { ...process.env, PYTHONUSERBASE, ...vars, ...job.env?.(shots) } });
     const timer = setTimeout(() => test.kill(), LIMIT);
     const [code] = await once(test, "close");
     clearTimeout(timer);

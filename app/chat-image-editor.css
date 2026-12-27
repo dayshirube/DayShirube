@@ -51,7 +51,8 @@
 .chat-image-editor button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .chat-image-editor .chat-image-action { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; }
 .chat-image-action svg { display: block; }
-.chat-image-editor input { cursor: pointer; background: var(--surface-2); width: 36px; padding: 5px; }
+/* The shared color picker is a circle (ui-parts.css): the height of the buttons would stretch it. */
+.chat-image-editor input { cursor: pointer; width: 28px; height: 28px; min-height: 0; margin-inline: 5px; padding: 0; border-radius: 50%; }
 .chat-image-editor [data-apply], .chat-image-editor [data-apply]:hover:not(:disabled) { background: var(--ink); color: var(--surface); }
 .chat-image-stage {
   position: relative;

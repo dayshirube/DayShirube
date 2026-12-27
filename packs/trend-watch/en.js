@@ -105,6 +105,7 @@ DSUI.translate?.({ en: {
   "前回": "Last time",
   "今回": "This time",
   "次に追う指標": "What to watch next",
+  "前提と注意": "Assumptions and caveats",
   "掲載履歴": "Past articles",
   "続報": "Follow-up",
   "追跡中": "Following",

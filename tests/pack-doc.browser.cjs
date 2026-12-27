@@ -12,6 +12,7 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(origin + '/#/packs');
+    await page.mouse.move(640, 400);  // Start away from the hover-triggered sidebar.
     await page.locator('.pk-feature').waitFor();
     assert.equal(await page.locator('.pk-card details').count(), 0, 'cards have no 詳細 toggle');
 

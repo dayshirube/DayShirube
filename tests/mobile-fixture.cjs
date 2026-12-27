@@ -7,6 +7,7 @@ const path = require("node:path");
 const { once } = require("node:events");
 const { spawn } = require("node:child_process");
 const { startPipe, canListen } = require("./pipe-fixture.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 let ports = 0;
 const port0 = () => 41000 + (process.pid % 500) * 20 + (ports++ % 20);   // a name only: nothing listens on it
@@ -41,7 +42,7 @@ async function startFixture({ people = [], packs = {}, officialPacks = [] } = {}
     // Inside a sandbox that may not listen, the server takes requests through a pipe (tests/pipe-fixture.cjs)
     if (process.env.DAYSHIRUBE_TEST_PIPE === "1" || !(await canListen())) {
       const port = port0();
-      pipe = await startPipe(path.join(__dirname, "pack-browser-server.py"), ["serve", String(port)], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, port });
+      pipe = await startPipe(path.join(__dirname, "pack-browser-server.py"), ["serve", String(port)], { cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, port });
       return { origin: pipe.origin, ws, close };
     }
     const probe = net.createServer().listen(0, "127.0.0.1");
@@ -49,7 +50,7 @@ async function startFixture({ people = [], packs = {}, officialPacks = [] } = {}
     const port = probe.address().port;
     await new Promise((resolve) => probe.close(resolve));
     server = spawn("python3", [path.join(__dirname, "pack-browser-server.py"), "serve", String(port)], {
-      cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, stdio: "ignore",
+      cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, stdio: "ignore",
     });
     const origin = "http://127.0.0.1:" + port;
     for (let i = 0; ; i++) {

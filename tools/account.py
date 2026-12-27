@@ -11,6 +11,7 @@ from __future__ import annotations
 import developer_profile
 import hashlib
 import json
+import re
 import time
 import urllib.error
 from pathlib import Path
@@ -107,7 +108,7 @@ def trial_usage(ws: Path) -> dict:
                     reason = {}
                 reason = reason.get("error") if isinstance(reason, dict) else None
                 if exc.code == 403 and reason == "trial_consent_required":
-                    return {"state": "consent_required", "consent_url": cloud_link.norm_url(conf["url"]) + cloud_link.TRIAL_CONSENT_PATH}
+                    return {"state": "consent_required", "consent_url": cloud_link.browser_url(cloud_link.norm_url(conf["url"])) + cloud_link.TRIAL_CONSENT_PATH}
                 # 旧入口は未対応の /api/* にも汎用のログイン要求を返す。
                 if exc.code == 401 and reason != "invalid_pc_key":
                     return {"state": "unavailable"}
@@ -176,20 +177,29 @@ def _ai_balance(me: dict, url: str) -> dict:
             "topup_url": url + "/billing#ai-topup" if offer else None}
 
 
+def _connection(conf: dict) -> str:
+    import cloud_link
+    url = cloud_link.norm_url(conf["url"])
+    return hashlib.sha256((url + "\0" + str(conf.get("key_id") or conf.get("user") or "")).encode()).hexdigest()
+
+
 def status(ws: Path, *, refresh_plan: bool = False) -> dict:
     """画面に出す状態。鍵の値は返さない。入口に届かなくても、分かる範囲で返す（warning に理由）。"""
     import cloud_link
     import remote
     conf = cloud_link.load(ws) or {}
     url = cloud_url(ws)
-    out: dict = {"developer": developer_profile.read(ws), "cloud_url": url, "cloud_default": url == cloud_link.norm_url(cloud_link.DEFAULT_URL),
+    web = cloud_link.browser_url(url)
+    out: dict = {"developer": developer_profile.read(ws), "cloud_url": web, "cloud_default": web == cloud_link.norm_url(cloud_link.DEFAULT_URL),
                  "linked": bool(conf), "email": None, "plan": None, "plans": OFFLINE_PLANS,
                  "billing": False, "test": False, "warning": "", "key_invalid": False,
                  "allowance": None, "topup": None, "topup_url": None,
-                 "billing_url": url + "/billing", "keys_url": url + "/link/keys", "pairing": None}
+                 "billing_url": web + "/billing", "keys_url": web + "/link/keys", "pairing": None}
     if conf:
         expires = conf.get("key_expires")
         key_id = conf.get("key_id")
+        # Opaque UI identity, also works when the gateway withholds the email.
+        out["connection"] = _connection(conf)
         out["key_id"] = key_id[:8] if isinstance(key_id, str) else None
         out["key_expires"] = expires if isinstance(expires, int) else None
         if isinstance(expires, int) and expires <= time.time():
@@ -200,7 +210,16 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
                 if refresh_plan:
                     _CACHE.pop("me", None)
                 me = _cached("me", ident, ME_TTL, lambda: cloud_link.me(conf))
-                out.update(_ai_balance(me, url))
+                out.update(_ai_balance(me, web))
+                out["desktop"] = me.get("desktop_account") == 1
+                tag = me.get("account_tag")
+                if out["desktop"] and isinstance(tag, str) and re.fullmatch(r"[0-9a-f]{24}", tag):
+                    out["billing_url"] += "?account=" + tag
+                    out["close_url"] = web + "/account/delete?account=" + tag
+                    if out["topup_url"]:
+                        out["topup_url"] = out["billing_url"] + "#ai-topup"
+                if "cloud_access" in me:
+                    out["cloud_access"] = me["cloud_access"] if isinstance(me["cloud_access"], bool) else None
                 out.update(email=me.get("email") or None, billing=bool(me.get("billing")), test=bool(me.get("test")),
                            plan={k: me.get(k) for k in ("plan", "plan_name", "active", "status", "period_end", "cancel_at", "ai", "cloud")})
                 # Where the account was first used: "phone" (the phone-only AI or the app), "pc" or "web".
@@ -212,7 +231,7 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
     try:
         p = _plans(url)
         if p.get("support_inbox") is True:
-            out["support_url"] = url + "/support"
+            out["support_url"] = web + "/support"
         out["plans"] = p.get("plans") or OFFLINE_PLANS
         out["billing"] = out["billing"] or bool(p.get("billing"))
         out["test"] = out["test"] or bool(p.get("test"))
@@ -220,10 +239,45 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
         out["warning"] = out["warning"] or f"入口に届きません（{str(exc)[:80]}）"
     pend = remote.get_pairing(ws)
     if pend:
-        out["pairing"] = {**{k: pend[k] for k in ("code", "verify_url", "expires")}, "url": pend.get("url") or url}
+        out["pairing"] = {"code": pend["code"], "expires": pend["expires"],
+                          "verify_url": cloud_link.browser_url(pend["verify_url"]),
+                          "url": cloud_link.browser_url(pend.get("url") or url)}
     prefs = remote._prefs(ws)
     out["mobile"] = bool(prefs["remote"] and prefs["remote_cloud"])
     return out
+
+
+def _desktop(ws: Path, req: dict) -> dict:
+    """Only permit these three operations. The Cloud rechecks the PC on each call."""
+    import cloud_link
+    conf = cloud_link.load(ws)
+    if not conf or (req.get("connection") and req["connection"] != _connection(conf)):
+        raise ValueError("つなぎ直してください。")
+    op = req.get("op")
+    if op not in ("devices", "disclosure", "agree"):
+        raise ValueError("操作を確認してください。")
+    body = {"op": op}
+    if op == "agree":
+        if req.get("agree") is not True:
+            raise ValueError("同意内容を確認してください。")
+        body.update(agree=True, confirm=req.get("confirm"), version=req.get("version"))
+    try:
+        data = cloud_link._post(cloud_link.norm_url(conf["url"]) + "/link/desktop",
+                                body, token=conf["token"], timeout=10)
+    except (OSError, ValueError) as exc:
+        raise ValueError("確認できませんでした。画面を開き直してください。") from exc
+    if op == "devices" and isinstance(data.get("devices"), list):
+        rows = [{"id": k["id"], "expires": k["expires"], "current": k.get("current") is True}
+                for k in data["devices"] if isinstance(k, dict) and isinstance(k.get("id"), str)
+                and re.fullmatch(r"[0-9a-f]{32}", k["id"]) and type(k.get("expires")) is int]
+        if rows and rows[0]["current"] and rows[0]["id"] == conf.get("key_id"):
+            return {"devices": rows}
+    if op == "disclosure" and all(isinstance(data.get(k), str) and data[k] for k in ("html", "confirm", "version")):
+        return {k: data[k] for k in ("html", "confirm", "version")}
+    if op == "agree" and data.get("agreed") is True:
+        clear()
+        return {"agreed": True}
+    raise ValueError("確認できませんでした。画面を開き直してください。")
 
 
 def action(ws: Path, req: dict) -> dict:
@@ -231,6 +285,8 @@ def action(ws: Path, req: dict) -> dict:
     import remote
     act = req.get("action")
     port = int(req.get("serve_port") or 8765)
+    if act == "desktop":
+        return _desktop(ws, req)
     if act == "support":
         import support_chat
         return support_chat.request(ws, req)
@@ -255,6 +311,11 @@ def action(ws: Path, req: dict) -> dict:
     if act == "cancel":
         remote.action(ws, {"action": "cloud_cancel", "serve_port": port})
     elif act == "disconnect":
+        if req.get("connection"):
+            import cloud_link
+            conf = cloud_link.load(ws)
+            if not conf or req["connection"] != _connection(conf):
+                raise ValueError("つなぎ直してください。")
         remote.action(ws, {"action": "cloud_forget", "serve_port": port})
         clear()
     elif act == "developer":

@@ -1528,6 +1528,7 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 @media (max-width: 860px) { .chat-source-open { display: none; } }
 .chat-tool-images { display: flex; flex-wrap: wrap; gap: 8px; max-width: 92%; }
 .chat-md img, .chat-tool-images img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; }
+.chat-file-pick { display: inline-flex; gap: 2px; margin-inline: .35em; vertical-align: middle; }
 .chat-img-zoom.chat-inline-image { display: inline-block; max-width: 100%; border: 0; background: transparent; vertical-align: middle; }
 /* A picture from the web, with its source underneath (chatImageFigure). */
 .chat-md .chat-fig { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 4px 0; vertical-align: top; }
@@ -3203,6 +3204,10 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 .set-quota-form { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; white-space: nowrap; }   /* 「月 $」「保存」を字の途中で折らず、狭いときは次の行へ */
 .cloud-link { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; word-break: break-all; }
 .cloud-link a { color: var(--accent); text-decoration: underline; }
+.set-cloud-row { flex-wrap: wrap; }
+.set-cloud-row > div { flex: 1 1 230px; min-width: 0; overflow-wrap: anywhere; }
+[data-int="bridge-ai"] details { margin-top: 12px; }
+[data-int="bridge-ai"] summary, [data-cloud-invite] summary { cursor: pointer; color: var(--ink-2); font-size: calc(14px * var(--fs, 1)); }
 .cloud-phone { padding: 0 0 8px; }
 .remote-code { display: grid; gap: 6px; justify-items: start; margin: 4px 0; }
 .remote-pair { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 4px 0; }

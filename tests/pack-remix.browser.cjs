@@ -90,7 +90,7 @@ const launchChromium = require("./browser-launch.cjs");
     };
     assert.match(await propose(), noId);
     assert.match(manifest(), /^author_id: ''$/m);
-    await page.goto(origin + "/#/settings?tab=account");
+    await page.goto(origin + "/#/settings?tab=developer");
     const form = page.locator("[data-developer-form]");
     for (const [field, value] of [["author", "田中さん"], ["id", "tanaka-dev"]]) {
       const saved = page.waitForResponse(r => r.url().endsWith("/api/account") && r.request().postDataJSON()?.[field] === value);

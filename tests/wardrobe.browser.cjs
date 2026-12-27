@@ -7,6 +7,7 @@ const path = require("node:path");
 const {once} = require("node:events");
 const {spawn} = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 (async () => {
   const core = path.resolve(__dirname, "..");
@@ -20,7 +21,7 @@ const launch = require("./browser-launch.cjs");
     await once(probe,"listening");
     const port = probe.address().port, origin = "http://127.0.0.1:" + port;
     await new Promise(resolve => probe.close(resolve));
-    server = spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:workspace,env:{...process.env,BRIDGE_HOME:workspace},stdio:"ignore"});
+    server = spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:workspace,env:{...ownHome(),BRIDGE_HOME:workspace},stdio:"ignore"});
     async function ledger() {
       const response = await fetch(origin+"/api/wardrobe",{headers:{"X-Focus":"1"}});
       assert.equal(response.status,200,"開いているパックの台帳を取得");

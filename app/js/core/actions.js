@@ -195,7 +195,7 @@ function apply(data, animate = true, opts = {}) {
     hydrate(data); renderChrome(); const html = viewHtml(route()); LAST_VIEW = { r: route(), html }; $("#view").innerHTML = html; afterPaint(true); viewAfter(route(), true); bridgeEmit("data");
     if (drawer.classList.contains("open") && drawer.dataset.task && BY_ID[drawer.dataset.task]) openTask(drawer.dataset.task, true);
   };
-  if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(paint);
+  if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) startScreenTransition(paint);
   else paint();
 }
 // チェック: 弾けるアニメーション → 完了に
@@ -224,6 +224,7 @@ function burst(el, color) {
 // ---- ドラッグ（ポインタで自前実装: 持ち上げ・傾き・列のハイライト） ----
 let drag = null, suppressClick = false;
 document.addEventListener("pointerdown", (e) => {
+  suppressClick = false;
   if (!EDIT || e.button !== 0) return;
   const card = e.target.closest(".board .b-card");
   if (!card || e.target.closest("[data-tick], [data-person], a, button")) return;
@@ -251,7 +252,10 @@ document.addEventListener("pointermove", (e) => {
 const endDrag = async (e, cancel = false) => {
   if (!drag) return; const d = drag; drag = null;
   if (!d.on) return;
-  suppressClick = true; setTimeout(() => (suppressClick = false), 0);
+  suppressClick = true;
+  const released = () => setTimeout(() => (suppressClick = false), 0);
+  // Esc gives up while the button is still held: letting go afterwards must not open the card
+  if (e.type === "keydown") document.addEventListener("pointerup", released, { once: true }); else released();
   const col = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-col]");
   $$("[data-col].over, .b-col.origin").forEach((c) => c.classList.remove("over", "origin"));
   document.body.classList.remove("dragging");

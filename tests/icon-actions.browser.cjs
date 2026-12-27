@@ -61,7 +61,10 @@ const launchChromium = require('./browser-launch.cjs');
     // Diagrams and the map in a chat reply
     const sid = 'icon-actions';
     const map = JSON.stringify({ title: 'Trip', points: [{ name: 'Station', lat: 35.68, lng: 139.76 }, { name: 'Museum', lat: 35.71, lng: 139.77 }] });
-    await page.addInitScript((id) => localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: id, agent: 'codex' }])), sid);
+    await page.addInitScript((id) => {
+      localStorage.setItem('focus-chat-panes', JSON.stringify([{ cur: id, agent: 'codex' }]));
+      localStorage.setItem('focus-chat-tune', '1');   // folded when the chat was drawn before with no conversation (chat-tune.js)
+    }, sid);
     await page.route((url) => url.pathname === '/api/chat', (route) => {
       const q = new URL(route.request().url()).searchParams;
       return route.fulfill({ json: q.has('session') ? { history: [{ role: 'user', text: 'Show' },

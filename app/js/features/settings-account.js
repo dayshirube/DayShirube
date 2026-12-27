@@ -3,19 +3,53 @@
  * サーバーは tools/account.py（/api/account）。結びつけは tools/remote.py の cloud_* をそのまま使う。 */
 "use strict";
 
-const ACCT = { data: null, loading: false, error: "", busy: false, pollTimer: null, seen: 0, refreshOnFocus: false,
+const ACCT = { data: null, loading: false, error: "", busy: false, pollTimer: null, seen: 0, pending: null,
   expired: false, lastNew: false, retryAt: 0, retryTimer: null, justLinked: false };
+
+// The browser opening or closing is never evidence of a payment.
+function rememberAccount(a) {
+  const previous = ACCT.data;
+  if ((previous && accountIdentity(previous) !== accountIdentity(a)) ||
+      (ACCT.pending && ACCT.pending.owner !== accountIdentity(a)) || (a.key_invalid && !previous?.key_invalid)) {
+    ACCT.pending = null;
+    trialUsageRequest = null;
+    document.querySelector("dialog.acct-dialog")?.close();
+    document.querySelectorAll(".usage-budget details, .usage-plan details, .acct-exit, .acct-catalog details").forEach(el => { el.open = false; });
+    if (previous?.linked) {
+      START_BUY.opened = false;
+      ACCT.justLinked = false;
+      REMOTE.data = null;
+    }
+  }
+  ACCT.data = a;
+  const pending = ACCT.pending;
+  if (!pending || a.warning || a.key_invalid || !a.plan) return;
+  const plan = a.plan;
+  const updated = pending.topup ? a.allowance?.purchased_remaining_microusd > pending.balance
+    : pending.target ? plan.active && plan.plan === pending.target
+    : plan.plan !== pending.plan || plan.cancel_at !== pending.cancel || plan.status !== pending.status;
+  if (updated) ACCT.pending = null;
+}
+
+function accountPending() {
+  if (!ACCT.pending) return "";
+  const disabled = ACCT.busy || ACCT.loading ? "disabled" : "";
+  return `<div class="notice" data-acct-pending role="status">
+    <p>${ACCT.error || ACCT.data?.warning || ACCT.data?.key_invalid ? tr("プランを確認できません") : tr("手続きの反映を確認中です。反映まで時間がかかる場合があります。")}</p>
+    <div class="acct-actions"><button class="btn sm" data-acct-refresh ${disabled}>${tr("再確認")}</button>
+    <button class="btn sm" data-acct-stop ${disabled}>${tr("確認を終了")}</button></div></div>`;
+}
 
 async function loadAccount(force = false) {
   if (ACCT.loading || ACCT.busy || ((ACCT.data || ACCT.error) && !force)) return;
   ACCT.loading = true;
-  try { ACCT.data = await api("/api/account"); ACCT.error = ""; ACCT.seen = Date.now(); }
+  try { rememberAccount(await api("/api/account")); ACCT.error = ""; ACCT.seen = Date.now(); }
   catch (e) { ACCT.error = e.message; }
   ACCT.loading = false; if (acctShown()) render(false);
 }
 
 // Getting started shows the same linking inline (start-account.js).
-const acctShown = () => route() === "settings" ? ["account", "usage"].includes(setTab())
+const acctShown = () => route() === "settings" ? ["account", "usage", "developer", "remote", "ai"].includes(setTab())
   : route() === "start" ? !!document.querySelector("#view [data-start-account]")
   : !!document.querySelector("#view [data-plan-shelf]");   // the plan shelf on My packs (pack-plan.js)
 
@@ -25,7 +59,7 @@ async function accountPost(body, done) {
   let j = null;
   try {
     j = await api("/api/account", body);
-    ACCT.data = j.account;
+    rememberAccount(j.account);
     ACCT.error = "";
     if (body.action === "disconnect") { REMOTE.data = null; REMOTE.error = ""; }
     ACCT.seen = Date.now();
@@ -48,9 +82,13 @@ function accountOpen(url, win) {
 const acctYen = (n) => n === 0 ? "¥0" : n ? `¥${Number(n).toLocaleString(uiLocale())}` : "—";
 const acctDate = (s, timeZone) => s ? new Date(s * 1000).toLocaleDateString(uiLocale(), { dateStyle: "medium", timeZone }) : "";
 
+function loadSettingsAccount() {
+  loadAccount(!ACCT.error && Date.now() - ACCT.seen > 60000);
+}
+
 function settingsAccount() {
   if (!SERVED) return "";
-  loadAccount();
+  loadSettingsAccount();
   const a = ACCT.data;
   const origin = new URLSearchParams(location.hash.split("?")[1]).get("start");
   const phone = origin === "phone";
@@ -60,19 +98,20 @@ function settingsAccount() {
     ? `<p>${esc(ACCT.error)}</p><button class="btn sm" data-settings-reload>${tr("再試行")}</button>`
     : loadingShape("form")}</section>`;
   if (a.pairing) accountPoll();
-  const support = a.support_url ? `<p><a class="btn sm" href="#/settings?tab=support" data-set-tab="support">${tr("お問い合わせ・返信を確認")}</a></p>` : "";
+  const support = (a.warning || ACCT.error || a.key_invalid) ? `<p><a class="btn sm" href="#/settings?tab=support" data-set-tab="support">${tr("お問い合わせ・返信を確認")}</a></p>` : "";
   if (returnToStart) {
     const hint = phone ? (a.linked ? tr("プランを確認したら、はじめに戻ってスマホをつないでください。") : tr("この PC をつないでから、はじめに戻ってください。"))
-      : !a.linked ? tr("PC の接続は無料です。接続後、必要に応じて下のプランから申し込めます。")
+      : !a.linked ? tr("PC の接続は無料です。接続後、プランと利用状況から申し込めます。")
       : a.plan?.ai ? tr("利用中のプランを確認し、はじめに戻って［接続を確認する］を押してください。")
       : tr("PC は接続済みです。招待で試す方は、はじめに戻って［接続を確認する］を押してください。");
     const guide = a.pairing || a.key_invalid || a.warning || (a.linked && !a.plan) ? "" : `<p class="sub" role="status">${hint}</p>`;
-    return back + guide + accountCard(a, true) + accountPlans(a) + support;
+    return back + guide + accountCard(a, true) + accountUsageLink() + support;
   }
-  if (new URLSearchParams(location.hash.split("?")[1]).get("section") === "plans" && a.linked && !a.key_invalid) {
-    return accountPlans(a) + accountCard(a) + developerSettings(a.developer || {}) + support;
-  }
-  return accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
+  return accountCard(a) + (!a.linked && !a.pairing ? accountUsageLink() : "") + support;
+}
+
+function accountUsageLink() {
+  return `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("プランと利用状況")}${I.arrow}</a>`;
 }
 
 // 選ぶ欄のアイコンは押すと画像を選ぶ（拡大のボタンにしない）
@@ -127,15 +166,12 @@ const DEVELOPER_ICONS = { author_icon: "", public_icon: "", pack_icon: "" };
 let developerWrites = Promise.resolve();
 
 function paintDeveloper(profile) {
+  D.developer_profile = { ...profile };
   const preview = document.querySelector("[data-developer-preview]");
   if (!preview) return;
   preview.innerHTML = developerPickAvatar(profile.author, profile.author_icon);
   document.querySelector("[data-developer-remove]").hidden = !profile.author_icon;
   document.querySelector("[data-developer-export]").disabled = !profile.id;
-  const accountIcon = document.querySelector(".acct-avatar");
-  if (accountIcon) accountIcon.innerHTML = developerAvatar(profile.author || ACCT.data.email, profile.author_icon);
-  D.developer_profile = { ...profile };   // サイドバーの下のアイコン（D.profile はワークスペースの profile.yaml なので触らない）
-  renderChrome();
 }
 
 function saveDeveloper(change) {
@@ -253,11 +289,11 @@ function accountCard(a, fromStart = false) {
     return `<section class="panel reveal acct-card" style="--i:0">
       <img class="acct-mark" src="brand/bridge-64.png" alt="" width="56" height="56">
       <div class="acct-main">
-        <h2>${tr("DayShirube アカウント")}</h2>
-        <p class="sub">${tr("DayShirube AI やスマホから使うときにつなぎます。")}</p>
+        <h2>${tr("このPCだけで利用中")}</h2>
+        <p class="sub">${tr("DayShirube AI やスマホから使うときにつなぎます。")} ${tr("ブラウザでログインします。")}</p>
         ${acctStartNotice(a)}
         <div class="acct-actions">
-          <button class="btn primary" data-acct-connect data-new="1" ${dis}>${tr("はじめて使う")}${I.arrow}</button>
+          <button class="btn primary" data-acct-connect data-new="1" ${dis}>${tr("はじめて使う")} ↗</button>
           <button class="btn" data-acct-connect ${dis}>${tr("アカウントを持っている")}</button>
         </div>
         <details class="acct-endpoint" data-detail-key="account-endpoint">
@@ -276,25 +312,31 @@ function accountCard(a, fromStart = false) {
   }
   const p = a.plan || {};
   const who = a.email || tr("アカウント");
-  const badge = p.active ? `<span class="badge st-done">${I.check}${esc(p.plan_name || "")}</span>` : a.plan?.plan ? `<span class="badge">${tr("無料")}</span>` : "";
+  const badge = a.key_invalid || ACCT.error ? "" : p.active ? `<span class="badge st-done">${I.check}${esc(p.plan_name || "")}</span>` : a.plan?.plan ? `<span class="badge">${tr("無料")}</span>` : "";
   const keyLine = a.key_id ? `<small class="sub">${tr("この PC {0} · 鍵の期限 {1}", { 0: `<code dir="ltr">${esc(a.key_id)}</code>`, 1: esc(acctDate(a.key_expires)) })}</small>` : "";
   const warn = a.key_invalid ? notice("warn", tr("この PC の鍵が期限切れか、取り消されています。いったん外して、つなぎ直してください。"))
     : a.warning ? notice("warn", esc(acctWarning(a.warning))) : "";
   return `<section class="panel reveal acct-card" style="--i:0">
-    <div class="acct-avatar">${developerAvatar(a.developer?.author || who, a.developer?.author_icon)}</div>
+    <div class="acct-avatar" aria-hidden="true">${I.user}</div>
     <div class="acct-main">
       <div class="acct-title"><h2 class="acct-email">${esc(who)}</h2>${badge}</div>
-      ${accountRenewal(p)}${keyLine}${warn}
+      ${keyLine}${warn}
+      ${ACCT.error || a.warning ? `<button class="btn sm" data-acct-refresh ${dis}>${tr("再確認")}</button>` : ""}
       ${!fromStart && ACCT.justLinked && !a.key_invalid ? notice("ok", tr("つながりました"), `<a class="btn sm primary" href="#/chat" data-acct-try>${tr("チャットで試す")}${I.arrow}</a>`) : ""}
       <div class="acct-actions">
-        <button class="btn sm" data-acct-open="mypage">${tr("マイページ")}${I.arrow}</button>
-        ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")}</button>` : ""}
-        ${p.ai && !a.key_invalid ? `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("利用枠を見る")}</a>` : ""}
-        ${accountBillingButton(a)}
-        <button class="btn sm acct-quiet" data-acct-open="keys">${I.shield}${tr("PC の鍵")}</button>
-        <span class="memo-spacer"></span>
-        <button class="btn sm acct-quiet" data-acct-disconnect ${dis}>${tr("この PC を外す")}</button>
+        ${!fromStart ? accountUsageLink() : ""}
+        ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")} ↗</button>` : ""}
+        ${a.desktop && !a.key_invalid ? `<button class="btn sm" data-acct-devices>${I.shield}${tr("接続中のPC")}</button>`
+          : `<button class="btn sm" data-acct-open="keys">${tr("接続中のPCをブラウザで管理")} ↗</button>`}
       </div>
+      <details class="acct-exit" data-detail-key="account-exit">
+        <summary>${tr("接続解除と退会")}</summary>
+        <p class="sub">${tr("このPCを外しても契約は続きます。退会すると契約はすぐに終了し、クラウドの登録データが消えます。端末のタスクやメモは残ります。")}</p>
+        <div class="acct-actions">
+          <button class="btn sm" data-acct-disconnect ${dis}>${tr("このPCの接続を解除")}</button>
+          <button class="btn sm acct-quiet" data-acct-open="close">${tr("ブラウザで退会の確認へ")} ↗</button>
+        </div>
+      </details>
     </div></section>`;
 }
 
@@ -307,15 +349,22 @@ function accountRenewal(plan) {
   return label || warning ? `<small class="sub">${[label, warning].filter(Boolean).join(" · ")}</small>` : "";
 }
 
+function accountBillingUrl(a, plan) {
+  if (!a?.billing_url || !plan) return a?.billing_url;
+  const url = new URL(a.billing_url);
+  url.searchParams.set("plan", plan);
+  return url.href;
+}
+
 function accountBillingButton(a) {
-  return a.plan?.active && a.billing_url ? `<button class="btn sm" data-acct-open="billing">${tr("プラン変更・支払い・解約")}${I.arrow}</button>` : "";
+  return a.plan?.active && a.billing_url && !a.key_invalid && !ACCT.error ? `<button class="btn sm" data-acct-open="billing" ${ACCT.pending ? "disabled" : ""}>${tr("プラン変更・支払い・解約")} · Stripe ↗</button>` : "";
 }
 
 // プランのカード（無料・AI・Cloud・セット）。今のプランは薄い塗りで示す
 function accountPlans(a) {
   const plans = a.plans || [];
   const cur = a.linked && !a.key_invalid ? a.plan?.plan : null;
-  const canBuy = cur === "free" && a.billing && plans.some((p) => p.id !== "free" && p.price > 0);
+  const canBuy = !ACCT.error && !a.warning && a.billing_url && cur === "free" && a.billing && plans.some((p) => p.id !== "free" && p.price > 0);
   const icons = { free: I.home, ai: I.spark, cloud: I.globe, set: I.board };
   const card = (p) => {
     const on = p.id === cur;
@@ -325,16 +374,20 @@ function accountPlans(a) {
       <div class="acct-plan-head"><span class="acct-symbol" aria-hidden="true">${icons[p.id] || I.ticket}</span>
         <h3>${esc(name)}</h3>${on ? `<span class="acct-plan-tag">${I.check}${tr("今のプラン")}</span>` : ""}</div>
       <div class="acct-price">${p.price == null ? `<small>${tr("料金未掲載")}</small>` : acctYen(p.price)}${p.price > 0 ? `<small>${tr(" / 月")}</small>` : ""}</div>
-      <ul>${included ? `<li>${I.check}<span>${esc(included)}</span></li>` : ""}${(p.features || []).map((f) => `<li>${I.check}<span>${esc(tr(f))}</span></li>`).join("")}</ul></article>`;
+      <ul>${included ? `<li>${I.check}<span>${esc(included)}</span></li>` : ""}${(p.features || []).map((f) => `<li>${I.check}<span>${esc(tr(f))}</span></li>`).join("")}</ul>
+      ${canBuy && p.id !== "free" && p.price > 0 ? `<button class="btn sm" data-acct-open="billing" data-buy-plan="${esc(p.id)}" ${ACCT.pending ? "disabled" : ""}>${tr("ブラウザで申し込む")} ↗</button>` : ""}</article>`;
   };
+  const fold = a.plan?.active && !a.key_invalid;
   return `<section class="panel reveal acct-catalog" style="--i:1">
-    <div class="panel-head"><h2>${tr("プランを比較")}</h2>${a.test ? `<span class="badge st-waiting">${tr("テスト中・請求は発生しません")}</span>` : ""}<span class="memo-spacer"></span>
+    ${fold ? `<details data-detail-key="plan-comparison"><summary>${tr("プランを比較")}</summary>` : ""}
+    <div class="panel-head">${fold ? "" : `<h2>${tr("プランを比較")}</h2>`}${a.test ? `<span class="badge st-waiting">${tr("テスト中・請求は発生しません")}</span>` : ""}<span class="memo-spacer"></span>
       ${DSUI.refresh(tr("読み直す"), { data: { acctRefresh: "" }, busy: !!ACCT.busy })}</div>
     ${plans.length ? `<div class="acct-plans">${plans.map(card).join("")}</div>` : `<p class="sub">${tr("料金一覧を取得できませんでした。少し待ってから読み直してください。")}</p>`}
     ${plans.some((p) => p.price > 0) && !a.billing ? `<p class="sub">${tr("現在、新規のお申し込みは受け付けていません。")}</p>` : ""}
     ${canBuy ? `<p class="sub">${tr("申し込み後はこの画面に戻り、プランが変わらなければ少し待って［読み直す］を押してください。")}</p>` : ""}
     ${plans.length && a.billing ? `<div class="acct-catalog-foot"><p class="acct-fine">${I.shield}<span>${tr("支払いは Stripe で手続きします。")}</span></p>
-      ${canBuy ? `<button class="btn primary" data-acct-open="billing">${tr("申し込み画面でプランを選ぶ")}${I.arrow}</button>` : ""}</div>` : ""}
+      </div>` : ""}
+    ${fold ? "</details>" : ""}
   </section>`;
 }
 
@@ -347,7 +400,7 @@ function accountPoll() {
       const code = ACCT.data.pairing.code;
       const j = await api("/api/account", { action: "poll" });
       if (ACCT.data?.pairing?.code !== code || ACCT.busy) return;
-      ACCT.data = j.account;
+      rememberAccount(j.account);
       if (j.result === "ok") {
         REMOTE.data = null; REMOTE.error = "";
         ACCT.seen = Date.now(); ACCT.justLinked = true;
@@ -400,33 +453,131 @@ document.addEventListener("submit", (e) => {
 });
 
 document.addEventListener("click", async (e) => {
-  if (e.target.closest('[data-acct-topup], [data-acct-open="billing"]')) ACCT.refreshOnFocus = true;
+  if (e.target.closest("[data-acct-stop]")) { ACCT.pending = null; render(false); return; }
+  const payment = e.target.closest('[data-acct-topup], [data-acct-open="billing"]');
+  if (payment) {
+    const a = ACCT.data;
+    if (ACCT.pending || ACCT.busy || ACCT.loading || ACCT.error || !a?.linked || !a.plan || a.warning || a.key_invalid) {
+      e.preventDefault(); return;
+    }
+    ACCT.pending = { owner: accountIdentity(a), topup: payment.hasAttribute("data-acct-topup"), balance: a.allowance?.purchased_remaining_microusd,
+      target: payment.dataset.buyPlan, plan: a.plan.plan, status: a.plan.status, cancel: a.plan.cancel_at };
+    // Let the native link navigate before repainting the tab.
+    setTimeout(() => { if (ACCT.pending && acctShown()) render(false); }, 0);
+  }
   const connect = e.target.closest("[data-acct-connect]");
   if (connect) { accountConnect(undefined, undefined, connect.dataset.new === "1"); return; }
   if (e.target.closest("[data-acct-retry-cancel]")) { clearInterval(ACCT.retryTimer); ACCT.retryTimer = null; ACCT.retryAt = 0; render(false); return; }
   if (e.target.closest("[data-acct-try]")) ACCT.justLinked = false;
+  const connection = ACCT.data?.connection;
   if (e.target.closest("[data-acct-reconnect]")) {
     if (!await askOk(tr("この PC の鍵を外して、もう一度つなぎますか？"), { ok: tr("つなぎ直す") })) return;
     const win = window.open("", "_blank");
-    const j = await accountPost({ action: "disconnect" });
+    const j = await accountPost({ action: "disconnect", connection });
     if (j) accountConnect(win, undefined, false); else win?.close();
     return;
   }
   if (e.target.closest("[data-acct-cancel]")) { accountPost({ action: "cancel" }); return; }
   if (e.target.closest("[data-acct-refresh]")) { accountPost({ action: "refresh" }); return; }
+  if (e.target.closest("[data-acct-disconnect]")) e.target.closest("dialog.acct-dialog")?.close();
   if (e.target.closest("[data-acct-disconnect]") && await askOk(tr("この PC をアカウントから外しますか？（スマホからも開けなくなります。もう一度つなぐにはログインが要ります）"))) {
-    accountPost({ action: "disconnect" }, tr("外しました")); return;
+    accountPost({ action: "disconnect", connection }, tr("外しました")); return;
   }
   const o = e.target.closest("[data-acct-open]");
   if (o && ACCT.data) accountOpen({
-    keys: ACCT.data.keys_url, billing: ACCT.data.billing_url, mypage: ACCT.data.cloud_url + "/mypage",
+    keys: ACCT.data.keys_url, billing: accountBillingUrl(ACCT.data, o.dataset.buyPlan), close: ACCT.data.close_url || ACCT.data.cloud_url + "/account/delete",
   }[o.dataset.acctOpen]);
 });
 
 // Stripe や入口から戻ってきたら、プランを読み直す（申し込みの反映をすぐ見せる。30秒に1回まで）
 window.addEventListener("focus", () => {
-  if (route() !== "settings" || !["account", "usage"].includes(setTab()) || !ACCT.data?.linked) return;
-  if (!ACCT.refreshOnFocus && Date.now() - ACCT.seen < 30000) return;
-  ACCT.refreshOnFocus = false;
+  if (route() !== "settings" || !["account", "usage", "remote", "ai"].includes(setTab()) || !ACCT.data?.linked) return;
+  if (!ACCT.pending && Date.now() - ACCT.seen < 30000) return;
   accountPost({ action: "refresh" });
+});
+
+// Web-only gateways keep their own authenticated confirmation pages.
+function trialConsentControl(info) {
+  const label = tr("無料試用のデータ送信を確認する");
+  const inline = info.desktop || (route() === "settings" && ACCT.data?.desktop);
+  return inline ? `<button class="btn sm" type="button" data-acct-consent data-web="${esc(info.consent_url)}">${label}</button>`
+    : `<a class="btn sm" href="${esc(info.consent_url)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+}
+
+const accountIdentity = a => JSON.stringify([a?.cloud_url, a?.connection || a?.key_id || a?.email, !!a?.linked]);
+const desktopOp = (op, data = {}) => api("/api/account", { action: "desktop", connection: ACCT.data?.connection, op, ...data });
+
+async function accountDialog(devices, fallback) {
+  if (document.querySelector("dialog.acct-dialog")) return;
+  const dlg = document.createElement("dialog");
+  const title = devices ? tr("接続中のPC") : tr("無料試用のデータ送信を確認する");
+  const owner = accountIdentity(ACCT.data);
+  dlg.className = "ask acct-dialog";
+  dlg.setAttribute("aria-label", title);
+  dlg.innerHTML = `<div class="acct-dialog-body"><div class="panel-head"><h2>${title}</h2>
+    ${closeBtn("data-close", { escKey: true })}</div>
+    <div data-content aria-live="polite">${loadingShape("lines")}</div></div>`;
+  document.body.appendChild(dlg);
+  dlg.addEventListener("close", () => dlg.remove(), { once: true });
+  dlg.querySelector("[data-close]").onclick = () => dlg.close();
+  showDismissibleDialog(dlg);
+  const box = dlg.querySelector("[data-content]");
+  const failed = () => {
+    if (owner !== accountIdentity(ACCT.data)) { dlg.close(); return; }
+    box.innerHTML = `<p>${tr("確認できませんでした。画面を開き直してください。")}</p>
+      <a class="btn sm" href="${esc(fallback)}" target="_blank" rel="noopener noreferrer">${tr("ブラウザで開く")} ↗</a>`;
+  };
+  async function read() {
+    try {
+      const data = await desktopOp(devices ? "devices" : "disclosure");
+      if (!dlg.open || owner !== accountIdentity(ACCT.data)) { dlg.close(); return; }
+      if (devices) {
+        box.innerHTML = data.devices.map(pc => `<div class="acct-device">
+          <div><b>${pc.current ? tr("この PC") : "PC"} <code>${esc(pc.id.slice(0, 8))}</code></b>
+          <small class="sub">${tr("鍵の期限")} ${esc(acctDate(pc.expires, "Asia/Tokyo"))}</small></div>
+          ${pc.current ? `<button class="btn sm" data-acct-disconnect>${tr("このPCの接続を解除")}</button>`
+            : `<a class="btn sm" href="${esc(fallback)}?revoke=${encodeURIComponent(pc.id)}" target="_blank" rel="noopener noreferrer">${tr("ブラウザで解除を確認")} ↗</a>`}
+          </div>`).join("") + `<p class="sub">${tr("解除したPCからは接続できなくなります。契約は続きます。")}</p>`;
+        return;
+      }
+      // Use the same versioned notice as the gateway, without accepting controls or styles from it.
+      const content = DOMPurify.sanitize(data.html, { RETURN_DOM_FRAGMENT: true,
+        ALLOWED_TAGS: ["h1","section","p","ul","li","strong","details","summary","br","a"],
+        ALLOWED_ATTR: ["href"], ALLOW_DATA_ATTR: false });
+      if (!content.querySelector("details") || !content.querySelector("li")) throw new Error();
+      for (const a of content.querySelectorAll("a")) {
+        if (a.protocol !== "https:") a.removeAttribute("href");
+        else { a.target = "_blank"; a.rel = "noopener noreferrer"; }
+      }
+      box.replaceChildren(content);
+      const agree = document.createElement("button");
+      agree.className = "btn primary";
+      agree.textContent = tr("OpenAI への送信に同意して使う");
+      box.appendChild(agree);
+      agree.onclick = async () => {
+        if (agree.disabled || owner !== accountIdentity(ACCT.data)) { dlg.close(); return; }
+        agree.disabled = true;
+        try {
+          const result = await desktopOp("agree", { agree: true, version: data.version, confirm: data.confirm });
+          if (!result.agreed) throw new Error();
+          dlg.close();
+          trialUsageRequest = null;
+          if (route() === "start") await checkStartAgent("bridge-ai");
+          render(false);
+        } catch { failed(); }
+      };
+    } catch { failed(); }
+  }
+  if (devices) {
+    const refresh = () => { if (dlg.open) read(); };
+    window.addEventListener("focus", refresh);
+    dlg.addEventListener("close", () => window.removeEventListener("focus", refresh), { once: true });
+  }
+  await read();
+}
+
+document.addEventListener("click", e => {
+  const consent = e.target.closest("[data-acct-consent]");
+  if (consent) accountDialog(false, consent.dataset.web);
+  if (e.target.closest("[data-acct-devices]")) accountDialog(true, ACCT.data.keys_url);
 });

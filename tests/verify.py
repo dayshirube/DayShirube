@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Check a change in one command: syntax, the related unit tests and the related browser tests, in parallel.
+"""Check a change in one command: syntax, the related unit tests, node tests and browser tests, in parallel.
 
 Only failures are printed (a few lines each, with the path of the full log), so an AI does not spend its context on
 passing output, nor on finding playwright-core, a browser and a test server by hand.
 
   python3 tests/verify.py app/js/features/chat-toc.js tools/agents.py    changed files: syntax + related tests
   python3 tests/verify.py chat-list test_agents tests/md-blocks.browser.cjs    tests by name
+  python3 tests/verify.py '*.test.cjs'     every test of one kind (node tests: no browser and no server)
   python3 tests/verify.py --changed        every uncommitted file (another session's changes are included)
   python3 tests/verify.py --list <names>   show what would run
   python3 tests/verify.py --outside [names]    browser tests on real ports (tests/verify_outside.py): run it outside a command
@@ -49,7 +50,9 @@ sys.path[:0] = [str(APP / "tools"), str(HERE)]
 import prepush  # noqa: E402
 import verify_outside  # noqa: E402
 
-UNIT, BROWSER = "test_*.py", "*.browser.cjs"
+UNIT, BROWSER, NODE = "test_*.py", "*.browser.cjs", "*.test.cjs"
+KINDS = (UNIT, BROWSER, NODE)
+PHOTOS = "guide-shots"   # guide-shots*.browser.cjs overwrite the photos of the guide: run by hand, never as a check
 RELATED_MAX = 12   # related tests per changed file; the rest is named, never dropped silently
 SHOWN = 12         # lines of one failure
 PACKS = "tests/pack-browser-server.py"   # serves BRIDGE_HOME as it is: only ever a throwaway workspace
@@ -162,7 +165,7 @@ def browser_job(path: Path, core: str, shell: str) -> tuple[list[str], dict[str,
 def documentation_consumers() -> dict[str, list[Path]]:
     """Index explicit document references once even for a large move."""
     refs: dict[str, list[Path]] = {}
-    for pattern in (UNIT, BROWSER):
+    for pattern in KINDS:
         for test in sorted(HERE.glob(pattern)):
             for name in set(re.findall(r"(?:docs|rules)/[\w./-]+\.md", test.read_text(encoding="utf-8"))):
                 refs.setdefault(name, []).append(test)
@@ -174,7 +177,7 @@ def related(name: str) -> tuple[list[Path], list[Path]]:
     path = APP / name
     stem = re.sub(r"^\d+_", "", path.stem)
     if path.parent == HERE:
-        return ([path] if path.match(UNIT) or path.match(BROWSER) else []), []
+        return ([path] if any(path.match(kind) for kind in KINDS) else []), []
     documentation = path.suffix == ".md" and (name.startswith(("docs/", "rules/")) or name in {"README.md", "README.ja.md", "CLAUDE.md"})
     check = HERE / "test_documentation.py"
     if documentation and name.split("/")[0] in ("docs", "rules") and name.count("/") >= 2:
@@ -188,15 +191,15 @@ def related(name: str) -> tuple[list[Path], list[Path]]:
         found = [*named, *(t for t in unit if t not in named and word.search(t.read_text(encoding="utf-8")))]
     else:
         dash = stem.replace("_", "-")
-        browser = sorted(HERE.glob(BROWSER))
+        screens = [*sorted(HERE.glob(NODE)), *sorted(HERE.glob(BROWSER))]   # node tests first: they take no time
         parent = path.parent.name
         names = {dash, f"{parent}-{dash}"}
-        found = [t for t in browser if t.name[:-len(".browser.cjs")] in names or any(t.name.startswith(n + "-") for n in names)]
+        found = [t for t in screens if t.name.split(".")[0] in names or any(t.name.startswith(n + "-") for n in names)]
         rel = path.relative_to(APP).parts
         inside = rel[0] == "packs" and len(rel) > 2   # a pack's screen is tested as a whole
         word = re.compile(rf"packs/{re.escape(rel[1])}\b" if inside else rf"(?<![\w-]){re.escape(path.name)}")
         found = [] if inside else found
-        found += [t for t in [*browser, *unit] if t not in found and word.search(t.read_text(encoding="utf-8"))]
+        found += [t for t in [*screens, *unit] if t not in found and word.search(t.read_text(encoding="utf-8"))]
     if documentation and check not in found:
         return [check, *found[:RELATED_MAX]], found[RELATED_MAX:]
     return found[:RELATED_MAX], found[RELATED_MAX:]
@@ -221,13 +224,17 @@ def resolve(words: list[str]) -> tuple[list[Path], list[Path], list[str], list[s
             if not run and path.suffix in (".py", ".js", ".cjs", ".mjs", ".css", ".html"):
                 notes.append(f"{name}: no related test found, only the syntax was checked")
             continue
-        base = word.removeprefix("tests/").removeprefix("tests.").removesuffix(".py").removesuffix(".browser.cjs")
-        exact = [p for p in (HERE / f"{base}.py", HERE / f"test_{base}.py", HERE / f"{base}.browser.cjs") if p.is_file()]
-        hits = exact or [p for pattern in (UNIT, BROWSER) for p in sorted(HERE.glob(pattern)) if any(c in base for c in "*?") and p.match(base + p.name[len(p.name.split(".")[0]):])]
+        base = word.removeprefix("tests/").removeprefix("tests.").removesuffix(".py").removesuffix(".browser.cjs").removesuffix(".test.cjs")
+        exact = [p for p in (HERE / f"{base}.py", HERE / f"test_{base}.py", HERE / f"{base}.test.cjs", HERE / f"{base}.browser.cjs") if p.is_file()]
+        kinds = [kind for kind in KINDS if word.endswith(kind.split("*")[1])] or KINDS   # '*.test.cjs' is one kind, 'memo-*' any
+        hits = exact or [p for pattern in kinds for p in sorted(HERE.glob(pattern)) if any(c in base for c in "*?") and p.match(base + p.name[len(p.name.split(".")[0]):])]
         tests += hits
         if not hits:
             unknown.append(word)
-    return list(dict.fromkeys(files)), list(dict.fromkeys(tests)), notes, unknown
+    photos = [t.name for t in dict.fromkeys(tests) if t.name.startswith(PHOTOS)]
+    if photos:
+        notes.append("not run, because they retake the photos of the guide: " + " ".join(photos))
+    return list(dict.fromkeys(files)), [t for t in dict.fromkeys(tests) if t.name not in photos], notes, unknown
 
 
 def run(cmd: list[str], env: dict[str, str], timeout: int, log: Path, outside: bool = False) -> tuple[int, float]:
@@ -292,7 +299,7 @@ def main() -> int:
     ap.add_argument("what", nargs="*", help="changed files, or names of tests")
     ap.add_argument("--changed", action="store_true", help="all uncommitted files")
     ap.add_argument("--list", action="store_true", help="show what would run")
-    ap.add_argument("--timeout", type=int, default=180, help="seconds for one test")
+    ap.add_argument("--timeout", type=int, default=300, help="seconds for one test (the longest takes 170 alone)")
     ap.add_argument("--jobs", type=int, help="tests at the same time (default: half the processor cores, 6 at most; 3 with --outside)")
     ap.add_argument("--outside", action="store_true", help="browser tests on real ports; without names, those that need it")
     ap.add_argument("--fetch", action="store_true", help="download the tools of the tests that say '// Needs:'")
@@ -319,7 +326,10 @@ def main() -> int:
         return 2
     jobs: list[tuple[str, list[str], dict[str, str]]] = [(f"syntax {f.relative_to(APP)}", cmd, {}) for f in files if (cmd := syntax_job(f))]
     jobs += [(t.stem, [sys.executable, "-B", "-W", "ignore", "-m", "unittest", "discover", "-s", "tests", "-p", t.name], {}) for t in tests if t.suffix == ".py"]
-    browser = [t for t in tests if t.suffix == ".cjs"]
+    scripts, browser = ([t for t in tests if t.match(kind)] for kind in (NODE, BROWSER))
+    if prepush.find_node():
+        jobs += [(t.stem, [prepush.find_node(), "--test-reporter=spec", str(t)], {}) for t in scripts]
+        scripts = []
     missing, no_tool = "", [t.name[:-len(".browser.cjs")] for t in browser if declared(t, "Needs")]
     if browser:
         core = find_playwright()
@@ -346,7 +356,7 @@ def main() -> int:
         for done in cf.as_completed(going):
             name, (code, sec) = going[done], done.result()
             log = logs / (re.sub(r"[^\w.-]+", "_", name) + ".log")
-            if code and code != -1 and any(j[0] == name and j[2] for j in jobs):
+            if code and any(j[0] == name and j[2] for j in jobs):
                 again.append(name)   # a browser test: run it alone before calling it broken
             elif code:
                 failed += 1
@@ -373,7 +383,10 @@ def main() -> int:
         print(f"! not checked, their tools are not here (python3 tests/verify.py --fetch): {' '.join(outside)}")
     elif outside:
         print(f"! not checked, they need a real port, a terminal or another browser. Outside a command sandbox: python3 tests/verify.py --outside {' '.join(outside)}")
-    if missing:
+    if scripts:
+        missing = missing or "node"
+        print(f"✗ {len(scripts)} node tests did not run: node was not found")
+    if missing and browser:
         print(f"✗ {len(browser)} browser tests did not run: {missing} was not found")
     kinds = sum(n.startswith("syntax") for n, _, _ in jobs)
     print(f"{'✗' if failed or missing or unknown or outside else '✓'} {len(jobs) - failed - len(outside)} of {len(jobs)} passed "

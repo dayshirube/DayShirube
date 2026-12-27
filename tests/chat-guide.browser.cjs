@@ -182,6 +182,21 @@ const PACK = `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="
     assert.equal(await page.locator("#made-switch").isChecked(), false, "the guide opens the page and leaves the switch to the person");
     await page.evaluate(() => guideRunner.stop());
 
+    // A long unbroken folder name must fit both the bubble and a narrow panel.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [521, 320, 270]) {
+      await page.setViewportSize({ width, height: 420 });
+      const say = "フォルダを選択します。 /Users/example/Developer/bridge/chrome/passwords";
+      await page.evaluate(say => guideRunner.run({ title: "Chrome", steps: [{ say }] }), say);
+      await top.getByText(say).waitFor();
+      await page.waitForFunction(() => document.querySelector('[data-guide-ui][role="dialog"]')?.style.opacity === "1");
+      assert.ok(await top.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.scrollWidth <= el.clientWidth && r.left >= 0 && r.right <= innerWidth;
+      }), "guide should fit at " + width);
+      await page.evaluate(() => guideRunner.stop());
+    }
+
     assert.deepEqual(errors, []);
     console.log("chat guide: ok");
   } finally {

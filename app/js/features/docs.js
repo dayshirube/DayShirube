@@ -676,7 +676,7 @@ async function openDocContent(path, { push = true, from = null, focus = true } =
   // 相対リンク・画像を解決。.md はビューアで開く
   body.querySelectorAll("a[href]").forEach((a) => {
     const href = a.getAttribute("href");
-    if (/^https?:/i.test(href)) { a.target = "_blank"; a.rel = "noopener"; return; }
+    if (/^https?:/i.test(href)) { a.dataset.readPage = ""; a.target = "_blank"; a.rel = "noopener"; return; }
     if (href.startsWith("#")) { a.dataset.anchor = href.slice(1); return; }
     const [pth, hash] = href.split("#"); const full = href.startsWith("file:") ? linuxPath(pth) : pth.startsWith("/") ? pth : resolveRel(path, pth);
     if (full && /(?:\.(md|markdown|html?|drawio|pptx|docx)|\.drawio\.svg|\/STATUS\.yaml)$/i.test(full)) { a.dataset.doc = full; if (hash) a.dataset.hash = hash; a.removeAttribute("href"); a.classList.add("md-doclink"); }
@@ -1110,7 +1110,7 @@ document.addEventListener("click", async (e) => {
 function zoomImage(im, attachmentActions) {
   let w0 = im.naturalWidth || im.width || 600, h0 = im.naturalHeight || w0, z = 1;
   const ov = document.createElement("div"); ov.className = "zoom-ov"; ov.id = "zoomOv";
-  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1" aria-label="${tr("縮小")}">${I.minus}</button><span class="zoom-pct"></span><button class="btn sm" data-z="1" aria-label="${tr("拡大")}">${I.plus}</button><button class="btn sm" data-z="0">${tr("全体")}</button><button class="btn sm" data-z="100">${tr("原寸")}</button>${iconBtn(I.copy, tr("画像をコピー"), 'data-z="copy"')}
+  ov.innerHTML = `<div class="zoom-bar"><button class="btn sm" data-z="-1" aria-label="${tr("縮小")}">${I.minus}</button><span class="zoom-pct"></span><button class="btn sm" data-z="1" aria-label="${tr("拡大")}">${I.plus}</button><button class="btn sm" data-z="0">${tr("全体")}</button><button class="btn sm" data-z="100">${tr("原寸")}</button>${iconBtn(I.copy, tr("画像をコピー"), 'data-z="copy"')}${typeof chatPickPath === "function" && chatAppOk() && chatPickPath(im.src) ? chatPickReveal(chatPickPath(im.src)) : ""}
     ${attachmentActions ? chatImagePreviewButtons() : ""}${closeBtn('data-z="x"', { escKey: true })}</div><div class="zoom-body"></div>`;
   const body = ov.querySelector(".zoom-body"), pct = ov.querySelector(".zoom-pct");
   const c = new Image(); c.alt = im.alt; c.className = "zoom-img"; c.referrerPolicy = im.referrerPolicy;

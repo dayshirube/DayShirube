@@ -1,5 +1,5 @@
 // node tests/passwords.browser.cjs <playwright-core> <test Chromium or -> [directory for README screenshots]
-// Password ledger in a temporary workspace: passphrase, entries, locking, backup, moving from the memo vault, and the Mac app link (stand-in).
+// Password ledger in a temporary workspace, including stand-ins for both desktop hosts.
 // Outside: a download
 const assert = require("node:assert/strict");
 const {execFileSync, spawn} = require("node:child_process");
@@ -70,6 +70,7 @@ async function availablePort() {
 
     // First run: weak or mismatched passphrases are refused
     await page.goto(origin + "/#/passwords");
+    await page.mouse.move(640, 400);  // Start away from the hover-triggered sidebar.
     await root.locator("[data-pw-setup]").click();
     const marks = () => modal.locator(".pw-rules li").evaluateAll((els) => els.map((e) => e.className || "-").join(" "));   // length, mixed, kinds, same
     for (const [pass, again, want] of [["", "", "- - - -"], ["short", "", "ng ok ng -"], ["123456789012", "1", "ok ng ok ng"], ["aaaaaaaaaaaa", "aaaaaaaaaaaa", "ok ok ng ok"], [PASS, PASS, "ok ok ok ok"]]) {
@@ -80,6 +81,47 @@ async function availablePort() {
     if (shots) await page.screenshot({path: path.join(shots, "setup.png")});
     await fillIn({pass: PASS, again: PASS}); await save(); await closed();
     await root.locator(".ds-empty [data-pw-add]").waitFor();
+
+    // A Windows desktop starts with no cached key. Enrollment requires the passphrase again.
+    const win = await browser.newPage({locale:"ja-JP"});
+    win.setDefaultTimeout(10000);
+    await win.addInitScript(() => {
+      let stored;
+      window.dayShirubeWeb = {postMessage(m) {
+        const host = window.DayShirubeHost;
+        if (m.op === "vaultState") host.vaultState({windows:true,touch:true,enrolled:!!stored});
+        if (m.op === "vaultEnroll") { stored = m.key; host.vaultEnrolled({ok:true}); }
+        if (m.op === "vaultForget") stored = null;
+        if (m.op === "vaultOpen") host.vaultKey({ticket:window.badTicket ? "old" : m.ticket,key:stored});
+      }};
+    });
+    await win.goto(origin + "/#/passwords");
+    await win.mouse.move(640, 400);
+    await win.waitForFunction(() => PasswordVault.state.windows && PasswordVault.state.touch);
+    const enterPass = async () => {
+      await win.locator('.ds-modal [name="pass"]').fill(PASS);
+      await win.locator('.ds-modal [data-r="1"]').click();
+      await win.locator('.ds-modal').waitFor({state:"detached"});
+    };
+    await win.locator("[data-pw-open]").click();
+    await enterPass();
+    await win.waitForFunction(() => PasswordVault.state.open);
+    assert.equal(await win.evaluate(() => PasswordVault.state.enrolled), false);
+    await win.evaluate(() => { PasswordVault.setTouch(true); });
+    await enterPass();
+    await win.waitForFunction(() => PasswordVault.state.enrolled);
+    await win.evaluate(() => PasswordVault.lock());
+    await win.locator("[data-pw-open]").click();
+    await win.waitForFunction(() => PasswordVault.state.open);
+    await win.evaluate(() => { window.badTicket = true; DayShirubeHost.vaultLock(); });
+    await win.locator("[data-pw-open]").click();
+    await win.locator('.ds-modal [name="pass"]').waitFor();
+    assert.equal(await win.evaluate(() => PasswordVault.state.open), false);
+    await enterPass();
+    await win.waitForFunction(() => PasswordVault.state.open);
+    await win.evaluate(() => PasswordVault.setTouch(false));
+    assert.equal(await win.evaluate(() => PasswordVault.state.enrolled), false);
+    await win.close();
 
     // The report is vault-wide, even when opened from a filtered list.
     const safety = root.locator(".pw-safety"), report = root.locator("[data-pw-safety]");
@@ -285,6 +327,7 @@ async function availablePort() {
     // Another window saved meanwhile: refuse instead of overwriting
     const other = await context.newPage();
     await other.goto(origin + "/#/passwords");
+    await other.mouse.move(640, 400);
     await other.locator("[data-pw-open]").click(); await other.locator('.ds-modal [name="pass"]').fill(PASS); await other.locator('.ds-modal [data-r="1"]').click();
     await other.locator(".pw-row").first().waitFor();
     await other.evaluate(() => PasswordVault.put(PasswordVault.entry({title: "別の窓", value: "other-pass"})));
@@ -395,14 +438,14 @@ async function availablePort() {
     await fillIn({pass: NEXT}); await save(); await closed();
     assert.equal(await rows.count(), 5);
 
-    // Move from the memo vault; keys the app uses are not offered
+    // Copy from the memo vault; keys the app uses are not offered
     await page.evaluate(async () => { await api("/api/secrets", {action: "set", name: "router", value: "router-pass"}); await api("/api/secrets", {action: "set", name: "openai-api", value: "app-key"}); });
     await menu("memo");
     await modal.locator('[name="names"]').first().waitFor();
     assert.equal(await modal.locator('[name="names"]').count(), 1);
     await modal.locator('[name="names"]').check(); await save(); await closed();
     assert.equal(await rows.count(), 6);
-    assert.deepEqual(await page.evaluate(async () => (await loadSecrets(true)).map((x) => x.name)), ["openai-api"]);
+    assert.deepEqual(await page.evaluate(async () => (await loadSecrets(true)).map((x) => x.name).sort()), ["openai-api","router"]);
 
     // In the Mac app (stand-in for tools/mac_desktop): Touch ID, clipboard, filling and saving logins in the right-panel Web
     await page.addInitScript(() => {
@@ -540,7 +583,7 @@ async function availablePort() {
     await chromeLogin(site, "create");
     await modal.locator('[name="value"]').waitFor();
     assert.ok(await modal.locator('[name="autosave"]').isChecked());
-    assert.ok(await modal.getByText("更新するか確認", {exact:false}).isVisible());
+    assert.ok(await modal.getByText("サイトでの変更・登録が成功したら確定してください。", {exact:true}).isVisible());
     if (shots) await modal.locator('[role="dialog"]').screenshot({path: path.join(shots, "chrome-autosave.png")});
     await fillIn({user:"taro-tanaka"});
     await save(); await closed();
@@ -550,11 +593,17 @@ async function availablePort() {
     assert.equal(await size(), beforeChrome);
     assert.match(created.receipt, /^[A-Za-z0-9+/]{24}$/);
     assert.equal((await ack(site + ":8443", created.receipt)).status, "unsaved");
-    await showUpdate({origin:site,receipt:created.receipt,mode:"filled"}, "taro-tanaka", "bank-pass-2", created.pw);
+    assert.equal((await ack(site,created.receipt)).status, "pending");
+    assert.ok(!fs.readFileSync(boxFile,"utf8").includes(created.pw));
+    await page.evaluate(() => PasswordVault.lock());
+    await page.evaluate(() => PasswordVault.open());
+    assert.ok(!(await root.innerHTML()).includes(created.pw));
+    await root.locator('[data-pw-pending="accept"]').click();
+    await modal.waitFor();
     assert.ok(await bankMatches(["bank-pass-2","bank-pass-1"]));
     if (shots) await modal.locator('[role="dialog"]').screenshot({path:path.join(shots,"chrome-update.png")});
     await save(); await closed();
-    assert.deepEqual(await result(), {status:"saved"});
+    await root.locator("[data-pw-pending]").first().waitFor({state:"detached"});
     assert.equal((await ack(site, created.receipt)).status, "unsaved");
     assert.equal(await size(), beforeChrome);
     assert.ok(await page.evaluate(pw => PasswordVault.items.some(x => x.value === pw), created.pw));
@@ -725,6 +774,26 @@ async function availablePort() {
     assert.equal(await size(), countBeforeDuplicate + 1);
     assert.ok(await page.evaluate(origin => ["concurrent-fixture","second-fixture","third-fixture"].every(pw =>
       PasswordVault.items.some(x => x.user === "demo" && x.url.startsWith(origin + "/") && x.value === pw)), directSite));
+    assert.equal(await page.evaluate(async () =>
+      (await DayShirubeHost.chromePassword({origin:"https://remotedesktop.google.com", mode:"login"})).status), "cancel");
+    await menu("memo");
+    await modal.locator('[name="pin"]').check();
+    await modal.locator('[name="names"]').check();
+    await save(); await closed();
+    assert.ok(await page.evaluate(()=>PasswordVault.items.some(x=>x.kind==="pin" && x.title==="router")));
+    await root.locator("[data-pw-pin]").click();
+    await fillIn({title:"Fixture PC", value:"307291", url:"https://pin.example.org"});
+    await save(); await closed();
+    const pin = await page.evaluate(async () => {
+      const x = PasswordVault.items.find(i => i.kind === "pin" && i.title === "Fixture PC");
+      return [!!x,PasswordVault.logins.includes(x),DayShirubeHost.quickGet(x.id,"value"),
+        (await DayShirubeHost.quickOpen()).items.some(i=>i.id===x.id), PasswordVault.fromBackup(x).kind,
+        PasswordVault.backupState()?.stale];
+    });
+    assert.deepEqual(pin,[true,false,null,false,"pin",true]);
+    assert.ok(!fs.readFileSync(boxFile,"utf8").includes("307291"));
+    if(process.env.DS_PIN_SHOT) await root.screenshot({path:process.env.DS_PIN_SHOT});
+    await page.evaluate(()=>PasswordVault.save(xs=>xs.filter(x=>x.kind!=="pin")));
     await require("./password-chrome-rotation.cjs")({page, root, modal, chromeLogin, ack, result, save, closed, refused, sent, shots});
     // The key changes only for the tab with the empty new-password form.
     await page.setViewportSize({width: 1400, height: 900});
@@ -786,8 +855,11 @@ async function availablePort() {
     const pending = await again();
     await page.goto(origin + "/#/passwords");
     await root.locator("[data-pw-generated]").click();
+    const stored = page.waitForResponse(r => r.url() === origin + "/api/passwords" && r.request().method() === "POST");
     await fillIn({user: "second"});
     await save(); await closed();
+    const response = await stored;
+    if (!response.ok()) throw Error("Deferred save failed: " + response.status() + " " + (await response.json()).error);
     await page.waitForFunction(() => !PasswordVault.generatedHost);
     assert.equal(await known({host: offer.host, user: "second", pw: pending}), "same");
     assert.equal(await known(message), "same");

@@ -116,6 +116,9 @@ internal sealed partial class DayShirube
     {
         if (disposing)
         {
+            Microsoft.Win32.SystemEvents.SessionSwitch -= SessionChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= PowerChanged;
+            ClearCopy();
             if (notificationIcon != null) notificationIcon.Dispose();
             if (notificationMenu != null) notificationMenu.Dispose();
         }

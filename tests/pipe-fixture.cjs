@@ -11,7 +11,7 @@ const path = require("node:path");
 const pipes = new Map();   // origin → pipe
 const isPiped = (url) => { try { const u = new URL(url); return /^https?:$/.test(u.protocol) && pipes.has(u.origin); } catch { return false; } };   // not blob: of the same origin
 const DROP = new Set(["host", "connection", "content-length", "transfer-encoding", "accept-encoding", "keep-alive"]);
-const WAIT_MS = 30000;
+const WAIT_MS = 120000;   // a browser would wait on; without a network /api/deps alone takes 14 s, and over 30 s on a busy machine
 
 function parse(raw) {
   const end = raw.indexOf("\r\n\r\n");
@@ -120,18 +120,21 @@ globalThis.fetch = async (input, init = {}) => {
 async function answer(route) {
   const req = route.request(), pipe = pipes.get(new URL(req.url()).origin);
   if (!pipe) { await route.fallback(); return; }
+  const start = Date.now();
   try {
     const res = await pipe.request({ method: req.method(), url: req.url(), headers: await req.allHeaders(), body: req.postDataBuffer() || undefined });
-    if (process.env.DAYSHIRUBE_PIPE_DEBUG) console.error(`[pipe] ${req.method()} ${req.url()} ${(req.postData() || "").slice(0, 120)} → ${res.status} ${res.body.toString().slice(0, res.status >= 400 ? 300 : 80)}`);
+    if (process.env.DAYSHIRUBE_PIPE_DEBUG) console.error(`[pipe] ${req.method()} ${req.url()} ${(req.postData() || "").slice(0, 120)} → ${res.status} in ${Date.now() - start} ms ${res.body.toString().slice(0, res.status >= 400 ? 300 : 80)}`);
     await route.fulfill({ status: res.status, headers: res.headers, body: res.body });
   } catch (error) {   // a stream, or the page or the server has gone
+    // The page only says "504": the log of the test tells which request it was.
+    if (!/has been closed|has ended/.test(error.message)) console.error(`[pipe] 504 ${req.method()} ${new URL(req.url()).pathname}: ${String(error.message || error).split("\n")[0]} (after ${Date.now() - start} ms)`);
     await route.fulfill({ status: 504, contentType: "text/plain", body: String(error.message || error) }).catch(() => {});
   }
 }
 // A test's own route that lets a request go on (continue) must still reach the piped server, not the network
 // and a route that fetches the real answer to change it gets it from the pipe.
 function keepPiped(target) {
-  target.setDefaultNavigationTimeout?.(45000);   // hundreds of files pass the pipe one after another: opening the screen takes longer than a test allows a click
+  target.setDefaultNavigationTimeout?.(90000);   // hundreds of files pass the pipe one after another: opening the screen takes longer than a test allows a click
   const route = target.route.bind(target), unroute = target.unroute.bind(target), wrapped = new Map();
   // unroute() compares handlers: give it the wrapper that stands for the test's own function
   target.unroute = (url, handler) => unroute(url, handler && (wrapped.get(handler) || handler));

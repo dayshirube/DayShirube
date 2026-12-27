@@ -42,7 +42,8 @@ const launchChromium = require('./browser-launch.cjs');
     // Notices stay in the room beside the page, which draws above HTML
     await page.evaluate(() => { toast('A reply arrived: ' + 'a long conversation title '.repeat(8));
       srvUpShow('<div class="srv-head"><span class="srv-text">Waiting to switch to the new version after the chats end</span><button class="btn">Switch now</button></div>', 'k'); });
-    await page.waitForTimeout(600);
+    await page.waitForFunction(() => ['#toast', '.srv-update'].every(s => { const el = document.querySelector(s), r = el?.getBoundingClientRect();
+      return r?.height > 20 && r.left >= 0 && r.right <= window.__ds.filter(m => m.op === 'show').pop().rect.x && el.getAnimations().every(a => a.playState !== 'running'); }));
     const beside = await page.evaluate(() => ({ page: window.__ds.filter(m => m.op === 'show').pop().rect.x,
       boxes: ['#toast', '.srv-update'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right, r.height]; }) }));
     for (const [left, right, height] of beside.boxes) assert.ok(left >= 0 && right <= beside.page && height > 20, JSON.stringify(beside));

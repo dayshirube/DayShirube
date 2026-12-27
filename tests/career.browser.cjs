@@ -7,6 +7,7 @@ const net = require("node:net");
 const { once } = require("node:events");
 const { spawn } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 const checkCompanySearch = require("./career-companies.cjs");
 
 async function run() {
@@ -24,7 +25,7 @@ async function run() {
     const port = probe.address().port;
     await new Promise(resolve => probe.close(resolve));
     server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], {
-      cwd: ws, env: {...process.env, BRIDGE_HOME: ws}, stdio: "ignore"
+      cwd: ws, env: {...ownHome(), BRIDGE_HOME: ws}, stdio: "ignore"
     });
     const origin = "http://127.0.0.1:" + port;
     let ready = false;

@@ -28,7 +28,7 @@ function agentInstall(s, retry) {
   return `${s.verify_cmd ? `<small class="sub">${tr(verifyHint)}</small>${agentCmd(s.verify_cmd)}` : ""}
     ${s.install ? agentCmd(s.install) : ""}
     <div class="conn-acts">${retry}
-      ${s.install_url ? `<a class="btn sm" href="${esc(s.install_url)}" target="_blank" rel="noopener noreferrer">${tr("公式のインストール手順")}</a>` : ""}</div>`;
+      ${s.install_url ? `<a class="btn sm" href="${esc(s.install_url)}" data-read-page target="_blank" rel="noopener noreferrer">${tr("公式のインストール手順")}</a>` : ""}</div>`;
 }
 
 function agentManualLogin(s) {

@@ -20,3 +20,23 @@ def find_executable(paths: tuple[str | Path, ...], *fallbacks: Path) -> str | No
             if candidate.is_file():
                 return str(candidate)
     return None
+
+
+def resume_command(cwd, executable, args, env, unset=()):
+    """A pasteable PowerShell command. Keep the parent shell's folder and credentials unchanged."""
+    import subprocess
+
+    def quote(value):
+        # PowerShell treats typographic single quotes as delimiters too.
+        text = str(value)
+        if any(c in text for c in "\r\n\0"):
+            raise ValueError("Invalid character in resume command")
+        return "'" + "".join("'" + c if c in "'‘’‚‛" else c for c in text) + "'"
+
+    steps = ["$p = New-Object System.Diagnostics.ProcessStartInfo", "$p.UseShellExecute = $false",
+             "$p.FileName = " + quote(executable), "$p.WorkingDirectory = " + quote(cwd),
+             "$p.Arguments = " + quote(subprocess.list2cmdline(args))]
+    steps.extend(f"$p.EnvironmentVariables.Remove({quote(key)})" for key in unset)
+    steps.extend(f"$p.EnvironmentVariables[{quote(key)}] = {quote(value)}" for key, value in env.items())
+    steps.append("[System.Diagnostics.Process]::Start($p).WaitForExit()")
+    return "& { " + "; ".join(steps) + " }"

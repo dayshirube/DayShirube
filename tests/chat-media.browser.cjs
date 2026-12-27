@@ -23,6 +23,7 @@ const reply = [
   '[手元の動画](<./clip one.webm>)',
   '<video autoplay><source src="https://example.test/clip.mp4?version=1" type="video/mp4"></video>',
   '[動画の紹介ページ](https://example.test/video)',
+  '[配布用のまとめ](./build.zip) と [出典のメモ](./note.md)',
 ].join('\n\n');
 
 async function check(origin, mobile) {
@@ -97,6 +98,31 @@ async function check(origin, mobile) {
     assert.equal(await videos.last().getAttribute('src'), 'https://example.test/clip.mp4?version=1');
     for (const video of await videos.all()) {
       assert.equal(await video.evaluate(v => v.controls && v.playsInline && !v.autoplay), true);
+    }
+    // Files of this PC can be taken out of the chat. One from the web cannot, and a phone would act on the wrong computer.
+    const tools = log.locator('.chat-file-pick');
+    assert.equal(await tools.count(), mobile ? 0 : 3);
+    if (!mobile) {
+      const sent = [];
+      await page.route('**/api/open-file', route => {
+        sent.push(route.request().postDataJSON());
+        return sent.length === 3 ? route.fulfill({ status: 400, json: { error: 'fixture' } }) : route.fulfill({ json: { name: 'clip one.webm' } });
+      });
+      const clip = tools.nth(1);
+      await clip.getByRole('button', { name: /で表示$/ }).click();
+      await clip.locator('[data-file-pick="reveal"]:enabled').waitFor();
+      await clip.getByRole('button', { name: 'ファイルをコピー' }).click();
+      await page.getByText('clip one.webm をコピーしました', { exact: false }).waitFor();
+      await tools.nth(2).getByRole('button', { name: 'ファイルをコピー' }).click();
+      await page.getByText('ファイルをコピーできませんでした: fixture').waitFor();
+      assert.deepEqual(sent, [
+        { path: '/fixture/clip one.webm', how: 'reveal' },
+        { path: '/fixture/clip one.webm', how: 'copy' },
+        { path: '/fixture/build.zip', how: 'copy' },
+      ]);
+      await log.getByAltText('貼った画像').click();
+      await zoom.locator('[data-file-pick="reveal"][data-path="/fixture/plain.png"]').waitFor();
+      await zoom.getByRole('button', { name: '閉じる' }).click();
     }
     await log.getByText('動画を再生できませんでした').waitFor();
     await videos.first().evaluate(v => { v.muted = true; return v.play(); });

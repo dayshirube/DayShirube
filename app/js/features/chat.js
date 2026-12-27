@@ -35,6 +35,7 @@ const chatTa = (i = CH.ap) => $(`.chat-input[data-pane="${i}"]`);
 const paneOfMsgs = (msgs) => CH.panes.findIndex((x) => x.msgs === msgs);
 // パックには選んだ一窓だけを表示する。裏の別ペインに届いた返事は未読にする。
 function chatVisible(i) {
+  if (typeof route !== "function") return false; // Polling can start before the deferred router loads.
   if (route() === "chat") return i === undefined || i >= 0;
   const el = document.querySelector("[data-compact-chat] .chat-main");
   return !!el && $("#view")?.dataset.route === route() && (i === undefined || i === Number(el.dataset.pane));
@@ -1040,7 +1041,7 @@ const CLAUDE_AUTH_ERROR = /authenticate|oauth|session expired|not logged|please 
 function chatOpenAIKeyFormHtml(m) {
   if (m._formHtml) return m._formHtml;
   const title = tr("OpenAI API キーの発行先");
-  const platform = `<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">${tr("OpenAI Platform で発行")}</a>`;
+  const platform = `<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">${tr("OpenAI Platform で発行")} ↗</a>`;
   if (!m.html) return `<div class="readonly-note">${I.alert}<span>${tr("発行画面を読み込めませんでした")} ${platform}</span></div>`;
   // The official picker runs in an opaque origin. Give it the single read-only
   // result already fetched by Codex, with no connection back to the chat.

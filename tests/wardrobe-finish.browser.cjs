@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 const {startPipe} = require("./pipe-fixture.cjs");
 
 if (process.platform !== "darwin") { console.log("skipped: Mac only"); process.exit(0); }
@@ -31,7 +32,7 @@ open(progress,"w").write(json.dumps({"step":"done","done":12,"total":12}))' "$@"
     }
     const port = 8993;
     pipe = await startPipe(path.join(core, "tools/tasks.py"), ["serve", String(port)], {cwd:ws, port,
-      env:{...process.env, BRIDGE_HOME:ws, DAYSHIRUBE_WARDROBE_FINISH:home, PYTHONDONTWRITEBYTECODE:"1"}});
+      env:{...ownHome(), BRIDGE_HOME:ws, DAYSHIRUBE_WARDROBE_FINISH:home, PYTHONDONTWRITEBYTECODE:"1"}});
     browser = await launch(["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]);
     const page = await browser.newPage({viewport:{width:Number(process.env.WIDTH) || 1390, height:Number(process.env.HEIGHT) || 1050}, deviceScaleFactor:pictures ? 2 : 1, locale:"ja-JP", reducedMotion:"reduce", colorScheme:process.env.SCHEME || "light"});
     const errors = [];

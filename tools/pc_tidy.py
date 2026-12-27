@@ -165,6 +165,8 @@ def check(path: str) -> dict:
     first = os.lstat(top)
     if stat.S_ISLNK(first.st_mode):
         return {"path": pc_disk.short(top), "link_to": os.readlink(top)}
+    if pc_disk.offline(first):
+        raise OSError("Cannot inspect a cloud placeholder or reparse point")
     own, links = _own_bytes(), {}
     size = back = unreadable = 0
     newest = 0.0
@@ -175,6 +177,9 @@ def check(path: str) -> dict:
         try:
             st = os.lstat(p)
         except OSError:
+            unreadable += 1
+            return
+        if pc_disk.offline(st):
             unreadable += 1
             return
         if not stat.S_ISREG(st.st_mode):
@@ -204,6 +209,15 @@ def check(path: str) -> dict:
     if stat.S_ISREG(first.st_mode):
         add(top, os.path.basename(top), True)
     for folder, dirs, files in os.walk(top, onerror=missed):
+        if os.name == "nt":
+            for name in dirs[:]:
+                try:
+                    if not pc_disk.offline(os.lstat(os.path.join(folder, name))):
+                        continue
+                except OSError:
+                    pass
+                dirs.remove(name)
+                unreadable += 1
         parts = Path(folder).relative_to(top).parts
         plain = not any(x in MADE or x == ".git" or x.endswith(".app") for x in parts)
         if plain and (".git" in dirs or ".git" in files):

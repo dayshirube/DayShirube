@@ -4,7 +4,7 @@
 
 const AUTO = { data: null, error: "", loading: false, saving: false, at: 0 };
 const AUTO_EVERY = [["daily", "毎日"], ["workdays", "営業日"], ["week", "曜日を選ぶ"], ["month", "毎月"]];
-const autoShown = () => route() === "settings" && setTab() === "auto";
+const autoShown = () => typeof route === "function" && route() === "settings" && setTab() === "auto";
 
 async function autoLoad() {
   if (!SERVED || AUTO.loading || AUTO.saving) return;
@@ -15,7 +15,7 @@ async function autoLoad() {
   const busy = document.activeElement?.closest?.(".auto-item") && !AUTO.error;   // do not redraw under an open field
   if (autoShown() && !busy && JSON.stringify([AUTO.data, AUTO.error]) !== before) render(false);
 }
-// While the page is open: often during a run, otherwise once a minute
+// While the page is open: often during a run, otherwise once a minute. On a slow PC it ticks before router.js has loaded.
 setInterval(() => {
   if (!autoShown() || document.hidden) return;
   const running = AUTO.data?.items.some((x) => x.last?.state === "running");

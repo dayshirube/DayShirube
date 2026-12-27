@@ -102,12 +102,24 @@ def _build_launcher(root: Path, package: Path, csc: Path, path_converter: str | 
                        encoding="utf-8")
     try:
         source = release.APP / "tools" / "windows_desktop"
+        metadata = csc.parents[3] / "System32" / "WinMetadata"
+        # Embed exactly the same isolated-world policy as the Mac app.
+        swift = (source.parent / "mac_desktop" / "DayShirube.swift").read_text(encoding="utf-8")
+        policy = root / "WebAssist.js"
+        script = re.search(r'let WEB_ASSIST_JS = #"""\n(.+?)\n"""#', swift, re.DOTALL)
+        if not script:
+            raise ValueError("Missing shared Web assistance script")
+        policy.write_text(script[1], encoding="utf-8")
         subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
+                        f"/resource:{winpath(policy)},WebAssist.js",
                         f"/out:{winpath(root / 'DayShirube.exe')}", f"/win32icon:{winpath(release.APP / 'app/brand/bridge.ico')}",
                         f"/win32manifest:{winpath(source / 'DayShirube.manifest')}",
                         "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.Web.Extensions.dll",
+                        "/reference:System.Security.dll", "/reference:System.Runtime.dll", "/reference:System.Runtime.InteropServices.WindowsRuntime.dll",
+                        *(f"/reference:{winpath(metadata / ('Windows.' + name + '.winmd'))}" for name in ("Security", "Foundation")),
                         *(f"/reference:{winpath(root / name)}" for name in assemblies),
-                        winpath(source / "DayShirube.cs"), winpath(source / "DesktopLifetime.cs"),
+                        winpath(source / "WindowsHello.cs"), winpath(source / "DesktopVault.cs"),
+                        winpath(source / "DayShirube.cs"), winpath(source / "DesktopLifetime.cs"), winpath(source / "WebPanels.cs"),
                         winpath(source / "StartupCover.cs"), winpath(source / "WindowsUpdate.cs"), winpath(signing)], check=True)
         subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
                         f"/out:{winpath(root / 'DayShirube.Notification.exe')}",
@@ -116,6 +128,7 @@ def _build_launcher(root: Path, package: Path, csc: Path, path_converter: str | 
                         winpath(source / "DayShirubeNotification.cs")], check=True)
     finally:
         signing.unlink()
+        (root / "WebAssist.js").unlink(missing_ok=True)
 
 
 def build(*, preview: bool = False) -> Path:

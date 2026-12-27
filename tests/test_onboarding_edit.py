@@ -119,6 +119,9 @@ class OnboardingEditTest(unittest.TestCase):
             self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["state"], "ready")
             trial.return_value = {"state": "consent_required", "consent_url": "https://cloud.example/consent"}
             self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["reason"], "consent")
+            self.assertNotIn("desktop", onboarding.cloud_ai_check(Path(self.tmp.name)))
+            paid["desktop"] = True
+            self.assertTrue(onboarding.cloud_ai_check(Path(self.tmp.name))["desktop"])
             trial.return_value = {"state": "unavailable"}
             self.assertEqual(onboarding.cloud_ai_check(Path(self.tmp.name))["state"], "error")
 

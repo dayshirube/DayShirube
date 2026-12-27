@@ -8,6 +8,7 @@ import secrets
 
 import autonomy as core
 import work_discovery as discovery
+import work_compare as compare
 import work_ideas as ideas
 import work_execution as execution
 import work_files
@@ -36,6 +37,8 @@ def selected(rule, view, day, data=None):
     group, kind = rule["project"], rule["kind"]
     if group not in groups(view["projects"]):
         return []
+    if kind == compare.KIND:
+        return compare.rows(rule, view)
     project = next(p for p in view["projects"] if p["id"] == group["id"])
     counts = Counter(t.get("id") for p in view["projects"] for t in p["tasks"])
     if kind in AUTOMATIC:
@@ -76,17 +79,21 @@ def recipe(req, view):
     from secrets_vault import redact
     project = next((p for p in groups(view["projects"]) if p == req.get("project")), None)
     kind, agent, at, brief = (req.get(k) for k in ("kind", "agent", "at", "brief"))
-    if (not project or not isinstance(kind, str) or (kind not in GOALS and kind not in AUTOMATIC)
+    if (not project or not isinstance(kind, str) or (kind not in GOALS and kind not in (*AUTOMATIC, compare.KIND))
             or (kind in AUTOMATIC and brief != "") or agent not in ("codex", "claude")
             or type(req.get("workdays")) is not bool or not isinstance(at, str)
             or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", at) or not isinstance(brief, str)
             or len(brief) > 400 or redact(brief) != brief):
         raise ValueError(core.STALE)
-    return dict(project=project, agent=agent, kind=kind, at=at, brief=brief.strip(), workdays=req["workdays"])
+    rule = dict(project=project, agent=agent, kind=kind, at=at, brief=brief.strip(), workdays=req["workdays"])
+    if kind == compare.KIND:
+        rule["sources"] = compare.check_scope(brief, req.get("sources"))
+    return rule
 
 
 def slot(rule, day):
-    return core.stamp([rule["project"]["id"], rule["kind"], rule["brief"], str(day)])
+    scope = [rule["sources"]] if rule["kind"] == compare.KIND else []
+    return core.stamp([rule["project"]["id"], rule["kind"], rule["brief"], str(day), *scope])
 
 
 def editor(path, req, view, now, paused):
@@ -98,6 +105,9 @@ def editor(path, req, view, now, paused):
     history = data.get("history", {})
 
     def valid(d):
+        if d["rule"]["kind"] == compare.KIND:
+            return (d["rule"]["project"] in groups(view["projects"]) and not compare.added(d, view)
+                    and compare.valid(d, view))
         current = selected(d["rule"], view, day)
         if d["rule"]["kind"] == "idea":
             group = d["rule"]["project"]
@@ -110,6 +120,12 @@ def editor(path, req, view, now, paused):
     if action != "read":
         if req.get("revision") != core.stamp(data):
             raise ValueError(core.STALE)
+        if action == "compare_sources":
+            group = next((p for p in groups(view["projects"]) if p == req.get("project")), None)
+            if not group:
+                raise ValueError(core.STALE)
+            return dict(files=view["documents"].choices(), decisions=bool(compare.ledger(view, group["id"])),
+                        sourceLimit=compare.MAX_SOURCES)
         if action in ("file_list", "file_preview", "review_file", "save_file", "find_sources", "check_sources", "source_results"):
             entry = history.get(req.get("id"))
             if not entry or not execution.accepted(entry) or entry["rule"]["project"] not in groups(view["projects"]):
@@ -143,8 +159,19 @@ def editor(path, req, view, now, paused):
             rule = recipe(req, view)
             rows = selected(rule, view, day, data)
             preview = core.stamp([rule, rows])
+            comparing = rule["kind"] == compare.KIND
+            if comparing:
+                if any(r["kind"] == compare.KIND for r in rules.values()):
+                    raise ValueError("記録を比べる設定は1件までです。今の設定を停止してから追加してください。")
+                unreadable = [name for name in rule["sources"] if not compare.readable(dict(rule, sources=[name]), view)]
+                if unreadable and action == "preview":
+                    return dict(unreadable=unreadable)
+                documents = compare.texts(rule, view)
             if action == "preview":
-                return dict(rows=rows, preview=preview)
+                result = dict(rows=rows, preview=preview)
+                if comparing:
+                    result.update(documents=documents, tasks=len(compare.registered(view, rule["project"])[0]))
+                return result
             if req.get("preview") != preview:
                 raise ValueError(core.STALE)
             if any(slot(r, day) == slot(rule, day) for r in rules.values()):
@@ -162,6 +189,16 @@ def editor(path, req, view, now, paused):
                 raise ValueError(core.STALE)
             history[key] = dict(drafts.pop(key), vote=vote, decided=now.isoformat(timespec="microseconds"))
             data["history"] = history
+        elif action == "compare_vote" and "compare" in drafts.get(req.get("id"), {}):
+            if req.get("vote") not in compare.VOTES:
+                raise ValueError(core.STALE)
+            data.setdefault("compared", {})[req["id"]] = dict(
+                drafts.pop(req["id"]), vote=req["vote"], decided=str(day))
+        elif action == "compare_undo" and req.get("id") in data.get("compared", {}):
+            if len(drafts) >= MAX_PENDING:
+                raise ValueError("未確認の案が4件あります。確認するまで新しい準備を待ちます。")
+            entry = data["compared"].pop(req["id"])
+            drafts[req["id"]] = {k: v for k, v in entry.items() if k not in ("vote", "decided")}
         elif action in ("execute", "cancel_execution", "read_execution") and req.get("id") in history:
             execution.change(history[req["id"]], req, groups(view["projects"]), now, paused, view.get("documents"))
         elif action == "undo_feedback" and req.get("id") in history:
@@ -200,12 +237,14 @@ def editor(path, req, view, now, paused):
             state = "pending"
         else:
             current = selected(rule, view, day, data)
-            if not current:
+            if rule["kind"] == compare.KIND and not (current and compare.readable(rule, view)):
+                state = "changed"
+            elif not current:
                 state = "empty"
             elif rule.get("last") == core.stamp(current):
                 state = "unchanged"
         jobs.append(dict(rule, state=state))
-    results = [dict(d, id=k, valid=valid(d))
+    results = [dict(d, id=k, valid=valid(d), **(compare.shown(d, view) if "compare" in d else {}))
                for k, d in reversed(list(drafts.items()))]
     executions = execution.summary(history, now)
     if action == "read" and req.get("summary") is True:
@@ -231,10 +270,13 @@ def editor(path, req, view, now, paused):
                                and ideas.title_key(entry["idea"]) not in known_titles[group["id"]])
     return dict(revision=core.stamp(data), groups=active_groups, jobs=jobs, results=results,
                 history=decisions, profiles=profiles, executions=executions,
+                compared=[dict(d, id=k) for k, d in reversed(list(data.get("compared", {}).items()))],
                 paused=paused, full=len(drafts) >= MAX_PENDING)
 
 
 def generate(job):
+    if job.rule["kind"] == compare.KIND:
+        return compare.generate(job)
     if job.rule["kind"] == "execution":
         return execution.generate(job)
     if job.rule["kind"] == "idea":
@@ -275,6 +317,11 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
             if not rows or rule.get("last") == core.stamp(rows):
                 continue
             source = dict(rows=rows, language=view["language"])
+            if rule["kind"] == compare.KIND:
+                try:
+                    source.update(compare.source(rule, view, data))
+                except (ValueError, OSError, RuntimeError):
+                    continue
             if rule["kind"] in AUTOMATIC:
                 stats = discovery.profile(data, rule["project"])
                 source.update(preferences=discovery.hints(stats, rows), feedback=core.stamp(stats))
@@ -285,7 +332,7 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
                 source["excluded"] = sorted(excluded)
             yield core.Job(slot(rule, now.date()), str(now.date()), rule, source)
 
-    def prepare(job):
+    def ask(job):
         from secrets_vault import redact
         reply = run(job)
         if not reply:
@@ -293,6 +340,15 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
         if (not isinstance(reply, str) or not reply.strip() or len(reply) > 2000
                 or redact(reply) != reply or re.search(r"https?://|[\x00-\x08\x0b\x0c\x0e-\x1f]", reply, re.I)):
             raise ValueError("Invalid draft")
+        return reply
+
+    def prepare(job):
+        if job.rule["kind"] == compare.KIND:
+            return compare.investigate(
+                job, ask, lambda: enabled() and job.rule in core.read(path)["rules"].values())
+        reply = ask(job)
+        if not reply:
+            return None
         if job.rule["kind"] == "idea":
             return {"choice": ideas.parse(reply, job)}
         if job.rule["kind"] == "discover":
@@ -300,6 +356,8 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
         return reply.strip()
 
     def publish(job, result, data, now):
+        if job.rule["kind"] == compare.KIND:
+            return compare.publish(job, result["choice"], data)
         if job.rule["kind"] == "idea":
             return ideas.publish(job, result["choice"], data)
         if job.rule["kind"] == "discover":

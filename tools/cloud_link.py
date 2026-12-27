@@ -103,7 +103,7 @@ def ask_ai(conf: dict, operation: str, prompt: str, *, request_id: str | None = 
                 detail = {}
             reason = detail.get("error") if isinstance(detail, dict) else None
             if exc.code == 403 and reason == "trial_consent_required":
-                raise RuntimeError("無料試用にはデータ送信への同意が必要です。設定の「プランと利用状況」（スマホは「設定 → マイページ → AI のデータ送信」）からご確認ください。") from None
+                raise RuntimeError("無料試用にはデータ送信への同意が必要です。設定の「プランと利用状況」（PC 接続版スマホは「設定 → アカウント → AI のデータ送信」）からご確認ください。") from None
             if exc.code == 429 and reason == "trial_expired":
                 raise RuntimeError("DayShirube AIの試用期間が終了しました。") from None
             if exc.code == 429 and reason == "quota_exceeded":
@@ -154,6 +154,22 @@ def plans(url: str) -> dict:
     return _get(norm_url(url) + "/plans")
 
 
+# Only browser navigation uses these aliases. Keep API, vault and guest history identities unchanged.
+_BROWSER_HOSTS = {
+    "bridge-dev-gateway.happydesert-a2ea0aa9.japaneast.azurecontainerapps.io": "dev.dayshirube.com",
+    "bridge-prod-gateway.calmcliff-db9080bf.japaneast.azurecontainerapps.io": "app.dayshirube.com",
+}
+
+
+def browser_url(url: str) -> str:
+    """Use the official browser origin for a known gateway, preserving the entire route."""
+    parts = urllib.parse.urlsplit(url)
+    host = parts.netloc.lower().removesuffix(":443")
+    if parts.scheme == "https" and host in _BROWSER_HOSTS:
+        return parts._replace(netloc=_BROWSER_HOSTS[host]).geturl()
+    return url
+
+
 def norm_url(url: str) -> str:
     u = urllib.parse.urlparse((url or "").strip())
     local = u.hostname in ("127.0.0.1", "localhost") and u.scheme == "http"   # 手元で入口を試すときだけ
@@ -173,7 +189,7 @@ def link_url(d: dict, *, new: bool = False) -> str:
     """ブラウザで開く URL。番号を付けておき、ブラウザでは確かめて押すだけにする（はじめての人は new=1 でアカウント作成から）。"""
     base = (d.get("verify_url") or d["url"] + "/link").split("?")[0]
     q = {"code": d["code"], **({"new": "1"} if new else {})}
-    return base + "?" + urllib.parse.urlencode(q)
+    return browser_url(base) + "?" + urllib.parse.urlencode(q)
 
 
 def start_pairing(url: str) -> dict:

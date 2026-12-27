@@ -34,7 +34,7 @@
 .chat-guide-num i { font-style: normal; }
 .chat-guide-num svg { display: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .chat-guide-step:hover:not(:disabled) .chat-guide-num { border-color: var(--accent); color: var(--accent); }
-.chat-guide-say { flex: 1; min-width: 0; padding-top: 1px; }
+.chat-guide-say { flex: 1; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
 .chat-guide-step { background-image: linear-gradient(var(--accent-soft), var(--accent-soft)); background-repeat: no-repeat;
   background-size: 0% 100%; transition: background-color .15s, background-size .45s cubic-bezier(.22, 1, .36, 1); }
 .chat-guide-steps li.is-now .chat-guide-step { background-size: 100% 100%; }

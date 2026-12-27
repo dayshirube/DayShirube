@@ -40,6 +40,22 @@ class AccountTest(unittest.TestCase):
                 "key_expires": expires or int(time.time()) + 3600}
         secrets_vault.action(self.ws / "data", {"action": "set", "name": cloud_link.SECRET, "value": json.dumps(conf)})
 
+    def test_desktop_requires_matching_registration_and_explicit_consent(self):
+        self.link()
+        row = {"current": True, "id": "a" * 32, "expires": 1900000000}
+        with patch.object(cloud_link, "_post", return_value={"devices": [{**row, "token": "ignored"}]}) as post:
+            req = {"action": "desktop", "op": "devices", "connection": "another-pc"}
+            for body in (req, {"action": "disconnect", "connection": "another-pc"},
+                         {"action": "desktop", "op": "revoke"}, {"action": "desktop", "op": "agree"}):
+                with self.assertRaises(ValueError):
+                    account.action(self.ws, body)
+            post.assert_not_called()
+            req["connection"] = account._connection(cloud_link.load(self.ws))
+            self.assertEqual(account.action(self.ws, req), {"devices": [row]})
+            post.return_value = {"devices": [{**row, "id": "b" * 32}]}
+            with self.assertRaises(ValueError):
+                account.action(self.ws, req)
+
     def test_public_plans_only_reads_prices_even_with_a_linked_account(self):
         with (patch.object(cloud_link, "load", return_value={"url": "https://linked.example", "token": "private"}),
               patch.object(cloud_link, "me") as me, patch.object(cloud_link, "ai_usage") as usage):
@@ -127,6 +143,37 @@ class AccountTest(unittest.TestCase):
         with patch.object(cloud_link, "ai_usage", return_value={}):
             self.assertEqual(account.trial_usage(self.ws), {"state": "unavailable"})
 
+    def test_browser_links_use_the_matching_public_origin_only(self):
+        for host, domain in (("bridge-dev-gateway.happydesert-a2ea0aa9", "dev.dayshirube.com"),
+                             ("bridge-prod-gateway.calmcliff-db9080bf", "app.dayshirube.com")):
+            raw = f"https://{host}.japaneast.azurecontainerapps.io"
+            web = f"https://{domain}"
+            conf = {"url": raw, "token": "fixture", "user": "fixture"}
+            me = {"plan": "set", "ai": True, "active": True, "billing": True,
+                  "allowance": {"included_microusd": 10, "included_remaining_microusd": 1,
+                                "purchased_remaining_microusd": 0, "period_end": 1900000000},
+                  "topup": {"price_jpy": 500, "credit_microusd": 1500000}}
+            pend = {"url": raw, "verify_url": raw + "/link?code=12345678", "expires": time.time()+600, "code": "12345678"}
+            with self.subTest(host=host), patch.object(cloud_link, "load", return_value=conf), \
+                    patch.object(cloud_link, "me", return_value=me) as get_me, \
+                    patch.object(remote, "get_pairing", return_value=pend), patch.object(account, "trial_open", return_value=False):
+                state = account.status(self.ws)
+                self.assertEqual(get_me.call_args.args[0]["url"], raw)
+                self.assertEqual(state["cloud_url"], web)
+                self.assertEqual(state["keys_url"], web + "/link/keys")
+                self.assertEqual(state["billing_url"], web + "/billing")
+                self.assertEqual(state["topup_url"], web + "/billing#ai-topup")
+                self.assertEqual(state["pairing"]["verify_url"], web + "/link?code=12345678")
+                self.assertEqual(cloud_link.link_url(pend, new=True), web + "/link?code=12345678&new=1")
+                self.assertEqual(remote.mobile_connection(ws=self.ws)["cloud_url"], web)
+                self.assertEqual(remote.status(self.ws)["cloud_url"], web)
+                self.assertEqual(account.cloud_url(self.ws), raw)
+                error = urllib.error.HTTPError(raw, 403, "", {}, io.BytesIO(b'{"error":"trial_consent_required"}'))
+                with patch.object(cloud_link, "ai_usage", side_effect=error):
+                    self.assertEqual(account.trial_usage(self.ws)["consent_url"], web + "/ai/trial/consent")
+            for other in (raw + ".example", raw + ":8443", "https://cloud.example", "http://localhost:8765"):
+                self.assertEqual(cloud_link.browser_url(other), other)
+
     def test_trial_consent_link_uses_connected_gateway(self):
         self.link()
         data = io.BytesIO(b'{"error":"trial_consent_required","consent_url":"https://elsewhere.example/"}')
@@ -195,6 +242,14 @@ class AccountTest(unittest.TestCase):
         (self.ws / "data" / "profile.yaml").write_text("preferences: {}\n", encoding="utf-8")
         self.assertEqual(account.cloud_url(self.ws), cloud_link.DEFAULT_URL)
 
+    def test_cloud_invitation_is_separate_from_the_plan(self):
+        self.link()
+        for flag in (True, False, None):
+            with patch.object(cloud_link, "me", return_value={"plan": "free", "cloud": False, "cloud_access": flag}):
+                state = account.status(self.ws, refresh_plan=True)
+                self.assertIs(state["cloud_access"], flag)
+                self.assertFalse(state["plan"]["cloud"])
+
     def test_linked_reads_plan_once_and_hides_key(self):
         self.link()
         me = {"email": "alice@example.com", "plan": "ai", "plan_name": "DayShirube AI", "active": True, "status": "active",
@@ -253,6 +308,12 @@ class AccountTest(unittest.TestCase):
                 self.assertEqual(got, {**balance, "purchased_next_expiry": expiry} if shown else balance)
         self.assertEqual(st["topup"], offer)
         self.assertEqual(st["topup_url"], "https://cloud.example/billing#ai-topup")
+        tag = "b" * 24
+        with patch.object(cloud_link, "me", return_value={**me, "desktop_account": 1, "account_tag": tag}):
+            data = account.action(self.ws, {"action": "refresh"})["account"]
+        self.assertEqual(data["billing_url"], "https://cloud.example/billing?account=" + tag)
+        self.assertEqual(data["topup_url"], data["billing_url"] + "#ai-topup")
+        self.assertEqual(data["close_url"], "https://cloud.example/account/delete?account=" + tag)
         for changes in ({"allowance": None}, {"allowance": {**balance, "included_remaining_microusd": -1}},
                         {"topup": {**offer, "price_jpy": True}}, {"ai": False}, {"billing": False}):
             with self.subTest(changes=changes), patch.object(cloud_link, "me", return_value={**me, **changes}):

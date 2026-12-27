@@ -1,4 +1,4 @@
-/* The AI's Web tab of one conversation: on the right when the person is there, out of sight in the Mac app when they are not.
+/* The AI's Web tab of one conversation: on the right when the person is there, out of sight in the desktop app when they are not.
  * A site cannot send native requests or name another tab. Every operation was approved on a card before it gets here. */
 "use strict";
 
@@ -20,7 +20,7 @@ const chatWebAssist = (() => {
       const finish = (result) => { pending.delete(key); clearTimeout(timer); resolve(result || null); };
       const timer = setTimeout(() => finish(null), ms);
       pending.set(key, finish);
-      try { window.webkit.messageHandlers.dsWeb.postMessage({ ...message, key }); } catch { finish(null); }
+      try { webNativeBridge.postMessage({ ...message, key }); } catch { finish(null); }
     });
   }
 
@@ -100,15 +100,26 @@ const chatWebAssist = (() => {
     W.ai = Date.now();
     const result = await ask({ op: "webAssist", id: tab.id, job, action: e.op, origin: url.origin,
       ref: e.target?.ref || 0, label: e.target?.text || "", value: e.value || "", background: behind }, 5000);
-    if (!result) return { error: "No response from the Mac browser. Check the Mac app version." };
+    if (!result) return { error: "No response from the desktop browser. Check the desktop app version." };
     return current() ? result : { error: "The Web tab changed. Ask the person to check it." };
   }
 
   async function run(e, chat, behind = false) {
-    if (typeof WEB_NATIVE === "undefined" || !WEB_NATIVE) return { error: "Web assistance requires the DayShirube Mac app." };
+    if (typeof WEB_NATIVE === "undefined" || !WEB_NATIVE) return { error: "Web assistance requires the DayShirube desktop app." };
     const url = new URL(e.url);
     if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash)
       return { error: "Invalid HTTPS address." };
+    if (e.op === "chrome-open") {
+      if (!(await ask({op:"chromeBrowseInfo"}, 1500))?.browse) return {error:"Requires DayShirube Dev for Mac."};
+      return (await ask({op:"chromeOpen", url:url.href}, 8000))?.opened
+        ? {screen:"Handed the URL to Chrome. Page contents and connection status are unknown."}
+        : {error:"Chrome launch unconfirmed. Do not retry automatically."};
+    }
+    if (e.op === "chrome-browse" || e.op === "chrome-guide") {
+      if (!(await ask({op: "chromeBrowseInfo"}, 1500))?.browse)
+        return {error: "Requires DayShirube Dev for Mac with the Browse extension."};
+      return chatChromeBrowse(e, chat);
+    }
     return e.op === "web-open" ? open(chat, url, behind) : act(chat, e, url, chat?.job);
   }
 

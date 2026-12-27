@@ -15,6 +15,7 @@ const launchChromium = require('./browser-launch.cjs');
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(origin + '/#/packs');
+    await page.mouse.move(640, 400);  // Start away from the hover-triggered sidebar.
     await page.locator('.pk-feature').waitFor();
     assert.equal(await page.locator('.pk-tabs a[aria-current="page"]').getAttribute('href'), '#/packs');
     assert.equal(await page.locator('[data-pack="learning"]').count(), 0, 'discovery does not show the enable switch');

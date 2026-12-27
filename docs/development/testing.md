@@ -42,7 +42,7 @@ node tests/guide-shot-list.test.cjs                             # 撮り方の�
 
 - `guide-shots-more` は、`tests/guide-shot-jobs.cjs` の一覧にある機能のテストを3本ずつ動かし、テストが残した画面写真を集めます。テストが失敗したら写真は差し替えません（1回だけやり直します）。
 - 機能のテストが撮らない小さな写真は `tests/guide-shots-details.browser.cjs` が見本のデータで撮ります。説明書に写真を足したら、この3つのどこかに撮り方を書きます。
-- 英語の見本データとボタン名は `tests/guide-lang.cjs` の対応表で決まります。見本に日本語の文を足したら、ここにも足します。機能のテストは日本語のボタンを押すため、そこから集める写真は英語版に載せません。
+- 英語の見本データとボタン名は `tests/guide-lang.cjs` の対応表で決まります。見本に日本語の文を足したら、ここにも足します。機能のテストの多くは日本語のボタンを押すため、英語版に使えるのは `guide-shot-jobs.cjs` に `en` を書いたテストの写真だけです。
 - `english-screens` は、規約の本文（`harness.yaml`）・テンプレートの資料名・日付の見出しを、利用者のデータとして数えません。まるごと日本語のパック（`wardrobe`）は既定で飛ばします（`SKIP` で変更）。訳したら既定から外します。旅のしおりは、見本・保存した旅・編集欄・しおりの中まで `travel-english.browser.cjs` で確かめます（`PART=samples|trips`）。英訳は `app/js/locales/en-travel.js` にあり、同じ日本語でも本体と意味が違う言葉は `TravelModel.word()` が「旅:」で始まる鍵から読みます。
 - スマホの Cloud の写真2枚（`mobile-pc-result`・`mobile-pc-files`）は、隣の `bridge-cloud`（`BRIDGE_CLOUD_REPO` で変更）のテストが撮ります。無ければ飛ばします。
 - 写真の配置が変わったら、`scene` の `at` も直します（`docs/screens.md`）。
@@ -54,19 +54,26 @@ node tests/guide-shot-list.test.cjs                             # 撮り方の�
 
 ### まとめて試す（`tests/verify.py`）
 
-変えたファイルか試験の名前を渡すと、構文の確認と、関係する単体テスト・ブラウザテストを並行に流し、**失敗だけ**を数行で出します（全文はログのファイル）。`playwright-core`・テスト用 Chromium・試験サーバーは自分で用意します。サンドボックスの中で動きます。
+変えたファイルか試験の名前を渡すと、構文の確認と、関係する単体テスト・Node の試験（`tests/*.test.cjs`）・ブラウザテストを並行に流し、**失敗だけ**を数行で出します（全文はログのファイル）。`playwright-core`・テスト用 Chromium・試験サーバーは自分で用意します。サンドボックスの中で動きます。
 
 ```bash
 python3 tests/verify.py app/js/features/chat-toc.js tools/agents.py   # 変えたファイル → 構文と、関係する試験
 python3 tests/verify.py chat-list test_agents 'memo-*'                # 名前で選ぶ
+python3 tests/verify.py '*.test.cjs'                                  # 種類で選ぶ（Node の試験だけをすべて）
 python3 tests/verify.py --changed --list                              # 未コミットの変更すべてで、何が流れるかを見る
 python3 tests/verify.py --outside                                     # サンドボックスの外で: 中では最後まで流せない試験をまとめて
 ```
 
 - 関係する試験は、名前が同じものと、そのファイルを読み込むものです。1ファイル12件までで、流さなかった試験は名前を出します。
-- 並行で落ちたブラウザテストは、1件だけでもう一度流します。2回目に通ったものは「不安定」と出します。
+- 並行で落ちた（時間切れも含む）ブラウザテストは、1件だけでもう一度流します。2回目に通ったものは「不安定」と出します。
 - 終了コード: 0 全部通った、1 失敗あり、2 確かめられなかったものがある（見つからない名前・足りない道具・ポートや端末が要るため流せない試験。名前を出します）。
 - 試験サーバーの起動の指定（`--browser-pack` など）は、試験のファイルの先頭のコメントから読みます。新しい試験で指定が要るときは、そこに書きます。
+- 待つ時間の上限は、`tests/browser-launch.cjs` がどの試験でも60秒以上にします（`setDefaultTimeout(8000)` と書いても60秒）。条件がそろえばすぐ先へ進むので、通る試験は遅くなりません。混雑で落ちないように、試験では次も守ります。
+  - 押したあとの表示は、`waitForTimeout(600)` のように決めた時間だけ待たず、`waitForFunction` か `locator.waitFor()` で条件を待ってから確かめます。
+  - `page.route` の中で `execFileSync` などを使って別のコマンドを待ちません。試験全体が止まり、押し終わった知らせも受け取れずに時間切れになります。`execFile` を `await` します。
+  - `waitForResponse` は、待ち始めてから届くまでに読み直しなどをはさむなら、`timeout` を長めに書きます。
+  - 「速いときは骨組みを出さない」のように速さで変わる動きは、かかった時間を測り、速かったときだけ確かめます。
+- 試験サーバーを起動する環境は、`tests/own-home.cjs` の `ownHome()` で作ります（`env: { ...ownHome(), BRIDGE_HOME: ws }`）。空のホームを使い、試験が終わると消します。本物のホームのままだと、自分の AI の会話履歴を全部読む間ほかの保存が待たされ、混雑時に時間切れになります。
 - 試験には普段のワークスペースを渡しません。`BRIDGE_HOME` は、実行のたびに `template/workspace` から作る使い捨ての場所です（`tests/pack-browser-server.py` も、普段のワークスペースなら起動を断ります）。
 - 試験の先頭15行のコメントに、必要なものを書けます。
 

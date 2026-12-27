@@ -6,6 +6,41 @@
 
 ## 1.12.0（2026-12-22）
 - Windows のインストーラーを、Mac 版を公開したあとの同じ版のリリースにも足せるようにしました。
+- （試作）選んだ大枠のタスクだけを、DayShirube Cloud を通して自分の PC 同士でそろえるコマンド `task-sync` を足した。始めるまで何も送らない。別々の項目の変更は両方残し、同じ項目の食い違いは選ぶまでどちらも消さない。Cloud 側ではまだ有効になっていない。
+- 直した: ボードのカードをつかんで Esc でやめたあと、マウスのボタンを離すとカードの詳細が開いてしまうことがあった
+- PC のチャットの返事に出た動画・画像・PDF などの横に「Finder で表示」と「ファイルをコピー」を出し、投稿やメールへすぐ渡せるようにしました。
+- 服の「写真で仕上げる」で、特定の計算で処理が停止するおそれがある Pillow の画像演算機能（ImageMath）を読み込まないようにした。
+- Reuse the Windows preview’s installed speech tools with the shared voice setup and keep Windows Hello available in the updated password vault.
+- Wait for the dictation test to receive the first preview before checking for duplicate requests.
+- Start pack browser tests away from the sidebar so the first click reaches the intended control.
+- Open chat web tabs in an isolated Windows WebView2 profile and support approved website assistance.
+- Prepare verified whisper.cpp binaries and manage local transcription on Windows x64.
+- Unlock the password vault with Windows Hello and fill a selected login in the Windows web panel.
+- Offer ten optional local Japanese reading voices in the Windows desktop chat.
+- Generate PowerShell commands to resume Codex and Claude conversations on Windows.
+- Retry transient directory rename failures during Windows installation and rollback.
+- Skip Windows cloud placeholders and junctions during disk inspection and reveal folders in Explorer.
+- Serialize heavy Node package scripts in Windows AI chats and lower startup priority when CPU usage is high.
+- Wait for the router before checking chat visibility during slow desktop startup.
+- 「業務の先回り」に［記録の食い違いから探す］を追加。決まったことと今の資料をAIが見比べ、まだ登録していない直し漏れを、両方の原文を付けて1日1件まで提案します。資料の書き換えとタスクの登録は自動では行いません。
+- 開発用: まとめて試す `tests/verify.py` で、Node の試験（`tests/*.test.cjs`）も流せるようにし、画面の変更に追いついていなかった試験6本を直した
+- 「毎日のトレンド」の号を、じっくり読む主役1本と短い3本の形に変えました。どの記事も、先に決めたオチで終わります。「次に追う指標」と計算の前提は、本文の横の欄に出ます。
+- 開発用: 画面の試験が PC の混雑で落ちにくいように、待つ時間の下限を共通にし、待たずに確かめていた試験を直した
+- 資料作成前の不足確認が、足りている資料でも細かい確認を求めて止まりにくいようにしました。AIの資料探しは、空白でつながった日本語の検索語を分けて探します。
+- 直した: PC が混み合っているとき、AI が画面のボタンを押して保存に時間がかかると「押しても画面が変わりませんでした」と誤って判断すること、読み込み中や画面の切り替え中に内部エラーが記録されること
+- PC の設定で、契約や招待に合わせてスマホの Cloud 接続と AI の利用枠を表示し、個人 API キーの予算は登録時だけ表示。パックの開発者プロフィールを「開発者」に移動。
+- 開発用: push の前の確認（`tools/release.py prepush`）で、Node の試験（`tests/*.test.cjs`）も流すようにした
+- 直した: マイパックで「…」のメニューを開いている間に画面が更新されると、ほかのパックのメニューまで一斉に開き、押したい項目が隠れることがあった
+- 画像の編集で、ペンの色の印が縦長につぶれていたのを、ほかの画面と同じ丸に直した。使い方の写真を今の画面に撮り直した
+- チャットの案内で長いフォルダ名やURLが枠からはみ出さないようにし、狭い画面でも左右に余白を残しました。
+- **パックの小窓の入力欄をそろえた**: 候補つきの欄に、カレンダーの絵と三角が重なって出ていたのを、下向きの矢印にしました。説明が付いた欄の隣が下へずれるのと、スマホで1つだけ余った欄が半分の幅になるのも直しました。
+- PC版でプラン比較と利用状況をまとめ、接続中のPCと無料試用の送信内容を設定内で確認できるようにしました。支払い画面から戻ると契約や残量を再確認し、反映待ちの重複操作を防ぎます。
+- クラウド運用室の「リソース」の一覧で、列が見出しとずれて日時が次の行に出ていたのを直しました。折りたたみを開いたときの矢印の向きも直しました。
+- Mac開発版でChromeのページ上に押す場所を順番に示せるようにしました。閲覧とパスワードの拡張には開発版との接続状態が出ます。
+- Mac開発版でChromeを開き、選んだタブで検索と閲覧を任せられます。保管庫に接続用PIN、生成したパスワードの確定待ち、控えの書き出し後の変更表示を追加しました。
+- Chrome を開く・案内する・検索する操作の承認カードを、中国語・韓国語・スペイン語など8言語でも表示できるようにした
+- PC・スマホの「マイページ」を「アカウント管理」に整理し、パック作者の名前と画像を本人の表示から分離。公式 Cloud のブラウザ用リンクは環境ごとの独自ドメインで開きます。
+- 接続中のPCと無料試用のデータ送信を確認するダイアログに、共通の閉じるボタンを使うようにしました。
 - パックの通信先（`network:`）に、ホストだけでなく「/」で終わるパスも書けるようにした（例: `https://raw.githubusercontent.com/<所有者>/<リポジトリ>/`）。共用のホストでも、そのパスの下だけに通信を絞れる
 - 試験の作業コピー: 前からあった失敗を見分けるコピーを、Mac 以外では `cp -R` で作るようにした（`-c` は Mac の cp だけにあり、Linux・Windows ではコピーできずに印が付かなかった）
 - 承認カード: 作業フォルダが一時フォルダの下にあるとき、その中のファイルを「一時ファイル」とまとめず、名前で出すようにした

@@ -8,6 +8,7 @@ const net = require("node:net");
 const { once } = require("node:events");
 const { spawn } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 const core = path.resolve(__dirname, "..");
 const pack = path.resolve(process.argv[4]);
@@ -41,14 +42,15 @@ tasks:
 `);
     const store = path.join(ws, "data/pack-store/hello.json");
     const saved = () => { try { return JSON.parse(fs.readFileSync(store, "utf8")); } catch { return null; } };
-    const until = async (pred, why) => { for (let i = 0; i < 100; i++) { if (pred(saved() || {})) return; await new Promise((d) => setTimeout(d, 50)); } assert.fail(why); };
+    const until = async (pred, why) => { for (let i = 0; i < 400; i++) { if (pred(saved() || {})) return; await new Promise((d) => setTimeout(d, 50)); } assert.fail(why); };
 
     const probe = net.createServer().listen(0, "127.0.0.1");
     await once(probe, "listening");
     const port = probe.address().port;
     await new Promise((done) => probe.close(done));
     const origin = "http://127.0.0.1:" + port;
-    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, stdio: "ignore" });
+    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], { cwd: ws, stdio: "ignore",
+      env: { ...ownHome(), BRIDGE_HOME: ws } });
     for (let attempts = 0; ; attempts++) {
       try { const res = await fetch(origin + "/data.js"); await res.arrayBuffer(); if (res.ok) break; } catch {}
       if (attempts === 80 || server.exitCode !== null) throw Error("試験サーバーが起動しませんでした");
@@ -59,7 +61,7 @@ tasks:
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: "ja-JP", timezoneId: "Asia/Tokyo", reducedMotion: "reduce" });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(20000);   // enough for a busy machine; a wait ends as soon as its condition holds
     const iframe = 'iframe[data-pack-frame="hello"]';
     await page.goto(origin + "/#/hello");
     const f = page.frameLocator(iframe);

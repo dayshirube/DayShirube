@@ -7,6 +7,7 @@ const net = require("node:net");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 const core = path.resolve(__dirname, "..");
 const pack = path.resolve(process.argv[4]);
@@ -80,7 +81,7 @@ async function run() {
     await new Promise(resolve => portProbe.close(resolve));
     const origin = "http://127.0.0.1:" + port;
     server = spawn("python3", [path.join(__dirname, "pack-browser-server.py"), "serve", String(port)], {
-      cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, stdio: "ignore",
+      cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, stdio: "ignore",
     });
     browser = await launch();
     const page = await browser.newPage({ viewport: { width: 1440, height: 1020 }, reducedMotion: "reduce", locale: "ja-JP" });

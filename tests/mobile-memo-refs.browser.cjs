@@ -8,7 +8,8 @@ const startFixture = require('./mobile-fixture.cjs');
 
 let fixture;
 (async () => {
-  if (!process.argv[4]) fixture = await startFixture({ people: [{ name: '田中さん', aliases: ['Tanaka'], team: '開発', relation: '同僚', circles: ['work'] }] });
+  // Notes and people are features of the pack "basics": without it neither reaches the phone.
+  if (!process.argv[4]) fixture = await startFixture({ officialPacks: ['basics'], people: [{ name: '田中さん', aliases: ['Tanaka'], team: '開発', relation: '同僚', circles: ['work'] }] });
   const base = process.argv[4] || fixture.origin;
   const browser = await launchChromium();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });

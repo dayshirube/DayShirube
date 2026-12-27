@@ -15,9 +15,6 @@ import types
 STEPS = 12          # 30 is the default of FASHN: no visible difference in our comparison, at more than twice the time
 ASPECT = 2 / 3      # the model works on 576 x 864
 
-os.environ.setdefault("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "1.0")   # fail instead of pushing the Mac into swap
-os.environ.setdefault("PYTORCH_MPS_LOW_WATERMARK_RATIO", "0.8")
-
 
 def load_code(home: Path):
     """Import FASHN without two packages: its human parser (non-commercial terms) and matplotlib (one color function)."""
@@ -116,8 +113,17 @@ def run(home: Path, job_path: Path, progress_path: Path, out: Path) -> None:
     show(count, step="done")
 
 
-if __name__ == "__main__":
-    if sys.argv[1] == "--check":
-        check(Path(sys.argv[2]))
+def main(args):
+    # CVE-2026-137940: block unused ImageMath and its native extension before any third-party imports.
+    sys.modules["PIL.ImageMath"] = None
+    sys.modules["PIL._imagingmath"] = None
+    os.environ.setdefault("PYTORCH_MPS_HIGH_WATERMARK_RATIO", "1.0")   # fail instead of pushing the Mac into swap
+    os.environ.setdefault("PYTORCH_MPS_LOW_WATERMARK_RATIO", "0.8")
+    if args[0] == "--check":
+        check(Path(args[1]))
     else:
-        run(*(Path(p) for p in sys.argv[1:5]))
+        run(*(Path(p) for p in args[:4]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -68,6 +68,12 @@ with tempfile.TemporaryDirectory() as directory:
                                    "# 新商品デモのアンケート\n\n1. 感想は？\n", encoding="utf-8")
 
     (docs / "counts.md").write_text("People invited: 12")
+    # Records that disagree. Their wording must not match the source searches of the other tests.
+    (docs / "decided.md").write_text("# Decided on May 1\nReplies close on May 8" if english else
+                                     "# 5月1日の決定\n返信の締切は5月8日", encoding="utf-8")
+    (docs / "request.md").write_text("# Letter (in use)\nPlease reply by May 10" if english else
+                                     "# お願いの手紙（使用中）\n5月10日までに返信してください", encoding="utf-8")
+    (docs / "long.md").write_text("a" * 16001)
     import work_office
     (docs / "survey.xlsx").write_bytes(work_office.create(".xlsx", "Topic\tRating\nDemo\t4"))
 
@@ -130,6 +136,19 @@ with tempfile.TemporaryDirectory() as directory:
                                           "新商品デモのアンケート\n\n1. 最も印象に残った点は何ですか？\n2. 試してみたい機能はありますか？\n3. もっと説明がほしかった点を教えてください。",
                                    remaining="Send the survey to attendees and collect their replies." if english else
                                              "参加者にアンケートを配布し、回答を集めてください。"))
+        if job.rule["kind"] == "compare":
+            records = job.source["sources"]
+            if "finding" in job.source:
+                assert any("実演" in t["title"] or "demo" in t["title"] for t in job.source["tasks"])
+                return json.dumps(dict(verdict="new", task=None, reason=
+                    "The notes are final and the letter is in use. No registered task covers this change." if english else
+                    "決定メモは確定した記録で、手紙は使用中です。同じ修正のタスクはありません。"))
+            return json.dumps(dict(
+                settled=dict(source=1, quote=records[0]["text"].splitlines()[-1]),
+                stale=dict(source=2, quote=records[1]["text"].splitlines()[-1]),
+                title="Change the reply date to May 8" if english else "手紙の締切を5月8日に直す",
+                why="The notes say May 8, the letter says May 10. Late answers would miss the report." if english else
+                    "決定メモは5月8日、手紙は5月10日です。このままだと集計に間に合わない回答が出ます。"))
         if job.rule["kind"] == "idea":
             return json.dumps(dict(pick=1, kind="checklist",
                                    title="Collect feedback after the demo" if english else "実演後の感想を集める",

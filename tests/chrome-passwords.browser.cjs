@@ -17,7 +17,7 @@ const origin = "https://login.example.test";
 const login = '<form method="post"><input type="email" autocomplete="username"><input type="password" autocomplete="current-password"></form>';
 const create = '<form method="post"><input type="password" autocomplete="current-password" value="old"><input type="password" autocomplete="new-password"><input type="password" aria-label="確認"></form>';
 (async () => {
-  let server, context;
+  let server, context, popupChecked = false;
   try {
     assert.ok(process.argv[3].includes("Google Chrome for Testing.app/"));
     cpSync(path.join(root, "chrome/passwords"), extension, {recursive:true});
@@ -25,7 +25,7 @@ const create = '<form method="post"><input type="password" autocomplete="current
     const labels = new Set();
     for (const locale of ["en","ja","zh-CN","zh-TW","ko","vi","es","pt-BR","de","fr"]) {
       const copy = vm.runInNewContext(source + "\nwords", {chrome:{i18n:{getUILanguage:()=>locale}}});
-      assert.equal(Object.keys(copy).length, 25);
+      assert.equal(Object.keys(copy).length, 26);
       assert.ok(Object.values(copy).every(label => typeof label === "string" && label.trim()));
       labels.add(copy.open);
     }
@@ -120,6 +120,17 @@ const create = '<form method="post"><input type="password" autocomplete="current
       }
       const text = (await command("Runtime.evaluate",{expression:"document.body.innerText"})).result.value;
       assert.ok(text.includes(origin) && !text.includes("private"));
+      if (action === "fill" && !popupChecked) {
+        const state = await command("Runtime.evaluate",{awaitPromise:true,expression:`(async()=>{
+          for(let n=0;n<30;n++){
+            const state=document.querySelector("#connection")?.dataset.state;
+            if(state)return state;
+            await new Promise(r=>setTimeout(r,100));
+          }
+        })()`});
+        assert.equal(state.result.value,"connected");
+        popupChecked = true;
+      }
       if (action === "fill" && process.argv[4]) writeFileSync(process.argv[4],Buffer.from((await command("Page.captureScreenshot")).data,"base64"));
       if (action === "suggest") {
         assert.equal((await command("Runtime.evaluate",{expression:"document.querySelector('#suggest').offsetWidth > 0 && document.querySelector('#suggest').checked"})).result.value, !expected);
@@ -481,6 +492,7 @@ const create = '<form method="post"><input type="password" autocomplete="current
     await usePopup("reopen", false, true, false, "offline");
     assert.deepEqual(await values(),["",""]);
     assert.equal(await status(), await worker.evaluate(() => words.offline));
+    assert.equal(popupChecked,true);
     console.log("Chrome fixture passed: inline key, opt-in sign-in prompt, save, dismissal, submit, exclusions, opt-out, login, generation, autosave receipts, direct save, replacement, navigation, tab change, typing, offline");
   } finally {
     await context?.close();

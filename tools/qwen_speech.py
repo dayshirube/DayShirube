@@ -1,4 +1,4 @@
-"""Local Japanese speech for the desktop chat. No download or cloud fallback."""
+"""Local Japanese speech for desktop chat. Windows setup requires an explicit request."""
 from __future__ import annotations
 
 import atexit
@@ -172,6 +172,18 @@ def handle(handler):
         req = json.loads(handler.rfile.read(size))
         if not isinstance(req, dict):
             raise ValueError
+        windows = sys.platform == "win32"
+        if windows:
+            import windows_speech
+            if req.get("action") == "status":
+                return handler._json(200, windows_speech.status())
+            if req.get("action") == "prepare":
+                return handler._json(200, windows_speech.prepare())
+            if req.get("action") == "warmup":
+                return handler._json(200, {"started": windows_speech.warmup()})
+            voice = req.get("voice", "F1")
+            if voice not in windows_speech.VOICES or req.get("profile") is not None:
+                raise ValueError
         if req.get("action") == "status":
             result = {"ready": available()}
             if req.get("profiles"):
@@ -193,7 +205,7 @@ def handle(handler):
             raise ValueError
     except ValueError:
         return handler._json(400, {"error": "Invalid speech request"})
-    if not available():
+    if not (windows_speech.ready() if windows else available()):
         return handler._json(503, {"error": "Local voice unavailable"})
     handler.send_response(200)
     handler.send_header("Content-Type", "application/x-ndjson")
@@ -205,7 +217,10 @@ def handle(handler):
         request = {"text": text, "rate": rate}
         if profile:
             request.update(profile=profile, fast=req.get("fast", True))
-        _stream(request, handler.connection, handler.wfile.write)
+        if windows:
+            windows_speech.stream({**request, "voice": voice}, handler.wfile.write)
+        else:
+            _stream(request, handler.connection, handler.wfile.write)
     except OSError:
         # The client treats a missing completion record as a failed synthesis.
         return

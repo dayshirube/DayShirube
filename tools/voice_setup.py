@@ -59,6 +59,11 @@ def _exe(name: str) -> str:
 
 def cli() -> str | None:
     """whisper-cli: on the PATH, in Homebrew's folders (serve can have a short PATH), or the build kept here."""
+    if platform.system() == "Windows":
+        from windows_cli import find_executable
+        # Keep the preview's existing installation usable after upgrading.
+        legacy = HOME / "whisper-cpp-1.9.2-x64"
+        return find_executable(("whisper-cli.exe", "whisper-cpp.exe"), tool_dir(), legacy, HOME, HOME / "bin")
     for name in ("whisper-cli", "whisper-cpp"):
         if p := shutil.which(name):
             return p

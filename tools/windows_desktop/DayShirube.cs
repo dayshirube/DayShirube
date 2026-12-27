@@ -125,7 +125,6 @@ internal sealed partial class DayShirube : Form
             ShowCover(environment);
             await view.EnsureCoreWebView2Async(environment);
             var browser = view.CoreWebView2;
-            browser.Settings.IsWebMessageEnabled = false;
             browser.Settings.AreHostObjectsAllowed = false;
             Uri url = await StartServer();
             if (closing || IsDisposed)
@@ -156,6 +155,7 @@ internal sealed partial class DayShirube : Form
                 }
             };
 
+            await EnableWebPanels(environment, browser, url.Port);
             browser.Navigate(url.AbsoluteUri);
             StartUpdateChecks(url);
         }
@@ -255,6 +255,7 @@ internal sealed partial class DayShirube : Form
         if (args.CloseReason == CloseReason.UserClosing && !exitRequested)
         {
             SaveWindow();
+            LockVault();
             Hide();
             return;
         }

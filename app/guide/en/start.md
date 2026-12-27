@@ -65,6 +65,18 @@ Open the task title on Today to see the assistant’s reasoning, draft and sourc
 
 Use **Open** in the history to copy an accepted draft. **Undo decision** returns it to pending drafts. **Reset preferences** keeps your history and drafts and starts learning again with your next decision.
 
+### Find documents that no longer match a decision
+
+AI can check whether a document you hand out still shows an old date or price. In **Prepare work ahead**, choose **Add**, then **Find records that disagree**. Write what should be true. Choose 2 to 5 records in total: what was decided and the documents in use now. You can also include the decisions recorded for the project.
+
+![Choosing the records to compare](images/work-compare-pick.png)
+
+**Preview tasks** shows the text AI will receive. After you choose **Allow AI prep**, it checks once a day after the chosen time and uses at most two subscription requests. When nothing disagrees, it waits until a record changes.
+
+![A decision next to the record that says otherwise](images/work-compare.png)
+
+At most one finding appears on Today. Compare both quotes and choose **Add task** if a correction is needed. DayShirube does not edit the document. **Already handled**, **Not needed this time** and **This is wrong** hide the mismatch until the text changes. Take a choice back under **Reviewed mismatches** in the list.
+
 ### Get new task suggestions based on your preferences
 
 In **Preferences and history**, choose **New task suggestions**. Pick an assistant and time, preview what will be shared and allow preparation. This uses your subscription allowance separately from existing settings.

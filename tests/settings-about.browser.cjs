@@ -31,11 +31,12 @@ const launchChromium = require('./browser-launch.cjs');
 
     // Under the sidebar: the person, not the version. Without a name it falls back to the account label.
     const me = page.locator('#updated .foot-me');
-    const paintMe = (name, author) => page.evaluate(([n, a]) => { ME.name = n; D.developer_profile = { author: a }; renderChrome(); }, [name, author]);
+    const paintMe = (name, author) => page.evaluate(([n, a]) => { ME.name = n; D.developer_profile = { author: a, author_icon: 'data:image/png;base64,AAAA' }; renderChrome(); }, [name, author]);
     await paintMe('', '');
     assert.equal((await me.innerText()).trim(), 'アカウント');
     await paintMe('', 'Dev <b>');
-    assert.match(await me.locator('.foot-name').innerText(), /^Dev <b>$/);
+    assert.equal(await me.locator('.foot-name').innerText(), 'アカウント');
+    assert.equal(await me.locator('.foot-avatar img').count(), 0);
     await paintMe('田中 一郎', 'Dev');
     assert.equal(await me.locator('.foot-name').innerText(), '田中 一郎');
     assert.equal(await me.locator('.foot-avatar').innerText(), '田');
@@ -73,6 +74,15 @@ const launchChromium = require('./browser-launch.cjs');
     }
     assert.equal(popups, 0);
 
+    // Read-only links use the viewer. A page requiring a separate window waits for an explicit click.
+    await about.evaluate(el => {
+      el.insertAdjacentHTML("beforeend", '<a data-read-page href="https://dayshirube.com/test.pdf" target="_blank">PDF</a>');
+    });
+    await about.locator("[data-read-page]").click();
+    await page.locator("#drawer .chat-web-unavailable a[data-chat-web-window]").waitFor();
+    assert.equal(popups, 0);
+    await page.locator('#drawer [data-doc-close]').click();
+    await page.locator('#drawer:not(.open)').waitFor({ state: 'attached' });
     await about.locator('[data-about-licenses]').click();
     await page.locator('#drawer.open .licenses-pre').waitFor();
     await page.keyboard.press('Escape');

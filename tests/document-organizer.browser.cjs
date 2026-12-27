@@ -7,13 +7,14 @@ const path = require("node:path");
 const { once } = require("node:events");
 const { spawn, execFileSync } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 const core = path.resolve(__dirname, "..");
 
 async function run() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "organizer-"));
   const ws = path.join(tmp, "workspace"), files = path.join(tmp, "guides");
   const cli = (args, value) => JSON.parse(execFileSync("python3", [path.join(core, "tools/tasks.py"), "organize-docs", ...args], {
-    cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, input: value && JSON.stringify(value), encoding: "utf8",
+    cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, input: value && JSON.stringify(value), encoding: "utf8",
   }));
   let server, browser;
   try {
@@ -52,7 +53,7 @@ async function run() {
     await new Promise(resolve => probe.close(resolve));
     const origin = "http://127.0.0.1:" + port;
     server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], {
-      cwd: ws, env: { ...process.env, BRIDGE_HOME: ws, BRIDGE_AUTORELOAD: "0" }, stdio: "ignore",
+      cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, stdio: "ignore",
     });
     for (let i = 0; ; i++) {
       if (server.exitCode !== null || i > 140) throw Error("試験サーバーの起動に失敗しました");

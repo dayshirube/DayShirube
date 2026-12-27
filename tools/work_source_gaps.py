@@ -14,6 +14,12 @@ Return only JSON {"gaps":[{"need":"short description of a missing source or fact
 """
 
 RULES = """Return up to 3 distinct material gaps, most important first. Return empty gaps if sufficient.
+Every gap pauses the person's work. Report one only when the deliverable cannot be written at all,
+or its central figure or claim would have to be invented. Empty gaps is the usual answer when the
+sources contain the figures and facts the goal asks for. Take dated records and stated values at face
+value: never ask to confirm, verify or define something already written, and never ask for refinements
+such as tax treatment, collection method, exact period or whether counts are unique. The writer can
+note such an uncertainty in one line instead.
 Compare the goal and note with all sources. Do not require generic supporting material or
 ask for actual results for a blank template. Do not assert that a file exists or does not
 exist. Do not invent names, paths, facts or dates. Do not repeat sensitive values, include

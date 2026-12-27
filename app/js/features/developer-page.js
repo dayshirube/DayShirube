@@ -35,7 +35,7 @@ const developerLinkLabel = (url) => url.replace(/^https:\/\/(www\.)?/, "").repla
 
 function developerPageHtml(dev, items, local, self) {
   const links = (dev.links || []).filter((u) => /^https:\/\//.test(u))
-    .map((u) => `<a class="pk-action" href="${esc(u)}" target="_blank" rel="noopener">${I.link}${esc(developerLinkLabel(u))}</a>`).join("");
+    .map((u) => `<a class="pk-action" href="${esc(u)}" data-read-page target="_blank" rel="noopener">${I.link}${esc(developerLinkLabel(u))}</a>`).join("");
   // ページの中のカードには作者を出さない（同じ人なので）
   const cards = items.map((item) => packCard({
     item: { ...item, hideDeveloper: true }, icon: item.id, kind: "catalog",

@@ -61,10 +61,10 @@ const launch = require("./browser-launch.cjs");
     await tap("newFile");
     if(ext){
       await dlg.locator("[name=format]").selectOption(ext);
-      await dlg.locator("[name=path]").fill("Survey");
+      await dlg.locator("[name=path]").fill("Results");   // the sample survey.xlsx is the same file on a disk that ignores case
       if(process.env.FORMAT_SHOT)await dlg.screenshot({path:process.env.FORMAT_SHOT});
       await tap("checkFile");
-      await dlg.getByText("data/docs/Survey."+ext).waitFor();
+      await dlg.getByText("data/docs/Results."+ext).waitFor();
       await tap("execute");
       await tap("reloadRun");
       await tap("reviewFile");

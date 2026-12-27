@@ -8,7 +8,7 @@
 
 const WEBLIB = { bookmarks: [], history: [], loaded: false, tab: "bookmarks", q: "", sites: null, passwords: null };
 const webLibSent = new Map();   // url -> title already recorded (avoid posting the same visit again)
-const webLibNative = () => typeof WEB_NATIVE !== "undefined" && WEB_NATIVE;
+const webLibNative = () => typeof WEB_NATIVE !== "undefined" && WEB_NATIVE && !!window.webkit?.messageHandlers?.dsWeb;
 const webLibHost = (u) => { try { return new URL(u).host; } catch { return ""; } };
 const webLibMarked = (u) => WEBLIB.bookmarks.some((b) => b.url === u);
 
@@ -156,7 +156,9 @@ function webLibRefresh() {
 }
 
 function webPasswordButton(creation) {
-  if (creation?.token && typeof PasswordVault !== "undefined" && PasswordVault.state.exists) {
+  const hasVault = typeof PasswordVault !== "undefined" && PasswordVault.state.exists;
+  if (window.dayShirubeWeb && !hasVault) return "";
+  if (creation?.token && hasVault) {
     const label = esc(tr("パスワードを作成"));
     return `<button type="button" class="btn sm pw-create" data-web-pw="${esc(creation.token)}" aria-label="${label}" title="${label}">${I.key}<span>${esc(tr("生成"))}</span></button>`;
   }
@@ -170,6 +172,8 @@ if (webLibNative() && window.DayShirubeHost) {
   DayShirubeHost.webPwSaved = (host) => { toast(tr("{0} のパスワードを保存しました", { 0: host })); if (WEBLIB.tab === "passwords") webLibPost2({ op: "passwords" }); };
   DayShirubeHost.webPwNone = (host) => toast(host ? tr("{0} の保存したパスワードはありません", { 0: host }) : tr("このページでは入力できません"), "ok",
     { label: tr("パスワードアプリを開く"), icon: I.key, run: () => webLibPost2({ op: "openPasswords" }) });
+}
+if (webLibNative() || window.dayShirubeWeb) {
   // The key button in the Web bar
   document.addEventListener("click", (e) => {
     const b = e.target instanceof Element && e.target.closest("[data-web-pw]"); const v = b && b.closest('.chp-view[data-chp="web"]');

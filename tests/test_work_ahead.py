@@ -954,6 +954,11 @@ class WorkAhead(TestCase):
                 search.terms_from(json.dumps(raw))
         documents = tasks.work_ahead_snapshot(self.now)["documents"]
         self.assertEqual(search.match(documents, {"契約":"契約"})["matches"], [])
+        # Two Japanese keywords joined by a space are two terms. An English phrase stays whole.
+        joined = search.terms_from('{"terms":["返品 問い合わせ","purchase order"]}')
+        self.assertEqual(list(joined.values()), ["返品", "問い合わせ", "purchase order"])
+        self.assertEqual(len(search.terms_from(json.dumps(dict(terms=[f"語{i}あ 句{i}い" for i in range(10)])))),
+                         search.MAX_TERMS)
         terms = search.terms_from('{"terms":["商品","在庫"]}')
         self.assertEqual(len(search.match(documents, terms)["matches"]), 5)
         with patch.object(search, "MAX_DOCS", 2):

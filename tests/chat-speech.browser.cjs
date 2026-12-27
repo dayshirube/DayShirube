@@ -150,6 +150,23 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await panel.locator("[data-iro-fast]").isChecked(),false);
     await panel.locator("select").selectOption("");
     assert.equal(await panel.getByRole("slider").inputValue(),"1.12");
+    // Optional Windows voices require an explicit download and survive reopening the settings.
+    let prepared = false;
+    await page.route("**/api/voice/speech", route => {
+      if (route.request().postDataJSON().action === "prepare") prepared = true;
+      return route.fulfill({json:{engine:"supertonic",voices:["F1","M2"],ready:prepared}});
+    });
+    await page.reload();
+    await last.waitFor();
+    await page.locator("[data-ct-voice]").last().click();
+    await panel.locator("[data-win-speech]").waitFor();
+    assert.equal(prepared, false);
+    await panel.locator("[data-win-speech]").click();
+    await panel.locator("select").selectOption("supertonic:M2");
+    assert.equal(await panel.locator("option[value^='supertonic:']").count(),2);
+    await panel.getByRole("button",{name:"閉じる"}).click();
+    await page.locator("[data-ct-voice]").last().click();
+    assert.equal(await panel.locator("select").inputValue(),"supertonic:M2");
     assert.deepEqual(errors,[]);
     console.log("chat-speech ok");
   } finally { await browser.close(); }

@@ -13,6 +13,8 @@ const launchChromium = require("./browser-launch.cjs");
     page.on("pageerror", error => errors.push(error.message));
     let remote = { remote: true, remote_cloud: true, cloud_ready: true, cloud_connected: true,
       cloud_url: "https://cloud.example/", devices: [], pair_expires: null, approve: null };
+    const account = { linked: true, plan: { cloud: true } };
+    await page.route("**/api/account", r => r.fulfill({ json: account }));
     await page.route("**/api/remote", r => {
       if (r.request().method() === "GET") return r.fulfill({ json: remote });
       const body = r.request().postDataJSON();

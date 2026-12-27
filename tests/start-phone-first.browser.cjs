@@ -54,7 +54,7 @@ const launch = require('./browser-launch.cjs');
       await page.locator('[data-start-path="own"]').getByText('契約している AI を使う', { exact:true }).waitFor();
       await page.locator('[data-start-path="dayshirube"]').getByText('有料プラン', { exact:true }).waitFor();
       assert.equal(await phone.innerText(), 'スマホで使っているアカウントをつなぐ');
-      if (usable) await page.locator('[data-start-path="dayshirube"]').screenshot({ path: (process.argv[5] || '/tmp') + '/start-phone-first-link.png' });
+      if (usable) await page.locator('[data-start-path="dayshirube"]').screenshot({ path: (process.argv[5] || require('node:os').tmpdir()) + '/start-phone-first-link.png' });
       // The sign-in page opens without a plan: linking alone, no checkout.
       const [win] = await Promise.all([page.waitForEvent('popup'), phone.click()]);
       await win.waitForURL(gateway + '/link?code=12345678');
@@ -74,7 +74,7 @@ const launch = require('./browser-launch.cjs');
       assert.equal(await page.locator('[data-start-ai-phone]').count(), 0, 'linked: the link is gone');
       assert.equal(await page.locator('[data-start-go=next]').isDisabled(), false);
       assert.deepEqual(actions, ['connect', 'poll']);
-      if (ready) await page.screenshot({ path: (process.argv[5] || '/tmp') + '/start-phone-first.png' });
+      if (ready) await page.screenshot({ path: (process.argv[5] || require('node:os').tmpdir()) + '/start-phone-first.png' });
     }
     await run(true);
     await run(false);

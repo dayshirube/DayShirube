@@ -51,6 +51,9 @@ async function run() {
     const workRoot = path.join(os.tmpdir(), "dayshirube-sample"), work = path.join(workRoot, "projects", "web");   // 作業フォルダはワークスペースの外に（資料の画面にパスの末尾が出る）
     fs.rmSync(workRoot, { recursive: true, force: true });
     sample(ws, work);
+    // The welcome of a new pack would cover the first screens.
+    const profile = path.join(ws, "data/profile.yaml");
+    fs.writeFileSync(profile, fs.readFileSync(profile, "utf8").replace("pack_welcome: true", "pack_welcome: false"));
     // 本人の AI の会話（~/.claude・~/.codex）を写さないよう、サーバーは空のホームで動かす
     const home = path.join(ws, ".shot-home"); fs.mkdirSync(home);
     const PYTHONUSERBASE = execFileSync("python3", ["-c", "import site; print(site.getuserbase())"], { encoding: "utf8" }).trim();   // the packages live in the real home
@@ -81,6 +84,9 @@ async function run() {
       await page.goto(origin + "/" + hash);
       await page.locator(ready).first().waitFor({ state: "attached" });
       if (act) await act();
+      // A busy machine draws the text of a note and the pictures of the packs late.
+      if (name === "memo") await page.locator(".ProseMirror h2:visible").first().waitFor();
+      await page.waitForFunction(() => [...document.images].every(i => { const r = i.getBoundingClientRect(); return !r.width || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || i.complete; }));
       await page.mouse.move(page.viewportSize().width - 24, page.viewportSize().height / 2);   // a spot that opens no sidebar, top bar, tooltip or right-edge panel
       await page.waitForTimeout(600);
       await (crop ? page.locator(crop) : page).screenshot({ path: path.join(out, name + ".png") });
@@ -141,7 +147,7 @@ async function run() {
     await useBasics(true);
     await page.reload();
     // [写真の名前, 画面の URL]
-    for (const [name, hash] of [["today", "today"], ["week", "week"], ["board", "board"], ["people", "people"], ["memo", "memo"], ["retro", "retro"],
+    for (const [name, hash] of [["today", "today"], ["week", "week"], ["board", "board"], ["memo", "memo"], ["retro", "retro"],
       ["docs", "docs"], ["launcher", "launcher"], ["packs", "packs"], ["settings", "settings?tab=look"], ["start", "start?step=welcome"], ["agent", "claude?tab=usage"]]) {
       if (name === "packs") await useBasics(false);
       await shot(name, "#/" + hash, `#view[data-route="${hash.split("?")[0]}"] > *`, acts[name], name === "start" ? ".start-wizard" : undefined);

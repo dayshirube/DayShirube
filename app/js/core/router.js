@@ -86,7 +86,9 @@ function detailKey(d) {
   if (d.dataset.detailKey) return d.dataset.detailKey;
   const session = d.closest("[data-chat-bot-requests]")?.dataset.chatBotRequests;
   const request = d.dataset.botRequestId || d.dataset.requestBatch;
-  return session && request ? `request:${session}:${request}` : d.querySelector("summary")?.textContent;
+  if (session && request) return `request:${session}:${request}`;
+  const summary = d.querySelector("summary");
+  return summary?.textContent.trim() || summary?.getAttribute("aria-label");   // a "…" menu has only an icon: without its name, one open menu opened them all
 }
 // 日本語入力の変換中に描き直すと入力欄が作り直されて変換が途切れる。静かな描き直しは変換が終わるまで待つ
 const IME = { on: false, wait: false };
@@ -184,8 +186,9 @@ function render(animate = true, opts = {}) {
 
 function startScreenTransition(paint) {
   const transition = document.startViewTransition(paint);
-  // A quick second action may supersede the animation before it starts.
-  transition.ready.catch((error) => { if (error.name !== "AbortError") throw error; });
+  // Only the animation is skipped: a quick second action supersedes it, a busy PC does not draw in time, or the window is
+  // hidden. The screen is painted all the same. An error of paint itself still shows.
+  transition.ready.catch((error) => { if (!["AbortError", "TimeoutError", "InvalidStateError"].includes(error.name)) throw error; });
   return transition;
 }
 
@@ -259,10 +262,9 @@ setInterval(() => {
 document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("[data-mode-toggle]")) toggleEdit(); });
 // The person using the app, under the sidebar: their icon and name (Settings > General > Profile). Opens the account settings.
 function footMe() {
-  const p = D.developer_profile || {}, icon = typeof p.author_icon === "string" && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.author_icon) ? p.author_icon : "";
-  const own = ME.name || p.author, name = own || tr("アカウント");
+  const own = ME.name, name = own || tr("アカウント");
   return `<a class="foot-me" href="#/settings?tab=account" title="${esc(own ? `${own} · ${tr("アカウント")}` : name)}">
-    <span class="foot-avatar" aria-hidden="true">${icon ? `<img alt="" src="${esc(icon)}">` : own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
+    <span class="foot-avatar" aria-hidden="true">${own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
 }
 // A security update stays visible here after its card is closed, and a known vulnerability in a Git working copy.
 // The rest of the version details live in Settings.

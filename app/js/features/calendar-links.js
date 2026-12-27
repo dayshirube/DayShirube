@@ -21,7 +21,7 @@ function calendarDetailPaint(detail, keep = false) {
     <div class="eyebrow">${tr("Google カレンダー")}</div>
     <h2 class="d-title">${esc(event.title)}</h2>
     <p class="sub">${esc(mdw(pd(day)))}　${esc(when)}</p>
-    ${event.link ? `<a class="inline-link" href="${esc(event.link)}" target="_blank" rel="noopener noreferrer">${tr("Google カレンダーで開く")}</a>` : ""}
+    ${event.link ? `<a class="inline-link" href="${esc(event.link)}" target="_blank" rel="noopener noreferrer">${tr("Google カレンダーで開く")} ↗</a>` : ""}
     <div class="d-sec"><h4>${tr("{0}関連するノート・資料", { 0: I.file })}</h4>
       ${error ? `<p class="sub" role="alert">${esc(error)}</p>` : ""}
       ${rows ? `<ul class="gcal-links">${rows}</ul>` : links ? `<p class="sub">${tr("紐づけはありません")}</p>` : error ? "" : loadingShape("lines")}

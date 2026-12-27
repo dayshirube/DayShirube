@@ -237,6 +237,8 @@ def check() -> int:
 def next_id(project_id: str) -> str:
     for p in load_projects():
         if p.get("id") == project_id:
+            if shared := task_sync_next_id(project_id):
+                return shared
             nums = [int(str(t["id"]).split("-")[-1]) for t in p["tasks"]
                     if str(t.get("id", "")).split("-")[-1].isdigit()]
             return f"{p['prefix']}-{max(nums, default=0) + 1}"

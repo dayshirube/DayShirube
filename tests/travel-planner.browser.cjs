@@ -9,6 +9,7 @@ const {spawn} = require('node:child_process');
 const {tmpdir} = require('node:os');
 const {join} = require('node:path');
 const launchChromium = require('./browser-launch.cjs');
+const { ownHome } = require('./own-home.cjs');
 
 (async () => {
   const photos = process.argv[4];
@@ -29,7 +30,7 @@ const launchChromium = require('./browser-launch.cjs');
     await new Promise(resolve => probe.close(resolve));
     const origin = 'http://127.0.0.1:' + port;
     server = spawn('python3', [join(core, 'tools/tasks.py'), 'serve', String(port)], {
-      cwd: workspace, env: {...process.env, BRIDGE_HOME: workspace, BRIDGE_AUTORELOAD: '0'}, stdio: 'ignore',
+      cwd: workspace, env: {...ownHome(), BRIDGE_HOME: workspace}, stdio: 'ignore',
     });
     for (let attempt = 0; ; attempt++) {
       if (server.exitCode !== null || attempt > 160) throw Error('試験サーバーを起動できませんでした');

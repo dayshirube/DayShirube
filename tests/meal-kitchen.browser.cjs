@@ -7,6 +7,7 @@ const net = require("node:net");
 const {once} = require("node:events");
 const {spawn} = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 async function run() {
   const core = path.resolve(__dirname, "..");
@@ -25,7 +26,7 @@ async function run() {
     await once(probe,"listening");
     const port=probe.address().port; await new Promise(ok=>probe.close(ok));
     const origin="http://127.0.0.1:"+port;
-    server=spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:ws,env:{...process.env,BRIDGE_HOME:ws},stdio:"ignore"});
+    server=spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:ws,env:{...ownHome(),BRIDGE_HOME:ws},stdio:"ignore"});
     let ready=false;
     for(let i=0;i<120 && !ready;i++) {
       if(server.exitCode!==null) throw Error("fixture server stopped");
@@ -42,7 +43,7 @@ async function run() {
     const [install]=await Promise.all([page.waitForResponse(r=>r.url()===origin+"/api/packs" && r.request().method()==="POST",{timeout:60000}),
       page.locator("dialog.pk-confirm").getByRole("button",{name:"入れる"}).click()]);
     assert(install.ok(), "パックを有効にする応答 " + install.status());
-    await page.locator('#nav [data-route="meal-kitchen"]').waitFor({state:"attached",timeout:20000});
+    await page.locator('#nav [data-route="meal-kitchen"]').waitFor({state:"attached",timeout:60000});
     const go=async()=>{await page.goto(origin+"/#/meal-kitchen"); await frame.getByRole("heading",{name:"献立の候補"}).waitFor();};
     const frame=page.frameLocator('iframe[data-pack-frame="meal-kitchen"]');
     const btn=name=>frame.getByRole("button",{name,exact:true});

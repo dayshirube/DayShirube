@@ -43,6 +43,11 @@ const shot = (color, title) => `<svg xmlns="http://www.w3.org/2000/svg" width="9
       return route.fulfill({ json: { frames } });
     });
     const origin = process.argv[4] || "http://127.0.0.1:8976";
+    // Exercise the first polling check before the deferred router has loaded.
+    await page.route(url => url.pathname === "/js/features/chat-watch.js", async route => {
+      const response = await route.fetch();
+      await route.fulfill({response, body: (await response.text()) + "\nwindow.earlyChatVisible = chatVisible();"});
+    });
     await page.goto(origin + "/#/chat", { waitUntil: "commit" });
 
     // The real server: nothing for an unknown reply, and only frames of its own folder
@@ -52,6 +57,7 @@ const shot = (color, title) => `<svg xmlns="http://www.w3.org/2000/svg" width="9
 
     const open = page.locator(".chat-status [data-chat-watch]");
     await open.waitFor();
+    assert.equal(await page.evaluate(() => window.earlyChatVisible), false);
     assert.match(await page.locator(".chat-status").innerText(), /Tart を操作中/);
     assert.match(await page.locator(".chat-browser-activity").innerText(), /Tart (を操作中|の操作)\s*ログイン画面を確認中/);
     await open.click();

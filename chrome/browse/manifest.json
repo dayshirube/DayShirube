@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "DayShirube Dev · Browse",
+  "version": "0.2.0",
+  "minimum_chrome_version": "106",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAunypqoj75zft6EK0epPTpsdtZO5J4tjyIxSUa3t07FPKQ9TZ/YEDm/GAhOlhh8P6j4W/xUe/Tl/GzGRHkgLaNpsfNo6+MzUxWZZK1vfZdIEG3rMPdCtEAoho/HPG+tbO4SEak93mezFcI2mZrQ8xP83AkSc2uh/cYHDA/Mte8WJZePf+LAcCbfJXnl2Jzev+ohA3RgkygbVWIEufrUw+e0gjEYEVrp/XAOswE/FOaRej1Rf7+20lPntLAVimasl4Q9AdpklhS7Jkrvs23vgf3RVjkEz1rL3+gxHIJ5JpiSySlMmNcN2eQJHi4Su1JgRSw2kjtD+NwQ61Ynnnum6gKwIDAQAB",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "nativeMessaging"
+  ],
+  "action": {
+    "default_title": "DayShirube · 検索とクリック",
+    "default_popup": "popup.html"
+  }
+}

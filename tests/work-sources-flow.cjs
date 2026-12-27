@@ -37,7 +37,7 @@ module.exports=async ({page,dlg,tap,calls,errors})=>{
     assert.equal(await dlg.locator(".ahead-sources details[open]").count(),2);
     assert.match(await dlg.innerText(),/2026/);
     if(process.env.SOURCE_SHOT){
-      await dlg.locator(".ahead-sources").evaluate(node=>node.scrollIntoView({block:"center"}));
+      await dlg.locator(".ahead-sources:not([data-source-gaps])").evaluate(node=>node.scrollIntoView({block:"center"}));
       await dlg.screenshot({path:process.env.SOURCE_SHOT});
     }
   }

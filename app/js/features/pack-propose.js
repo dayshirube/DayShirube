@@ -12,7 +12,7 @@ function packProposeAction(p) {
 function packProposeGithub(gh) {
   if (gh.login) return `<p class="pk-propose-gh ok">${I.check}<span>${tr("GitHub: @{0} で申請します", { 0: esc(gh.login) })}</span></p>`;
   const cmd = "gh auth login --web";
-  const install = gh.gh ? "" : `<a class="btn sm" href="https://cli.github.com/" target="_blank" rel="noopener">${tr("GitHub CLI を入れる")}</a>`;
+  const install = gh.gh ? "" : `<a class="btn sm" href="https://cli.github.com/" data-read-page target="_blank" rel="noopener">${tr("GitHub CLI を入れる")}</a>`;
   return `<div class="pk-propose-gh">${I.alert}<span>${tr(gh.gh ? "GitHub にログインしてから、もう一度開いてください。ターミナルで次を実行します。" : "GitHub CLI（gh）を入れ、ターミナルで次を実行してログインしてから、もう一度開いてください。")}</span>
     ${install}<code>${esc(cmd)}</code>${iconBtn(I.copy, tr("コピー"), `data-copy="${esc(cmd)}"`)}</div>`;
 }
@@ -74,7 +74,7 @@ function packProposeHtml(c) {
   const row = (label, value) => `<tr><th>${esc(tr(label))}</th><td>${value}</td></tr>`;
   const list = (xs) => xs.length ? xs.map((x) => `<code>${esc(x)}</code>`).join(" ") : esc(tr("なし"));
   const last = c.last ? `<p class="pk-propose-last">${I.check}<span>${tr("申請済み（v{0}・#{1}）", { 0: esc(c.last.version), 1: c.last.number })}</span>
-    <a class="btn sm" href="${esc(c.last.url)}" target="_blank" rel="noopener">${tr("GitHub で見る")}</a></p>` : "";
+    <a class="btn sm" href="${esc(c.last.url)}" target="_blank" rel="noopener">${tr("GitHub で見る")} ↗</a></p>` : "";
   const blocks = c.problems.length ? `<div class="pk-propose-block"><b>${tr("このままでは申請できません")}</b>
     <ul>${c.problems.map((x) => `<li>${esc(x)}</li>`).join("")}</ul><button type="button" class="btn sm" data-pk-propose-fix>${I.spark}${tr("AI に直してもらう")}</button></div>` : "";
   const notes = [...c.findings.map((f) => `${f.path}${f.line ? ":" + f.line : ""} ${f.why}`), ...c.unchecked.filter((x) => !c.previews?.[x]).map((x) => tr("自動で点検できなかったファイル: {0}", { 0: x }))];
@@ -122,7 +122,7 @@ async function packProposeSend(dialog) {
     dialog.querySelector("form").innerHTML = `<header class="ask-head"><h3>${tr(proposal.reused ? "申請は届いています" : "申請しました")}</h3></header>
       <p class="ask-hint">${tr("審査が終わると「みんなのパック」に載ります。やりとりは GitHub の申請のページに届きます。")}</p>
       <p class="pk-propose-last">${I.check}<span>${tr("v{0}・#{1}", { 0: esc(proposal.version), 1: proposal.number })}</span>
-        <a class="btn sm primary" href="${esc(proposal.url)}" target="_blank" rel="noopener">${tr("GitHub で見る")}</a></p>
+        <a class="btn sm primary" href="${esc(proposal.url)}" target="_blank" rel="noopener">${tr("GitHub で見る")} ↗</a></p>
       ${askActions(null, { cancel: tr("閉じる") })}`;
   } catch (ex) {
     send.disabled = false; send.classList.remove("busy");

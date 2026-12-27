@@ -7,10 +7,15 @@ HOST = "com.dayshirube.dev.passwords"
 CALLER = "chrome-extension://aedhahkimjhjkceglmncbiolejgkcidb/"
 
 
-def register(executable: Path, user_data: Path, *, remove=False):
-    target = user_data / "NativeMessagingHosts" / (HOST + ".json")
-    manifest = {"name": HOST, "description": "DayShirube Dev passwords", "type": "stdio",
-                "path": str(executable.resolve()), "allowed_origins": [CALLER]}
+BROWSE_HOST = "com.dayshirube.dev.browse"
+BROWSE_CALLER = "chrome-extension://pmkehihgphpakenlnifpdmldcihmnjel/"
+
+
+def register(executable: Path, user_data: Path, *, remove=False, browse=False):
+    host, origin = (BROWSE_HOST, BROWSE_CALLER) if browse else (HOST, CALLER)
+    target = user_data / "NativeMessagingHosts" / (host + ".json")
+    manifest = {"name": host, "description": "DayShirube Dev " + host.split(".")[-1], "type": "stdio",
+                "path": str(executable.resolve()), "allowed_origins": [origin]}
     if target.is_symlink() or (target.exists() and json.loads(target.read_text()) != manifest):
         raise SystemExit("Another registration exists. Left it untouched.")
     if remove:

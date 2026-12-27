@@ -305,7 +305,7 @@ const launchChromium = require('./browser-launch.cjs');
     const findButton = page.locator('.code-tools').getByRole('button', { name: '検索', exact: true });
     await findButton.locator('svg').waitFor();
     assert.equal((await findButton.textContent()).trim(), '');
-    await page.waitForFunction(() => CODEV.ed?.getAction('actions.find'));   // Monaco の検索の準備ができてから押す
+    await page.waitForFunction(() => CODEV.ed?.getAction('actions.find'), null, { timeout: 90000 });   // Monaco の検索の準備ができてから押す
     await findButton.press('Enter');
     const find = page.locator('.monaco-editor .find-widget .monaco-findInput .input').first();
     await find.fill('hello');

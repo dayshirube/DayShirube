@@ -30,7 +30,11 @@ async function check(mobile, scheme) {
       }
       await page.setViewportSize({ width: 360, height: 780 });
       await el("[data-tab=more]").tap();
-      const open = () => el("[data-edit-tabs]").tap();
+      // The sheet slides up as it opens. A position measured before it stops belongs to another row by the time of the touch.
+      const open = async () => {
+        await el("[data-edit-tabs]").tap();
+        await el(".m-sheet").evaluate(sheet => Promise.all(sheet.getAnimations().map(a => a.finished)));
+      };
       await open();
       await shot("tabs", ".m-nav-rows");
       const order = () => page.locator(".m-nav-rows [data-choice]").evaluateAll(rows => rows.slice(0, 5).map(row => row.dataset.choice));

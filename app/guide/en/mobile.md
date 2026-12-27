@@ -19,6 +19,8 @@ Use today’s schedule, tasks, notes, documents and chat while you’re out. You
 
 Scan the QR code on your PC with your phone.
 
+Opening your PC through Cloud requires a plan that includes Cloud or an invitation. **Compare plans** shows your options. If you have an invitation and see **Use Cloud with an invitation**, expand it.
+
 1. On your PC, open Mobile in [Settings](#/settings?tab=remote) and turn on **Enable remote access**. To use Cloud, also turn on **Connect through DayShirube Cloud**. If the PC key has expired or is invalid, select **Open account** to reconnect the PC.
 2. Press **Add device** and scan the QR code with your phone’s camera. If there’s no QR code, type the 8-digit code.
 3. On your phone, press **Register**.
@@ -127,15 +129,19 @@ When connected to your PC, open More → Settings. In the phone-only version, op
 - **See your plan**: it opens in a browser. You can’t view or buy plans in the iPhone app.
 - **Export or delete data** (phone-only version): choose from **Data on this phone**.
 - **See what is sent to AI** (phone-only version): **How AI handles data** shows where it goes and how long it’s kept.
-- **Sign out or close your account**: use the account section. Before closing your account, check what is deleted and what stays.
+- **Sign out or close your account**: check the signed-in email under **Manage account**. Before closing your account, check what is deleted and what stays.
 
 ![Settings on a phone](images/mobile-settings.png)
 
-## Change your name and picture
+## Manage account
 
-Use **My account** in Settings. It’s kept in Cloud, so your PC and phone show the same.
+On your PC, open [Settings → Account](#/settings?tab=account) to see **Linked PCs**. Unlinking this PC keeps your subscription active. Confirm the target in your browser before unlinking another PC or closing your account. Closing your account ends your subscription immediately.
 
-What you publish as a pack author is set separately, under **Developer profile** on your PC.
+Open [Settings → Plan and usage](#/settings?tab=usage) to compare prices and check your subscription and remaining allowance. Complete payment or cancellation in your browser. If changes are still pending when you return, wait a moment and select **Check again**. Select **Stop checking** if you abandoned the process.
+
+On your phone, open **Manage account** in Settings. Signing out keeps your PC linked.
+
+What you publish as a pack author is set separately, under **Developer profile** in [Settings → Developer](#/settings?tab=developer) on your PC.
 
 ## Add notes from other apps
 

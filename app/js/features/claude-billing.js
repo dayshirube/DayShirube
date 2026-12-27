@@ -47,7 +47,7 @@ const claudeBilling = (() => {
     return `<section class="panel reveal cl-lim" style="--i:0" data-claude-cost><div class="panel-head"><h2>${I.clock}${tr("{0} の代金（目安）", { 0: "Claude" })}</h2>
         ${limits.payg_since ? loginBtn() : ""}</div>
       <p>${costs(limits)}</p>${limits.payg_since ? `<p class="sub">${since(limits)}</p>` : ""}
-      <p class="sub">${tr("DayShirube のチャットの分です。実際の請求は {0} で確かめてください。", { 0: '<a href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer">Claude Console</a>' })}</p></section>`;
+      <p class="sub">${tr("DayShirube のチャットの分です。実際の請求は {0} で確かめてください。", { 0: '<a href="https://platform.claude.com/" target="_blank" rel="noopener noreferrer">Claude Console ↗</a>' })}</p></section>`;
   }
   function paint() {
     for (const box of document.querySelectorAll("[data-claude-billing]")) {

@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import threading
@@ -83,6 +84,12 @@ def _file_kb(st: os.stat_result) -> float:
     return st.st_size / 1024 if blocks is None else blocks / 2
 
 
+def offline(st: os.stat_result) -> bool:
+    # Avoid enumerating junctions or hydrating cloud placeholders, even deep inside a batch.
+    attrs = getattr(st, "st_file_attributes", 0)
+    return bool(attrs & (stat.FILE_ATTRIBUTE_REPARSE_POINT | stat.FILE_ATTRIBUTE_OFFLINE | 0x40000 | 0x400000))
+
+
 def _walk(path: str, depth: int, sizes: dict[str, float], dev: int) -> tuple[float, int]:
     """Sizes without `du` (Windows). Returns the size in KB and the number of unreadable places."""
     total, denied = 0.0, 0
@@ -93,6 +100,8 @@ def _walk(path: str, depth: int, sizes: dict[str, float], dev: int) -> tuple[flo
                     if e.is_symlink() or getattr(e, "is_junction", lambda: False)():
                         continue
                     st = e.stat(follow_symlinks=False)
+                    if offline(st):
+                        continue
                     if e.is_dir(follow_symlinks=False):
                         size, missed = _walk(e.path, depth - 1, sizes, dev)
                         total, denied = total + size, denied + missed
@@ -127,7 +136,11 @@ def measure(starts: list[Path], progress=lambda done, total: None) -> dict:
     children: dict[str, list[str]] = {}
     units: list[str] = []
     denied, skipped = 0, []
-    skip = {str(Path.home() / s) for s in SKIP}
+    skip = {os.path.normcase(str(Path.home() / s)) for s in SKIP}
+
+    if os.name == "nt":
+        skip.update(os.path.normcase(os.path.normpath(os.environ[key]))
+                    for key in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial") if os.environ.get(key))
 
     def split(path: str, level: int, dev: int) -> None:
         nonlocal denied
@@ -141,10 +154,10 @@ def measure(starts: list[Path], progress=lambda done, total: None) -> dict:
             try:
                 if e.is_symlink() or getattr(e, "is_junction", lambda: False)():
                     continue
-                if e.path in skip:
+                st = e.stat(follow_symlinks=False)
+                if os.path.normcase(e.path) in skip or offline(st):
                     skipped.append(e.path)
                     continue
-                st = e.stat(follow_symlinks=False)
                 if not e.is_dir(follow_symlinks=False):
                     loose[path] += _file_kb(st)
                     continue
@@ -160,7 +173,11 @@ def measure(starts: list[Path], progress=lambda done, total: None) -> dict:
                 units.append(e.path)
 
     for s in starts:
-        split(str(s), SPLIT if s == Path.home() else 1, os.stat(s).st_dev)
+        info = os.lstat(s)
+        if offline(info):
+            skipped.append(str(s))
+            continue
+        split(str(s), SPLIT if s == Path.home() else 1, info.st_dev)
     use_du = os.name != "nt" and shutil.which("du")
     batches = [units[i:i + BATCH] for i in range(0, len(units), BATCH)]
 
@@ -378,6 +395,9 @@ class Disk:
                 subprocess.run(["/usr/bin/open", "-R", path], check=True, timeout=10)   # -R: show it, never launch an .app
             except subprocess.SubprocessError as ex:
                 raise OSError("Could not open the folder") from ex
+        elif os.name == "nt":
+            from windows_host import EXPLORER
+            subprocess.Popen([EXPLORER, "/select,", path])
         else:
             import open_file
             open_file.open_with_app(Path(path))

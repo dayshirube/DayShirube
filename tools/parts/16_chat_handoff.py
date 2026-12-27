@@ -157,16 +157,22 @@ def chat_codex_resume_command(sid: str | None) -> str:
         executable = agent.workspace_bin(ROOT) if agent else None
         if not executable:
             raise ValueError("Codex コマンドが見つかりません")
-        command = ["env"]
+        unset = []
         state = None
         options = []
         if isinstance(agent, codex_accounts.ManagedCodex):
-            command += ["-u", "CODEX_API_KEY", "-u", "OPENAI_API_KEY", f"CODEX_HOME={agent.home}"]
+            unset = ["CODEX_API_KEY", "OPENAI_API_KEY"]
+            home = agent.home
             state = agent.state_dir()
             options = codex_accounts.AUTH_FILE
         else:
-            command.append(f"CODEX_HOME={codex_stats.codex_home()}")
-        command += [f"BRIDGE_HOME={ROOT}", executable, *codex_connection.sqlite_args(executable, state), *options, "resume", native]
+            home = codex_stats.codex_home()
+        env = {"CODEX_HOME": str(home), "BRIDGE_HOME": str(ROOT)}
+        args = [*codex_connection.sqlite_args(executable, state), *options, "resume", native]
+        if sys.platform == "win32":
+            import windows_cli
+            return windows_cli.resume_command(cwd, executable, args, env, unset)
+        command = ["env", *(arg for key in unset for arg in ("-u", key)), *(f"{k}={v}" for k, v in env.items()), executable, *args]
         return f"cd {shlex.quote(str(cwd))} && {shlex.join(command)}"
 
 

@@ -241,7 +241,7 @@ def cloud_ai_check(ws: Path) -> dict:
         if trial["state"] == "unavailable":
             return {"state": "error"}
         if trial["state"] == "consent_required":
-            return {"state": "setup", "reason": "consent", "consent_url": trial["consent_url"]}
+            return {"state": "setup", "reason": "consent", "consent_url": trial["consent_url"], **({"desktop": True} if info.get("desktop") else {})}
         if trial["state"] == "ready" and trial.get("remaining_pct", 0) > 0:
             return {"state": "ready"}
         return {"state": "setup", "reason": "link" if trial["state"] in ("unlinked", "key_invalid") else "plan"}

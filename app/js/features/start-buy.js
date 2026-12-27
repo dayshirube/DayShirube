@@ -16,7 +16,15 @@ function startWish() {
 }
 const setStartWish = (patch) => localStorage.setItem(startWishKey(), JSON.stringify({ ...startWish(), ...patch }));
 // "paid" | "invite" | "later"
-const startBuyChoice = () => localStorage.getItem(startBuyKey());
+function startBuyChoice() {
+  const choice = localStorage.getItem(startBuyKey());
+  if (choice === "later") return choice;
+  const a = ACCT.data;
+  if (!a?.linked || a.key_invalid || ACCT.error) return null;
+  if (a.connection && localStorage.getItem(startBuyKey() + ":connection") !== a.connection) return null;
+  if (choice === "paid" && !startBuyCovered(a)) return null;
+  return choice;
+}
 // The cheapest plan on sale that covers the wish (the catalog may sell "plus" instead of "ai").
 const START_BUY_FITS = { ai: ["ai", "set", "plus"], cloud: ["cloud", "set", "plus"], set: ["set", "plus"] };
 function startBuyPlan(w = startWish()) {
@@ -27,7 +35,7 @@ function startBuyPlan(w = startWish()) {
 const startBuyDone = () => !startBuyPlan() || !!startBuyChoice();
 const startBuyCovered = (a = ACCT.data) => {
   const w = startWish(), p = a?.plan || {};
-  return !!a?.linked && !a.key_invalid && !!startBuyPlan() && (!w.ai || p.ai === true) && (!w.cloud || p.cloud === true);
+  return !!a?.linked && !ACCT.error && !a.key_invalid && !!startBuyPlan() && (!w.ai || p.ai === true) && (!w.cloud || p.cloud === true);
 };
 
 // A wish toggle used by the AI and phone steps.
@@ -72,7 +80,7 @@ function startBuyBody() {
   if (choice === "paid" || choice === "invite" || startBuyCovered()) {
     const ai = START_AI.connections.get("bridge-ai") || {};
     const consent = ai.phase === "setup" && ai.info?.reason === "consent" && ai.info.consent_url
-      ? `<a class="btn sm" href="${esc(ai.info.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>` : "";
+      ? trialConsentControl(ai.info) : "";
     step = `<div class="start-buy-done" role="status"><span class="start-phone-check" aria-hidden="true">${I.check}</span>
       <strong>${tr(choice === "invite" ? "招待で進みます" : "ご利用の準備ができました")}</strong>${planGotHtml()}
       ${choice !== "invite" && startBuyPhoneNext() ? `<p>${tr(w.cloud ? "続けて、スマホを登録します。" : "Cloud 機能も使えます。スマホはあとで「設定 → スマホ」からも登録できます。")}</p>` : ""}${consent}</div>`;
@@ -86,12 +94,15 @@ function startBuyBody() {
       <div class="start-account-acts">
         <button type="button" class="btn sm acct-quiet" data-start-buy="link-existing" ${ACCT.busy ? "disabled" : ""}>${tr("アカウントをお持ちの方")}</button>
         <button type="button" class="btn sm acct-quiet" data-start-buy="link-invite" ${ACCT.busy ? "disabled" : ""}>${tr("招待を受けた方")}</button></div>`;
+  } else if (ACCT.error || a.warning || !a.plan) {
+    step = `<p class="sub" role="status">${tr("プランを確認できません")}</p>
+      <button type="button" class="btn sm" data-start-buy="check" ${ACCT.busy ? "disabled" : ""}>${tr("再確認")}</button>`;
   } else if (!a.billing) {
     step = `<p class="sub">${tr("現在、新規のお申し込みは受け付けていません。招待を受けた方は［招待で進む］を押してください。")}</p>`;
   } else if (START_BUY.opened) {
     step = `<p class="start-buy-lead" role="status">${startSpinner()} ${tr("ブラウザで申し込んだら、この画面に戻ってください。自動で確認します。")}</p>
       <div class="start-account-acts">
-        <button type="button" class="btn sm" data-start-buy="checkout">${tr("開き直す")}${I.arrow || ""}</button>
+        <button type="button" class="btn sm" data-start-buy="stop" ${ACCT.busy ? "disabled" : ""}>${tr("確認を終了")}</button>
         <button type="button" class="btn sm" data-start-buy="check" ${ACCT.busy ? "disabled" : ""}>${tr("申し込みを確認する")}</button></div>`;
   } else {
     const change = a.plan?.active ? `<p class="sub">${tr("［プラン変更・予約確認］で次回更新日からの変更を予約できます。")}</p>` : "";
@@ -117,11 +128,12 @@ function startBuyActions() {
   const button = (act, label, primary = false) =>
     `<button type="button" class="btn${primary ? " primary" : ""}" data-start-buy="${act}" ${ACCT.busy ? "disabled" : ""}>${tr(label)}${act === "checkout" ? I.arrow || "" : ""}</button>`;
   return back + button("later", "あとで申し込む") + (linked ? button("invite", "招待で進む") : "")
-    + (linked && a.billing && !START_BUY.opened ? button("checkout", "申し込む", true) : "");
+    + (linked && a.billing && a.plan && !a.warning && !ACCT.error && !START_BUY.opened ? button("checkout", "申し込む", true) : "");
 }
 
 // Record the result and connect DayShirube AI when it was picked.
 function startBuyFinish(choice) {
+  localStorage.setItem(startBuyKey() + ":connection", ACCT.data?.connection || "");
   localStorage.setItem(startBuyKey(), choice);
   START_BUY.opened = false;
   if (startWish().ai && choice !== "later") checkStartAgent("bridge-ai").then(() => render(false));
@@ -130,8 +142,9 @@ function startBuyFinish(choice) {
 
 async function startBuyRecheck() {
   if (ACCT.busy) return;
-  await accountPost({ action: "refresh" });
-  if (startBuyCovered()) startBuyFinish("paid");
+  const owner = accountIdentity(ACCT.data);
+  const fresh = await accountPost({ action: "refresh" });
+  if (fresh && owner === accountIdentity(ACCT.data) && startBuyCovered()) startBuyFinish("paid");
 }
 
 document.addEventListener("click", (e) => {
@@ -140,17 +153,19 @@ document.addEventListener("click", (e) => {
     const id = wish.dataset.startWish;
     setStartWish({ [id]: !startWish()[id] });
     localStorage.removeItem(startBuyKey());
+    localStorage.removeItem(startBuyKey() + ":connection");
     render(false);
     return;
   }
   const act = e.target.closest("[data-start-buy]")?.dataset.startBuy;
   if (!act) return;
   if (act.startsWith("link-")) { startBuyLink(act); return; }
+  if (act === "stop") { START_BUY.opened = false; render(false); return; }
   if (act === "checkout") {
+    if (START_BUY.opened || ACCT.busy || !ACCT.data?.billing_url || ACCT.error) return;
     const win = window.open("", "_blank");
     START_BUY.opened = true;
-    const url = ACCT.data?.billing_url;
-    accountOpen(url && `${url}?plan=${encodeURIComponent(startBuyPlan())}`, win);
+    accountOpen(accountBillingUrl(ACCT.data, startBuyPlan()), win);
     render(false);
   } else if (act === "check") startBuyRecheck();
   else if (act === "invite") startBuyFinish("invite");

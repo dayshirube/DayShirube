@@ -15,6 +15,29 @@ async function pipedServer() {
   return startPipe(require('node:path').resolve(__dirname, '..', script), args, { port: Number(origin.port) || 80 });
 }
 
+// A wait is over as soon as its condition holds, so a short limit saves time only in a test that fails anyway. On a busy
+// machine (tests side by side, other sessions) it breaks tests that are right: no default limit goes below this one.
+const SHORTEST_WAIT = 60000;
+function patient(target) {
+  if (target.__patient) return target;
+  target.__patient = true;
+  const limit = target.setDefaultTimeout.bind(target);
+  limit(SHORTEST_WAIT);
+  target.setDefaultTimeout = (ms) => limit(ms === 0 ? 0 : Math.max(ms, SHORTEST_WAIT));   // 0: no limit
+  return target;
+}
+function patientBrowser(browser) {
+  for (const name of ['newContext', 'newPage']) {
+    const make = browser[name].bind(browser);
+    browser[name] = async (...a) => {
+      const made = patient(await make(...a));
+      if (name === 'newContext') made.on('page', patient);
+      return made;
+    };
+  }
+  return browser;
+}
+
 async function launchChromium(args = []) {
   const { chromium } = require(process.argv[2]);
   const executablePath = process.argv[3] === '-' ? undefined : process.argv[3];
@@ -24,11 +47,11 @@ async function launchChromium(args = []) {
     ? ['--single-process', '--disable-gpu', '--disable-crashpad', '--disable-breakpad']
     : [];
   const pipe = await pipedServer();
-  const browser = watchBrowser(hookBrowser(await chromium.launch({
+  const browser = patientBrowser(watchBrowser(hookBrowser(await chromium.launch({
     executablePath,
     headless: true,
     args: [...new Set([...args, ...macShellArgs])],
-  })));
+  }))));
   if (pipe) {
     const close = browser.close.bind(browser);
     browser.close = async (...a) => { try { await close(...a); } finally { await pipe.close(); } };

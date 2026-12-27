@@ -28,10 +28,23 @@ class VerifyTest(unittest.TestCase):
     def test_a_changed_test_is_run_itself(self):
         self.assertEqual(self.names("tests/chat-list.browser.cjs")[1], ["chat-list.browser.cjs"])
 
+    def test_the_scripts_that_retake_the_guide_photos_are_never_run(self):
+        for word in ("tests/guide-shots.browser.cjs", "guide-shots-more"):
+            _, tests, notes, unknown = verify.resolve([word])
+            self.assertEqual((tests, unknown), ([], []))
+            self.assertTrue(any("retake the photos" in n for n in notes))
+
     def test_tests_are_found_by_every_form_of_their_name(self):
         for word in ("autoreload", "test_autoreload", "tests.test_autoreload", "tests/test_autoreload.py"):
             self.assertIn("test_autoreload.py", self.names(word)[1], word)
         self.assertGreater(len(self.names("chat-l*")[1]), 0)
+
+    def test_node_tests_are_found_by_name_by_kind_and_by_the_file_they_load(self):
+        for word in ("chat-handoff", "chat-handoff.test.cjs", "tests/chat-handoff.test.cjs"):
+            self.assertEqual(self.names(word)[1], ["chat-handoff.test.cjs"], word)
+        self.assertEqual(self.names("*.test.cjs")[1], sorted(p.name for p in TESTS.glob("*.test.cjs")))
+        self.assertIn("chat-handoff.test.cjs", self.names("app/js/features/chat.js")[1])
+        self.assertIn("code-viewer.test.cjs", self.names("app/js/features/code-viewer.js")[1])
 
     def test_unknown_words_and_files_elsewhere_are_reported(self):
         self.assertEqual(self.names("no-such-thing")[3], ["no-such-thing"])

@@ -37,6 +37,7 @@ const catalog = {
       page.on('pageerror', (e) => errors.push(e.message));
       await page.route('**/api/pack-catalog*', (route) => route.fulfill({ json: catalog }));
       await page.goto(origin + '/#/packs');
+      await page.mouse.move(640, 400);  // Start away from the hover-triggered sidebar.
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
       const name = page.locator('.pk-card[data-pk-doc="focus-log"] [data-pk-dev]');
       await name.waitFor();

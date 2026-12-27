@@ -197,7 +197,9 @@
         if (!filled.has(field)) filled.set(field, { name: fieldName(field).replace(/\s*\*$/, ""), from });
       } else return { error: "知らない操作です" };
       await wait(450);
-      const after = outline();
+      let after = outline();
+      // A press that saves first shows its result only after the answer, which takes longer on a busy PC
+      for (let end = Date.now() + 4000; op.op === "click" && after === before && Date.now() < end;) { await wait(150); after = outline(); }
       // Nothing changed: the screen may keep this press for the person
       return op.op === "click" && after === before
         ? { error: "押しても画面が変わりませんでした。本人の操作だけを受け付けるボタンかもしれません。本人に押してもらってください", screen: after }

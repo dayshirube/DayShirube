@@ -194,6 +194,7 @@ function chatReplyHtml(body, cwd, complete) {
     }
   }
   if (typeof chatAppLinks === "function") chatAppLinks(template.content, cwd);   // 書類の「アプリで開く」（chat-open-app.js）
+  if (complete && typeof chatPickLinks === "function") chatPickLinks(template.content, cwd);   // show in Finder / copy the file (chat-file-pick.js)
   template.content.querySelectorAll("a[href]").forEach((link) => chatSourceLink(link, cwd));
   return template.innerHTML;
 }

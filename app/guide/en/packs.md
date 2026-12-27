@@ -215,6 +215,10 @@ Line up edges and spacing with **Align**. Cut a photo down with **Crop**, and br
 
 Put them in the Passwords pack, then copy an ID or password with one press. They’re encrypted and never given to AI.
 
+Use **Connection PIN** for a named device. Verify your identity to copy the PIN. It stays out of login suggestions and breach checks. When copying selected secrets from Notes, check the option to treat them as PINs. Originals stay in Notes. Ordinary note text is never imported.
+
+In Dev on Mac, generated passwords filled in Chrome can be encrypted as pending. Choose **Confirm success** once the site accepts the change or **Discard candidate** to keep the old login. The backup date records when export started on this device. Check the destination for the file.
+
 Open **Password checkup**, filter the entries, then select **Change one by one**. Select **Prepare a new password** to enter or generate a password. Change it on the site first. Check **I changed it on the site**, then select **Save and continue** to update the vault.
 
 Choose **Open password settings** for a supported Google, personal Microsoft, GitHub, X, Netflix or Spotify login. Check the destination and the signed-in account before changing the password. You can also use the saved login page.
@@ -232,6 +236,8 @@ If several entries share a password, the number is shown above the list. Press *
 **History** on an entry lets you copy, restore or delete up to 10 earlier passwords. **Restore** changes only the vault, not the password on the site.
 
 > **If you forget your passphrase, no one can open the vault.** Write it down and keep it somewhere safe. To be ready for a PC failure, also keep the file from … → **Export backup** somewhere else.
+
+In the Windows app, choose … → **How to open** and enter your passphrase to enable Windows Hello. Use your passphrase again after 14 days or if you cancel verification. Press the key on an HTTPS page in the web panel to add or select a login for that site. Submit the form yourself.
 
 In the Mac app, you can also do the following. The Dev items need the development version of the app and its Chrome extension, whose buttons are partly in Japanese for now.
 
@@ -309,7 +315,7 @@ Add sites you use often with **Add**, and put some first with **Choose sites to 
 
 ## Read Daily Trends
 
-Say what interests you, and four articles arrive: work, interests, the world and something off the beaten path. Start by asking AI for the first issue in Resources → Daily Trends. You need an AI that can search the web, and Node.js.
+Say what interests you, and four articles arrive: work, interests, the world and something off the beaten path. The first is a longer read, and the other three are short. Start by asking AI for the first issue in Resources → Daily Trends. You need an AI that can search the web, and Node.js.
 
 On desktop, review and send requests for a new issue or questions about an article in the small chat at the bottom right.
 

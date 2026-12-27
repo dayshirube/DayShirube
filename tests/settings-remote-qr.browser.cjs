@@ -13,6 +13,8 @@ const launchChromium = require("./browser-launch.cjs");
     const base = { remote: true, remote_cloud: true, cloud_ready: true, cloud_connected: true,
       cloud_url: "https://cloud.example/", devices: [], pair_expires: null };
     let remote = { ...base };
+    let account = { linked: true, plan: { cloud: true } };
+    await page.route("**/api/account", r => r.fulfill({ json: r.request().method() === "GET" ? account : { account } }));
     await page.route("**/api/remote", r => {
       if (r.request().method() === "GET") return r.fulfill({ json: remote });
       assert.equal(r.request().postDataJSON().action, "pair");
@@ -44,6 +46,40 @@ const launchChromium = require("./browser-launch.cjs");
     await page.reload();
     await page.getByRole("link", { name: "アカウントを開く" }).click();
     await page.locator('[data-set-main="account"]').waitFor();
+    remote = { ...base, remote_cloud: false, cloud_connected: false };
+    const toggle = page.locator('[data-remote-pref="remote_cloud"]');
+    for (const plan of ["free", "ai"]) {
+      account = { linked: true, plan: { plan, cloud: false }, cloud_access: false };
+      await page.goto(process.argv[4] + "/#/settings?tab=remote");
+      await page.reload();
+      const compare = page.getByRole("link", { name: "プランを比較" });
+      await compare.waitFor();
+      assert.equal(await toggle.count(), 0);
+      assert.equal(await page.locator(".cloud-phone").count(), 0);
+      await compare.click();
+      await page.locator('[data-set-main="usage"] > .acct-catalog:first-child').waitFor();
+    }
+    account.cloud_access = true;
+    await page.goto(process.argv[4] + "/#/settings?tab=remote");
+    await page.reload();
+    await toggle.waitFor();
+    assert.ok(await toggle.isEnabled());
+    delete account.cloud_access;
+    await page.reload();
+    await page.locator("[data-cloud-invite] summary").waitFor();
+    assert.equal(await toggle.isVisible(), false);
+    await page.locator("[data-cloud-invite] summary").click();
+    await toggle.waitFor();
+    account = { linked: true, plan: null };
+    remote.remote_cloud = true;
+    await page.reload();
+    await page.getByText("プランを確認できません").waitFor();
+    assert.equal(await toggle.count(), 0);
+    assert.ok(await page.locator("[data-cloud-stop]").isVisible());
+    account = { linked: true, plan: { cloud: true }, cloud_access: true };
+    await page.getByRole("button", { name: "再試行" }).click();
+    await toggle.waitFor();
+    assert.ok(await toggle.isChecked());
     assert.deepEqual(errors, []);
     console.log("ok settings-remote-qr");
   } finally {

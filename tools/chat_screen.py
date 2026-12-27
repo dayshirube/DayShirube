@@ -49,6 +49,7 @@ SCHEMA = {"type": "object", "properties": {
     "screen": {"type": "string"},
     "purpose": {"type": "string", "maxLength": 160},
     "url": {"type": "string", "maxLength": 160},
+    "steps": {"type": "array", "items": {"type": "string", "maxLength": 70}, "maxItems": 4},
     "tabs": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 60}, "maxItems": 5},
     "target": {"type": "object", "properties": {
         "ref": {"type": "integer"}, "text": {"type": "string"}, "label": {"type": "string"},
@@ -101,6 +102,8 @@ def _clean(args: dict) -> dict:
         raise ValueError("op must be one of " + ", ".join(OPS))
     if op in web.OPS:
         return web.clean(args)
+    if "steps" in args:
+        raise ValueError("steps requires chrome-browse or chrome-guide")
     if "url" in args:
         raise ValueError("url requires a web operation")
     if op == "inspect":
@@ -185,6 +188,7 @@ def call(approvals, args: dict) -> str:
     state = _state(approvals)
     cid = secrets.token_urlsafe(9)
     pending = _Call()
+    pending.duration = 100 if op["op"] in ("chrome-browse", "chrome-guide") else WAIT_SECONDS
     with approvals.lock:
         if approvals.closed:
             return NO_SCREEN
@@ -233,7 +237,7 @@ def phase(approvals, cid: str, name: str) -> bool:
             return pending.held
         if name == "start":
             pending.claimed = True
-            pending.deadline = time.monotonic() + WAIT_SECONDS
+            pending.deadline = time.monotonic() + pending.duration
             return True
     return False
 

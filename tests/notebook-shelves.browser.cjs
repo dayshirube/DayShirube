@@ -8,6 +8,7 @@ const net = require("node:net");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 const core = path.resolve(__dirname, "..");
 const shots = process.argv[4] || os.tmpdir();
@@ -46,7 +47,7 @@ async function run() {
     const probe = net.createServer(); probe.listen(0, "127.0.0.1"); await once(probe, "listening");
     const port = probe.address().port; await new Promise((r) => probe.close(r));
     const origin = "http://127.0.0.1:" + port;
-    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", port], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws, BRIDGE_AUTORELOAD: "0" }, stdio: "ignore" });
+    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", port], { cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, stdio: "ignore" });
     for (let i = 0; ; i++) {
       if (server.exitCode !== null || i > 100) throw Error("the test server did not start");
       try { const r = await fetch(origin + "/data.js"); await r.arrayBuffer(); if (r.ok) break; } catch {}

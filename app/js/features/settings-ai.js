@@ -39,29 +39,34 @@ function aiConnCards(a) {
 function aiBridgeCard(a, row) {
   const ok = (b, t) => `<span class="badge ${b ? "st-done" : "st-waiting"}">${b ? I.check : I.alert}${esc(t)}</span>`;
   const sw = `<label class="ds-switch"><input type="checkbox" data-set-bridge-ai ${a.bridge_ai ? "checked" : ""} ${SETTINGS.saving ? "disabled" : ""} aria-label="${tr("DayShirube AI を使う")}"><span class="ds-switch-track" aria-hidden="true"></span></label>`;
-  const ready = a.bridge_ai && a.key_saved;
+  if (a.cloud_linked && !a.key_saved) loadSettingsAccount();
+  const account = a.cloud_linked && !ACCT.error && !ACCT.data?.key_invalid && ACCT.data?.linked ? ACCT.data : null;
+  const ready = a.bridge_ai && (a.key_saved || account?.plan?.ai);
+  const linked = a.bridge_ai && account;
   const keyStatus = a.key_saved
     ? `${ok(true, tr("保管済み"))} <small class="sub">${esc(a.key_name || "")}</small>`
     : `${ok(false, tr("未登録"))} <small class="sub">${tr("メモ帳に貼ると保管されます")}</small>`;
-  const keyPage = '<a class="btn sm" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI Platform</a>';
-  // Open local usage when the personal key or historical usage is available.
-  const usageLink = a.key_saved || a.codex_api_login
-    ? `<a class="btn sm" href="#/claude?tab=usage" data-set-open-usage>${tr("利用明細")}</a>`
-    : `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${tr("プランと利用状況")}</a>`;
+  const keyPage = `<a class="btn sm" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">${tr("OpenAI Platform で発行")} ↗</a>`;
+  const usageLink = `<a class="btn sm" href="#/claude?tab=usage" data-set-open-usage>${tr("利用明細")}</a>`;
   const unknownPrice = a.usage?.groups?.some((item) => item.unknown_price_count);
   const monthCost = Number.isFinite(a.month_cost)
     ? unknownPrice && !a.month_cost ? tr("単価不明") : "$" + a.month_cost.toFixed(a.month_cost >= 10 ? 0 : 3)
     : tr("使用量を取得できません");
-  const localRows = a.bridge_ai ? [
+  const localRows = a.bridge_ai && a.key_saved ? [
     [tr("今月の代金（目安）"), `<b>${esc(monthCost)}</b> ${unknownPrice && a.month_cost ? `<small class="sub">${tr("単価不明の利用を含みます")}</small>` : ""} ${usageLink}`],
     [tr("このPCの予算目安"), settingsQuota(a)],
   ] : [];
   const rows = [[tr("OpenAI の API キー"), `${keyStatus} ${keyPage}`], ...localRows];
-  return settingsIntCard({ id: "bridge-ai", icon: aiConnIcon("bridge-ai"), name: "DayShirube AI", desc: tr(row?.how || "振り分けて安く済ませる（従量課金）"),
-    on: ready, warn: a.bridge_ai && !ready, status: !a.bridge_ai ? tr("使わない") : ready ? tr("使える") : tr("未設定"),
+  const keyFields = `<dl class="setup-dl ai-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
+  const personal = a.key_saved ? keyFields : `<details><summary>${tr("個人の API キーを使う")}</summary>${keyFields}</details>`;
+  const status = !a.bridge_ai ? tr("使わない") : ready ? tr("使える") : linked ? tr("接続済み") : tr("未設定");
+  return settingsIntCard({ id: "bridge-ai", icon: aiConnIcon("bridge-ai"), name: "DayShirube AI",
+    desc: a.key_saved ? tr(row?.how || "振り分けて安く済ませる（従量課金）") : linked ? tr(account.plan?.plan_name || "アカウント") : "",
+    on: ready, warn: a.bridge_ai && !ready && !linked, status,
     actions: sw,
-    body: `<p class="sub ai-note">${tr("依頼やタスク・予定を OpenAI に送ります（最大30日保存されることがあります）。")} <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">${tr("詳しく")}</a></p>
-      <dl class="setup-dl ai-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>` });
+    body: `<p class="sub ai-note">${tr("依頼やタスク・予定を OpenAI に送ります（最大30日保存されることがあります）。")} <a data-read-page href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">${tr("詳しく")}</a></p>
+      ${!a.key_saved ? `<div class="acct-actions"><a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${tr("プランと利用状況")}</a></div>` : ""}
+      ${personal}` });
 }
 
 // 既定のアカウントと、追加した接続（契約ごと）を行で並べる
