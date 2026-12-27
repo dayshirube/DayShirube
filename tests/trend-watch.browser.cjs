@@ -10,6 +10,7 @@ const net = require("node:net");
 const { spawn, execFileSync } = require("node:child_process");
 const { once } = require("node:events");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 const core = path.resolve(__dirname, "..");
 const taskScript = path.join(__dirname, "pack-browser-server.py");
@@ -46,7 +47,7 @@ async function run() {
     const probe = net.createServer(); probe.listen(0, "127.0.0.1"); await once(probe, "listening");
     const port = probe.address().port; await new Promise((r) => probe.close(r));
     const origin = "http://127.0.0.1:" + port;
-    server = spawn("python3", [taskScript, "serve", port], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, stdio: "ignore" });
+    server = spawn("python3", [taskScript, "serve", port], { cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, stdio: "ignore" });
     for (let i = 0; ; i++) {
       if (server.exitCode !== null || i > 100) throw Error("試験サーバーが起動しませんでした");
       try { if ((await fetch(origin + "/data.js")).ok) break; } catch {}
@@ -227,7 +228,7 @@ async function run() {
     assert.equal(q1.study.filter((x) => x.kind === "quiz").length, wrong, "まちがえたクイズは自動で学ぶリストに入る");
     assert.equal(await fr.locator("[data-study-card] .tw-study li").count(), q1.study.length, "学ぶリストに並ぶ");
     const sendStudy = (...args) => execFileSync("python3", [path.join(helpers, "study.py"), "send", ...args],
-      { env: { ...process.env, BRIDGE_HOME: ws, TREND_TASKS: taskScript }, encoding: "utf8" });
+      { env: { ...ownHome(), BRIDGE_HOME: ws, TREND_TASKS: taskScript }, encoding: "utf8" });
     assert.match(sendStudy(), /自動保存はオフ/);
     assert.deepEqual(readStore().study, q1.study);
     assert.equal(fs.existsSync(path.join(ws, "data/learning/trend/inbox.md")), false);
@@ -242,7 +243,7 @@ async function run() {
     await fr.locator(".tw-terms .tw-learn.done").first().waitFor();
     const q2 = readStore();
     assert.equal(q2.study.length, 0, "学ぶリストは戻らない"); assert.equal(q2.studied.length, q1.study.length); assert.equal(Object.keys(q2.liked).length, 1);
-    assert.match(execFileSync("python3", [path.join(helpers, "study.py")], { env: { ...process.env, BRIDGE_HOME: ws }, encoding: "utf8" }), /学ぶリスト 0件/);
+    assert.match(execFileSync("python3", [path.join(helpers, "study.py")], { env: { ...ownHome(), BRIDGE_HOME: ws }, encoding: "utf8" }), /学ぶリスト 0件/);
     await fr.locator("[data-study-card]").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, "trend-study.png") });
 
     // Reactions: the press above survived the conflict; then a reason, a line of one's own, the list of earlier stories and taking an answer back.
@@ -258,7 +259,7 @@ async function run() {
     wait = voiceSaved(); await earlier.first().locator('[data-voice="tell"]').click(); await wait;
     assert.equal(readStore().voice[first].r, "tell"); assert.equal(await fr.locator(`[data-voice-card] [data-key="${first}"]`).count(), 0);
     await fr.locator("[data-voice-card]").scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(shots, "trend-voice-card.png") });
-    const told = execFileSync("node", [path.join(helpers, "voice.cjs")], { env: { ...process.env, BRIDGE_HOME: ws }, encoding: "utf8" });
+    const told = execFileSync("node", [path.join(helpers, "voice.cjs")], { env: { ...ownHome(), BRIDGE_HOME: ws }, encoding: "utf8" });
     assert.match(told, /反応 2件/); assert.match(told, /話したい 1・ふつう 0・いまひとつ 1/); assert.match(told, /もう知っていた 1/); assert.match(told, /「前に聞いた話だった」/);
     wait = voiceSaved(); await fr.locator('.tw-voice [data-voice="no"]').click(); await wait;
     assert.ok(!readStore().voice[nowKey], "pressing the same answer again takes it back");
