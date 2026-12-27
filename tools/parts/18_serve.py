@@ -1464,6 +1464,8 @@ def serve(port: int = 8765) -> None:
                 try:
                     import account
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "desktop" and self.headers.get("X-Bridge-Remote"):
+                        return self._json(403, {"error": "forbidden"})
                     res = account.action(ROOT, {**req, "serve_port": port})
                     if req.get("action") == "developer":
                         build_app()   # サイドバーの下のアイコン（D.profile）を新しくする

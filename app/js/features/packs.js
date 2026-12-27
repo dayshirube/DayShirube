@@ -840,7 +840,7 @@ function openPackDoc(card, parentButton = null, from = null) {
   const ownRels = [...(p.readme || "").matchAll(PACK_SHOT_RE)].map((m) => m[2]).filter((r) => !/^(https?:|data:|\/)/i.test(r) && !r.includes("..") && !/\.svg$/i.test(r))
     .filter((r) => talkSrcs.includes(packDocSrc(p.id, r)) || shots.some((x) => x.src === packDocSrc(p.id, r)));
   const md = (t) => DOMPurify.sanitize(marked.parse(t, { gfm: true }), { ADD_ATTR: ["target"] })
-    .replace(/<a href="(https?:[^"]+)"/g, '<a target="_blank" rel="noopener" href="$1"');
+    .replace(/<a href="(https?:[^"]+)"/g, '<a data-read-page target="_blank" rel="noopener" href="$1"');
   const readme = packDocMarkdown(p, ownRels).trim() || (p.readme ? "" : (p.description || ""));
   const html = readme ? md(readme) : "";
   const spec = md(packDocSpecMarkdown(p, kind));

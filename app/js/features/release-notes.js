@@ -121,11 +121,11 @@ function releaseNotesView(want) {
           ${x.pending && APPUP.data.phase === "available" ? appUpdateGo("btn primary", `${I.refresh}${esc(tr("{0} に更新する", { 0: x.version }))}`) : ""}
         </header>
         <div class="md-body rel-body">${releaseArticle(x)}</div>
-        <a class="rel-all" href="${RELEASE_CHANGES(x.version)}" target="_blank" rel="noopener noreferrer">${esc(tr("すべての変更を GitHub で見る"))}${I.arrow}</a>
+        <a class="rel-all" href="${RELEASE_CHANGES(x.version)}" data-read-page target="_blank" rel="noopener noreferrer">${esc(tr("すべての変更を GitHub で見る"))}${I.arrow}</a>
         ${older ? `<a class="rel-next" href="${releaseHref(older.version)}" data-release-open><span><small>${esc(tr("前の版"))}　${esc(older.version)}</small><b>${esc(older.title)}</b></span>${I.arrow}</a>` : ""}
       </article>
       <nav class="rel-rail" aria-label="${esc(tr("版の一覧"))}">${rail}
-        <a class="rel-more" href="${RELEASE_PAGE}" target="_blank" rel="noopener noreferrer">${esc(tr("それより前の版"))}${I.arrow}</a></nav>
+        <a class="rel-more" href="${RELEASE_PAGE}" data-read-page target="_blank" rel="noopener noreferrer">${esc(tr("それより前の版"))}${I.arrow}</a></nav>
     </div></div>`;
 }
 

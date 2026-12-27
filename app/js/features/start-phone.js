@@ -119,11 +119,11 @@ async function startPhoneRead(p, connect = false) {
     } else {
       // Without Cloud on the account, the phone is only picked here and subscribed in the last step.
       if (startPhoneNeedsLink(r)) return startPhoneSet(p, "wish");
-      const invited = startBuyChoice() === "invite";
       if (!connect && p.stage !== "connecting") {
         const account = await api("/api/account");
         if (p !== startPhone) return;
-        ACCT.data = account;
+        rememberAccount(account);
+        const invited = startBuyChoice() === "invite";
         if (!invited && account.plan?.cloud !== true) return startPhoneSet(p, "wish");
         const active = r.remote && r.remote_cloud && r.cloud_connected;
         return startPhoneSet(p, active && r.devices.length ? "existing" : "ready");
@@ -131,7 +131,8 @@ async function startPhoneRead(p, connect = false) {
       if (connect) {
         const account = await api("/api/account");
         if (p !== startPhone) return;
-        ACCT.data = account;
+        rememberAccount(account);
+        const invited = startBuyChoice() === "invite";
         if (account.key_invalid || !account.linked || (!invited && account.plan?.cloud !== true)) return startPhoneSet(p, "wish");
         for (const pref of ["remote", "remote_cloud"]) {
           if (r[pref]) continue;

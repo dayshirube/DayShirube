@@ -57,7 +57,7 @@ const launchChromium = require("./browser-launch.cjs");
       assert.equal(await toggle.count(), 0);
       assert.equal(await page.locator(".cloud-phone").count(), 0);
       await compare.click();
-      await page.locator('[data-set-main="account"] > .acct-catalog:first-child').waitFor();
+      await page.locator('[data-set-main="usage"] > .acct-catalog:first-child').waitFor();
     }
     account.cloud_access = true;
     await page.goto(process.argv[4] + "/#/settings?tab=remote");

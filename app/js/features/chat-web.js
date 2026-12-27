@@ -26,7 +26,21 @@ const webShown = (wid) => !!drawer.querySelector(`.chp-view[data-chp="web"][data
 // 出典の「右に開く」・右パネルの URL 欄・タブから
 async function chatOpenWeb(url, label, from, wid) { return webGo(url, { label, from, wid }); }
 
-async function webGo(url, { label = "", from = null, wid = "", push = true, mode = null } = {}) {
+// Reading links use the same viewer as sources. Explicit launches, payments and
+// modified clicks still belong to the system browser.
+document.addEventListener("click", (e) => {
+  if (!SERVED || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  const a = e.target.closest?.("a[data-about-page], a[data-read-page], .memo-body a[href]");
+  if (!a || !/^https?:\/\//i.test(a.getAttribute("href"))) return;
+  const url = chatWebUrl(a.href);
+  if (!url) return;
+  e.preventDefault();
+  const dialog = a.closest("dialog");
+  if (dialog?.open) dialog.close();
+  webGo(url, { label: (a.querySelector("span") || a).textContent.trim(), from: a, reading: true });
+});
+
+async function webGo(url, { label = "", from = null, wid = "", push = true, mode = null, reading = false } = {}) {
   const current = chatPanelOpening();
   if (!await docEditLeaveOk() || !current()) return;   // outside the chat screen it opens in the center (settings-about.js)
   if (wid.startsWith("wb") && !WEBS.has(wid)) return;
@@ -44,7 +58,7 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
   const separate = url.origin !== location.origin && (/\.pdf$/i.test(url.pathname) || WEB_SEPARATE.includes(url.hostname) || webIsLogin(url));
   if (separate) W.info = { login: webIsLogin(url) };
   webRender(wid, separate ? "separate" : "loading", from);
-  if (separate) { chatOpenWebWindow(url); return; }
+  if (separate) { if (!reading) chatOpenWebWindow(url); return; }
   const q = webIsSearch(url);
   if (q) {
     let result;
@@ -98,7 +112,7 @@ function webRender(wid, state, from) {
   const openWindow = `<a class="btn sm" href="${href}" target="_blank" rel="noopener noreferrer" data-chat-web-window>${tr("{0}右の別ウィンドウで開く", { 0: I.expand })}</a>`;
   const info = W.info || {};
   let body;
-  if (state === "separate") body = `<div class="chat-web-unavailable"><h2>${esc(W.label || url.host)}</h2><p>${info.login ? tr("ログインの画面は右のタブでは開けないので、ブラウザの別ウィンドウで開きます。") : tr("このページは右側の別ウィンドウで開きます。")}</p>${openWindow}</div>`;
+  if (state === "separate") body = `<div class="chat-web-unavailable"><h2>${esc(W.label || url.host)}</h2><p>${esc(url.host)}</p><p>${info.login ? tr("ログインの画面は右のタブでは開けないので、ブラウザの別ウィンドウで開きます。") : tr("このページは右側の別ウィンドウで開きます。")}</p>${openWindow}</div>`;
   else if (state === "search") body = `<article class="md-body chp-reader chp-results"><h1>${esc(W.title)}</h1>${info.home
     ? `<form class="chp-search-form" data-web-search><input name="q" type="search" placeholder="${tr("検索する言葉")}" aria-label="${tr("検索する言葉")}" enterkeyhint="search" autocomplete="off"><button class="btn primary" type="submit">${I.search}${tr("検索")}</button></form>`
     : info.error

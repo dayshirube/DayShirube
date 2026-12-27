@@ -11,7 +11,9 @@ function settingsUsage(ai) {
   const personal = ai?.key_saved || personalChat;
   const budget = (SETTINGS.error || personal) ? localUsageCard(ai) : "";
   const history = ai?.bridge_ai && ai.usage && !SETTINGS.error && (personal || ai.usage.groups.length);
-  return accountUsageCard(personalChat) + trialUsageCard() + budget + (history ? usageBreakdown(ai.usage) : "");
+  const plans = ACCT.data && !ACCT.error ? accountPlans(ACCT.data) : "";
+  const compare = location.hash.includes("section=plans");
+  return accountPending() + (compare ? plans : "") + accountUsageCard(personalChat) + trialUsageCard() + (compare ? "" : plans) + budget + (history ? usageBreakdown(ai.usage) : "");
 }
 
 let trialUsageRequest = null;
@@ -34,7 +36,7 @@ function loadTrialUsage(account, force = false) {
     trialUsageRequest = null;
     return null;
   }
-  const key = [account.cloud_url, account.key_id, account.email].join("|");
+  const key = accountIdentity(account);
   if (trialUsageRequest?.key === key && (trialUsageRequest.loading || !force)) return trialUsageRequest;
   const request = { key, loading: true, data: null };
   trialUsageRequest = request;
@@ -70,11 +72,11 @@ function trialUsageCard() {
       ${details}`;
   } else if (trial?.state === "consent_required") {
     content = `<p>${tr("無料試用にはデータ送信への同意が必要です。")}</p>
-      <a class="btn" href="${esc(trial.consent_url)}" target="_blank" rel="noopener noreferrer">${tr("無料試用のデータ送信を確認する")}</a>`;
+      ${trialConsentControl(trial)}`;
   } else if (trial?.state === "closed") {
     content = `<p>${tr("DayShirube AI は AI 付きの有料プランで利用できます。PC では契約済みの別の AI もつなげます。")}</p>
       <div class="acct-actions">
-        <a class="btn primary" href="#/settings?tab=account&section=plans" data-set-tab="account">${tr("有料プランを見る")}</a>
+        <a class="btn primary" href="#/settings?tab=usage&section=plans" data-set-tab="usage">${tr("有料プランを見る")}</a>
         <a class="btn" href="#/settings?tab=ai" data-set-tab="ai">${tr("契約済みの AI をつなぐ")}</a>
       </div>`;
   } else if (trial) content = tr(messages[trial.state] || "試用枠を取得できません。");
@@ -123,7 +125,8 @@ function accountUsageCard(personalChat) {
   }
   const title = account?.linked && (plan?.ai || account.ai_usage_source === "payment_required") ? tr("プランのAI利用枠") : tr("今のプラン");
   return `<section class="panel reveal usage-plan">${usageContract(account, I.ticket + title)}
-    <div aria-live="polite">${content}</div></section>`;
+    <div aria-live="polite">${content}</div>
+    ${ACCT.error && !ACCT.pending ? `<button class="btn sm" data-acct-refresh>${tr("再確認")}</button>` : ""}</section>`;
 }
 
 function accountBalance(allowance, account, personalChat) {
@@ -141,7 +144,7 @@ function accountBalance(allowance, account, personalChat) {
     rows.push([tr("追加購入分の次の期限"), acctDate(allowance.purchased_next_expiry, "Asia/Tokyo")]);
   }
   const offer = account.topup;
-  const buy = account.plan?.active && account.plan.ai && offer && account.topup_url && Number.isSafeInteger(offer.price_jpy) && offer.price_jpy > 0
+  const buy = !ACCT.pending && account.plan?.active && account.plan.ai && offer && account.topup_url && Number.isSafeInteger(offer.price_jpy) && offer.price_jpy > 0
     && Number.isSafeInteger(offer.credit_microusd) && offer.credit_microusd > 0;
   const noBalance = remaining === 0 && purchased === 0;
   const exhausted = buy ? tr("AI利用枠を使い切りました。追加購入か次回の付与で再開できます。自動で追加料金はかかりません。")
@@ -152,8 +155,8 @@ function accountBalance(allowance, account, personalChat) {
     ${typeof personalChat === "boolean" ? `<small class="sub">${personalChat ? tr("このPCのチャットは個人APIキーを使います。") : tr("このPCのチャットはプランの利用枠を使います。")}</small>` : ""}
     ${noBalance ? `<p>${exhausted}</p>` : ""}
     ${rows.length ? `<dl class="setup-dl">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join("")}</dl>` : ""}</div>
-    ${buy ? `<div class="set-block"><div class="acct-actions"><a class="btn primary" href="${esc(account.topup_url)}" target="_blank" rel="noopener" data-acct-topup>${tr("AI利用枠を追加購入")}${I.arrow}</a>
-      <small class="sub">${tr("{0}（1回払い）", { 0: acctYen(offer.price_jpy) })}</small></div>
+    ${buy ? `<div class="set-block"><div class="acct-actions"><a class="btn primary" href="${esc(account.topup_url)}" target="_blank" rel="noopener" data-acct-topup>${tr("AI利用枠を追加購入")} · Stripe ↗</a>
+      <small class="sub">${tr("{0}（1回払い）", { 0: acctYen(offer.price_jpy) })} · ${included ? tr("月の付与分の約{0}%・購入から6か月有効", { 0: Number((offer.credit_microusd * 100 / included).toFixed(1)) }) : tr("購入から6か月有効")}</small></div>
       ${account.test ? `<small class="sub">${tr("テスト中・請求は発生しません")}</small>` : ""}</div>` : ""}`;
 }
 

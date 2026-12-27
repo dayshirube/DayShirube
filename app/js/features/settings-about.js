@@ -26,12 +26,7 @@ function settingsAbout() {
   </section>`;
 }
 
-// Show the public pages over the settings; a modified click still goes to the browser.
 document.addEventListener("click", (e) => {
   const el = e.target instanceof Element && e.target; if (!el || !SERVED) return;
-  if (el.closest("[data-about-licenses]")) { openLicenses(); return; }
-  const a = el.closest("a[data-about-page]");
-  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-  e.preventDefault();
-  chatOpenWeb(new URL(a.href), a.querySelector("span").textContent, a);
+  if (el.closest("[data-about-licenses]")) openLicenses();
 });

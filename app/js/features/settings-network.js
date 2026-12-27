@@ -17,7 +17,7 @@ async function networkLoad() {
 const networkHosts = (x) => [x.site && tr(x.site), ...x.hosts].filter(Boolean);
 // Pages with the conditions of a service, named by their host
 const networkTerms = (x) => (x.terms || []).filter((u) => /^https:\/\//.test(u)).map((u) =>
-  `<a class="net-terms" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(tr("サービスの利用条件"))}: ${esc(new URL(u).hostname)}</a>`).join("");
+  `<a class="net-terms" href="${esc(u)}" data-read-page target="_blank" rel="noopener noreferrer">${esc(tr("サービスの利用条件"))}: ${esc(new URL(u).hostname)}</a>`).join("");
 const networkCols = (group) => [tr("機能"), ...(group === "auto" ? [tr("いつ")] : []), tr("通信先"), tr("送る内容")];
 const networkCells = (x) => [tr(x.name), ...(x.group === "auto" ? [tr(x.when)] : []), networkHosts(x), x.send ? tr(x.send) : tr("なし")];
 

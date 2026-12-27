@@ -58,7 +58,7 @@ function settingsRemote() {
   const row = (note, action) => `<div class="set-agent set-cloud-row"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${note}</small></div>${action}</div>`;
   const toggle = sw("remote_cloud", "DayShirube Cloud でつなぐ", r.remote_cloud, !r.remote && !r.remote_cloud);
   const controls = row(tr("アカウントに結びつけた PC を、スマホから開けるようにします"), cloudState + toggle)
-    + (r.remote_cloud ? `<div class="cloud-link cloud-phone"><small class="sub">${tr("スマホで開く URL")}</small><a href="${esc(r.cloud_url)}" target="_blank" rel="noopener">${esc(r.cloud_url)}</a>
+    + (r.remote_cloud ? `<div class="cloud-link cloud-phone"><small class="sub">${tr("スマホで開く URL")}</small><code dir="ltr">${esc(r.cloud_url)}</code>
         ${iconBtn(I.copy, tr("コピー"), `data-copy-text="${esc(r.cloud_url)}"`)}</div>` : "");
   let cloud;
   if (!r.cloud_ready) cloud = row(tr("先にこの PC を DayShirube のアカウントにつなぎます"), connect);
@@ -68,7 +68,7 @@ function settingsRemote() {
   else if (available) cloud = controls;
   else {
     cloud = row(tr("スマホからこの PC を開くには、Cloud 付きのプランが必要です。"),
-      `<a class="btn sm" href="#/settings?tab=account&section=plans" data-set-tab="account">${tr("プランを比較")}${I.arrow}</a>`);
+      `<a class="btn sm" href="#/settings?tab=usage&section=plans" data-set-tab="usage">${tr("プランを比較")}${I.arrow}</a>`);
     // Older gateways report only the paid plan, not invitations. The gateway still checks every connection.
     if (legacy) cloud += `<details data-cloud-invite><summary>${tr("招待で Cloud を使う")}</summary>${controls}</details>`;
   }

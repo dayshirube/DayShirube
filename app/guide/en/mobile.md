@@ -135,7 +135,11 @@ When connected to your PC, open More → Settings. In the phone-only version, op
 
 ## Manage account
 
-Open **Manage account** from [Settings → Account](#/settings?tab=account) on your PC or Settings on your phone. In a browser, **Plan and usage** takes you to your subscription, payment and cancellation options. Signing out leaves your PC linked.
+On your PC, open [Settings → Account](#/settings?tab=account) to see **Linked PCs**. Unlinking this PC keeps your subscription active. Confirm the target in your browser before unlinking another PC or closing your account. Closing your account ends your subscription immediately.
+
+Open [Settings → Plan and usage](#/settings?tab=usage) to compare prices and check your subscription and remaining allowance. Complete payment or cancellation in your browser. If changes are still pending when you return, wait a moment and select **Check again**. Select **Stop checking** if you abandoned the process.
+
+On your phone, open **Manage account** in Settings. Signing out keeps your PC linked.
 
 What you publish as a pack author is set separately, under **Developer profile** in [Settings → Developer](#/settings?tab=developer) on your PC.
 

@@ -676,7 +676,7 @@ async function openDocContent(path, { push = true, from = null, focus = true } =
   // 相対リンク・画像を解決。.md はビューアで開く
   body.querySelectorAll("a[href]").forEach((a) => {
     const href = a.getAttribute("href");
-    if (/^https?:/i.test(href)) { a.target = "_blank"; a.rel = "noopener"; return; }
+    if (/^https?:/i.test(href)) { a.dataset.readPage = ""; a.target = "_blank"; a.rel = "noopener"; return; }
     if (href.startsWith("#")) { a.dataset.anchor = href.slice(1); return; }
     const [pth, hash] = href.split("#"); const full = href.startsWith("file:") ? linuxPath(pth) : pth.startsWith("/") ? pth : resolveRel(path, pth);
     if (full && /(?:\.(md|markdown|html?|drawio|pptx|docx)|\.drawio\.svg|\/STATUS\.yaml)$/i.test(full)) { a.dataset.doc = full; if (hash) a.dataset.hash = hash; a.removeAttribute("href"); a.classList.add("md-doclink"); }

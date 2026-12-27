@@ -67,6 +67,8 @@ const launch = require('./browser-launch.cjs');
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.waitForFunction(() => !document.querySelector('[data-start-buy="check"][disabled]'));
     assert.equal(await page.locator('.start-buy-done').count(), 0);
+    assert.equal(await page.locator('[data-start-buy="checkout"]').count(), 0);
+    await page.click('[data-start-buy="stop"]');
     const checkout = await popup('[data-start-buy="checkout"]', '/billing?plan=ai');
     paid = true;
     await checkout.close();

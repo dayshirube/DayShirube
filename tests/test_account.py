@@ -40,6 +40,22 @@ class AccountTest(unittest.TestCase):
                 "key_expires": expires or int(time.time()) + 3600}
         secrets_vault.action(self.ws / "data", {"action": "set", "name": cloud_link.SECRET, "value": json.dumps(conf)})
 
+    def test_desktop_requires_matching_registration_and_explicit_consent(self):
+        self.link()
+        row = {"current": True, "id": "a" * 32, "expires": 1900000000}
+        with patch.object(cloud_link, "_post", return_value={"devices": [{**row, "token": "ignored"}]}) as post:
+            req = {"action": "desktop", "op": "devices", "connection": "another-pc"}
+            for body in (req, {"action": "disconnect", "connection": "another-pc"},
+                         {"action": "desktop", "op": "revoke"}, {"action": "desktop", "op": "agree"}):
+                with self.assertRaises(ValueError):
+                    account.action(self.ws, body)
+            post.assert_not_called()
+            req["connection"] = account._connection(cloud_link.load(self.ws))
+            self.assertEqual(account.action(self.ws, req), {"devices": [row]})
+            post.return_value = {"devices": [{**row, "id": "b" * 32}]}
+            with self.assertRaises(ValueError):
+                account.action(self.ws, req)
+
     def test_public_plans_only_reads_prices_even_with_a_linked_account(self):
         with (patch.object(cloud_link, "load", return_value={"url": "https://linked.example", "token": "private"}),
               patch.object(cloud_link, "me") as me, patch.object(cloud_link, "ai_usage") as usage):
@@ -292,6 +308,12 @@ class AccountTest(unittest.TestCase):
                 self.assertEqual(got, {**balance, "purchased_next_expiry": expiry} if shown else balance)
         self.assertEqual(st["topup"], offer)
         self.assertEqual(st["topup_url"], "https://cloud.example/billing#ai-topup")
+        tag = "b" * 24
+        with patch.object(cloud_link, "me", return_value={**me, "desktop_account": 1, "account_tag": tag}):
+            data = account.action(self.ws, {"action": "refresh"})["account"]
+        self.assertEqual(data["billing_url"], "https://cloud.example/billing?account=" + tag)
+        self.assertEqual(data["topup_url"], data["billing_url"] + "#ai-topup")
+        self.assertEqual(data["close_url"], "https://cloud.example/account/delete?account=" + tag)
         for changes in ({"allowance": None}, {"allowance": {**balance, "included_remaining_microusd": -1}},
                         {"topup": {**offer, "price_jpy": True}}, {"ai": False}, {"billing": False}):
             with self.subTest(changes=changes), patch.object(cloud_link, "me", return_value={**me, **changes}):

@@ -127,3 +127,18 @@
 .usage-details[open] > summary .btn svg { transform: rotate(180deg); }
 .usage-details > .set-block { border-bottom: 1px solid var(--line); margin-bottom: 10px; overflow-wrap: anywhere; }
 .usage-details .acct-actions { margin-top: 0; }
+
+.acct-exit { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; font-size: 14px; }
+.acct-exit summary, .acct-catalog summary { cursor: pointer; font-weight: 600; }
+.acct-catalog details[open] summary { margin-bottom: 12px; }
+.acct-plan > button { margin-top: 16px; }
+dialog.ask.acct-dialog { width: min(560px, calc(100vw - 32px)); max-height: 85vh; overflow: auto; }
+.acct-dialog-body { padding: 22px; line-height: 1.65; overflow-wrap: anywhere; }
+.acct-dialog-body h1 { font-size: 1.1em; }
+.acct-dialog-body .panel-head { justify-content: space-between; }
+.acct-dialog-body summary { cursor: pointer; color: var(--accent); }
+.acct-dialog-body .primary { margin-top: 18px; }
+.acct-device { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 16px 0; border-top: 1px solid var(--line); }
+.acct-device small { display: block; }
+.acct-dialog-body .btn, .acct-plan .btn { white-space: normal; height: auto; }
+.cloud-phone code { overflow-wrap: anywhere; min-width: 0; }

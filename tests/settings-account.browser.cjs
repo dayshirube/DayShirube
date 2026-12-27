@@ -39,6 +39,13 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       await page.route('**/api/account', async (route) => {
         if (route.request().method() === 'GET') return route.fulfill({ json: state });
         const body = route.request().postDataJSON();
+        if (body.action === 'desktop') {
+          assert.equal(body.op, 'devices');
+          return route.fulfill({ json: { devices: [
+            { current: true, id: 'a'.repeat(32), expires: 1900000000 },
+            { current: false, id: 'b'.repeat(32), expires: 1900000000 }
+          ] } });
+        }
         if (body.action === 'support') {
           if (body.op === 'list') return route.fulfill({ json: { tickets, identity: 'guest-fixture', account: false } });
           assert.equal(body.identity, 'guest-fixture');
@@ -121,13 +128,7 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
 
       // 1. つないでいない: 案内と［アカウントにつなぐ］、4つのプラン、申し込みのボタンは出さない
       await page.waitForSelector('[data-acct-connect]');
-      assert.equal(await page.locator('.acct-plan').count(), 4);
-      assert.equal(await page.locator('.acct-plan.on').count(), 0, 'つないでいないときは今のプランを示さない');
-      assert.equal(await page.locator('.acct-plan [data-acct-open]').count(), 0);
-      assert.match(await page.locator('.acct-plan').nth(1).innerText(), /¥980/);
-      assert.match(await page.locator('[data-plan="ai"]').innerText(), /毎月のAI利用枠/);
-      assert.doesNotMatch(await page.locator('[data-plan="ai"]').innerText(), /\$|米ドル/);
-      assert.doesNotMatch(await page.locator('[data-plan="set"]').innerText(), /毎月のAI利用枠/);
+      assert.equal(await page.locator('.acct-plan').count(), 0);
       assert.match(await page.locator('.set-nav').innerText(), /アカウント/);
       await snap('1-unlinked');
 
@@ -221,15 +222,32 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       assert.equal(await page.locator('[data-acct-try]').count(), 1, 'つないだあとチャットへ案内する');
       assert.ok(posts.includes('poll'));
       assert.match(await page.locator('.acct-email').innerText(), /alice@example\.com/);
-      assert.equal(await page.locator('.acct-plan.on').count(), 1);
+      assert.equal(await page.locator('.acct-plan, [data-acct-open="mypage"], .acct-avatar .developer-avatar').count(), 0);
+      assert.equal(await page.locator('[data-acct-open="keys"]').count(), 1);
+      state = { ...linkedFree, desktop: true, billing_url: base.billing_url + '?account=' + 'a'.repeat(24) };
+      await page.evaluate(() => loadAccount(true));
+      await page.click('[data-acct-devices]');
+      await page.waitForSelector('.acct-device');
+      assert.match(await page.locator('.acct-device').first().innerText(), /この PC/);
+      assert.equal(await page.locator('.acct-device a').getAttribute('href'), base.keys_url + '?revoke=' + 'b'.repeat(32));
+      await page.click('.acct-dialog [data-close]');
+      await page.click('.acct-exit summary');
+      const [close] = await Promise.all([page.waitForEvent('popup'), page.click('[data-acct-open="close"]')]);
+      await close.waitForURL(base.cloud_url + '/account/delete');
+      await close.close();
+      assert.equal(settingsCalls, 0);
+      await page.click('.set-main a[data-set-tab="usage"]');
+      await page.waitForSelector('.acct-plan.on');
       assert.match(await page.locator('.acct-plan.on').innerText(), /ローカル/);
-      assert.equal(await page.locator('.acct-avatar .developer-avatar').count(), 0);
-      assert.ok(await page.getByRole('button', { name: 'アカウント管理' }).isVisible());
-      const [privatePage] = await Promise.all([page.waitForEvent('popup'), page.click('[data-acct-open="mypage"]')]);
-      await privatePage.waitForURL(base.cloud_url + '/mypage');
-      await privatePage.close();
-      const [billing] = await Promise.all([page.waitForEvent('popup'), page.click('[data-acct-open="billing"]')]);
-      await billing.waitForURL(base.billing_url);
+      assert.equal(await page.locator('.acct-plan').count(), 4);
+      assert.match(await page.locator('.acct-plan').nth(1).innerText(), /¥980/);
+      assert.match(await page.locator('[data-plan="ai"]').innerText(), /毎月のAI利用枠/);
+      assert.doesNotMatch(await page.locator('[data-plan="ai"]').innerText(), /\$|米ドル/);
+      assert.doesNotMatch(await page.locator('[data-plan="set"]').innerText(), /毎月のAI利用枠/);
+      const [billing] = await Promise.all([page.waitForEvent('popup'), page.click('[data-buy-plan="ai"]')]);
+      await billing.waitForURL(state.billing_url + '&plan=ai');
+      await page.waitForSelector('[data-acct-pending]');
+      assert.ok(await page.isDisabled('[data-buy-plan="ai"]'));
       state = linked;
       const refreshed = page.waitForResponse(r => r.url().endsWith('/api/account') && r.request().postDataJSON()?.action === 'refresh');
       await billing.close();
@@ -237,12 +255,15 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       await refreshed;
 
       // Paid plans have a single entry point for changes, payment and cancellation.
+      await page.click('.usage-plan summary');
+      await page.click('.acct-catalog summary');
+      assert.equal(await page.locator('[data-acct-pending]').count(), 0);
       await page.getByRole('button', { name: /プラン変更・支払い・解約/ }).waitFor();
       await page.waitForSelector('.acct-plan.on[data-plan=ai]');
       await page.waitForSelector('.acct-plan.on .acct-plan-tag');
       assert.match(await page.locator('.acct-plan.on').innerText(), /DayShirube AI/);
       assert.equal(await page.locator('[data-acct-open="billing"]').count(), 1);
-      assert.match(await page.locator('.acct-card').innerText(), /次の更新 2027\/01\/03（日本時間）/);
+      assert.match(await page.locator('.usage-plan').innerText(), /次の更新 2027\/01\/03（日本時間）/);
       const tag = await page.locator('.acct-plan.on').evaluate((el) => getComputedStyle(el).borderLeftWidth);
       assert.equal(tag, '0px', '今のプランは左の線ではなく塗りで示す');
       await snap('3-linked');
@@ -285,7 +306,7 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       await page.evaluate(() => loadAccount(true));
       await page.waitForSelector('.notice.warn');
       assert.equal(await page.locator('.acct-plan.on, [data-acct-open="billing"]').count(), 0);
-      assert.equal(settingsCalls, 0, 'アカウントとスマホは一般設定に依存しない');
+      assert.equal(settingsCalls, 1, '利用状況でだけ一般設定を取得する');
       await page.click('[data-set-tab="general"]');
       await page.getByText('offline', { exact: true }).waitFor();
       await page.evaluate(() => render(false));

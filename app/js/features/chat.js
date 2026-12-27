@@ -1040,7 +1040,7 @@ const CLAUDE_AUTH_ERROR = /authenticate|oauth|session expired|not logged|please 
 function chatOpenAIKeyFormHtml(m) {
   if (m._formHtml) return m._formHtml;
   const title = tr("OpenAI API キーの発行先");
-  const platform = `<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">${tr("OpenAI Platform で発行")}</a>`;
+  const platform = `<a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">${tr("OpenAI Platform で発行")} ↗</a>`;
   if (!m.html) return `<div class="readonly-note">${I.alert}<span>${tr("発行画面を読み込めませんでした")} ${platform}</span></div>`;
   // The official picker runs in an opaque origin. Give it the single read-only
   // result already fetched by Codex, with no connection back to the chat.

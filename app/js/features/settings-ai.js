@@ -46,7 +46,7 @@ function aiBridgeCard(a, row) {
   const keyStatus = a.key_saved
     ? `${ok(true, tr("保管済み"))} <small class="sub">${esc(a.key_name || "")}</small>`
     : `${ok(false, tr("未登録"))} <small class="sub">${tr("メモ帳に貼ると保管されます")}</small>`;
-  const keyPage = '<a class="btn sm" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">OpenAI Platform</a>';
+  const keyPage = `<a class="btn sm" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">${tr("OpenAI Platform で発行")} ↗</a>`;
   const usageLink = `<a class="btn sm" href="#/claude?tab=usage" data-set-open-usage>${tr("利用明細")}</a>`;
   const unknownPrice = a.usage?.groups?.some((item) => item.unknown_price_count);
   const monthCost = Number.isFinite(a.month_cost)
@@ -64,7 +64,7 @@ function aiBridgeCard(a, row) {
     desc: a.key_saved ? tr(row?.how || "振り分けて安く済ませる（従量課金）") : linked ? tr(account.plan?.plan_name || "アカウント") : "",
     on: ready, warn: a.bridge_ai && !ready && !linked, status,
     actions: sw,
-    body: `<p class="sub ai-note">${tr("依頼やタスク・予定を OpenAI に送ります（最大30日保存されることがあります）。")} <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">${tr("詳しく")}</a></p>
+    body: `<p class="sub ai-note">${tr("依頼やタスク・予定を OpenAI に送ります（最大30日保存されることがあります）。")} <a data-read-page href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noopener noreferrer">${tr("詳しく")}</a></p>
       ${!a.key_saved ? `<div class="acct-actions"><a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${tr("プランと利用状況")}</a></div>` : ""}
       ${personal}` });
 }

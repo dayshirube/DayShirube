@@ -15,7 +15,7 @@ async function loadSettings(force = false) {
 
 // 設定の欄（左の並び。狭い画面では上）。選んだ欄は URL に残し、読み直しても同じ欄を開く
 const SET_TABS = [["general", "一般", "sliders"], ["look", "見た目", "palette"], ["projects", "プロジェクト", "folder"], ["account", "アカウント", "user"], ["usage", "プランと利用状況", "chart"], ["notify", "通知", "bell"], ["ai", "AI", "spark"], ["auto", "自動", "clock"], ["data", "データ管理", "folder"], ["network", "通信", "globe"], ["integrations", "連携", "link"], ["remote", "スマホ", "phone"], ["developer", "開発者", "code"], ["support", "お問い合わせ", "help"], ["about", "アプリ情報", "info"]];
-const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1] || "").get("tab"); return SET_TABS.some(([k]) => k === t) ? t : "general"; };
+const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1] || "").get("tab"); if (t === "account" && location.hash.includes("section=plans")) return "usage"; return SET_TABS.some(([k]) => k === t) ? t : "general"; };
 
 function viewSettings() {   // 画面の題は上の帯に出るので、見出しの行は作らない
   const tab = setTab();
@@ -59,7 +59,7 @@ function settingsBody(tab) {
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.("[data-set-tab]"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
-  if (a.dataset.setTab === setTab() && !releaseOpen()) return;   // from an article, the tab leads back to About
+  if (a.dataset.setTab === setTab() && a.getAttribute("href") === location.hash && !releaseOpen()) return;   // from an article, the tab leads back to About
   history.pushState(history.state, "", a.getAttribute("href"));
   render(false); window.scrollTo(0, 0);
 });
