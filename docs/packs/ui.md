@@ -8,7 +8,7 @@
 
 パックの画面は、本体と同じ見た目・動きの部品（`DSUI`）で作り、世界観をそろえる。**同じ部品を、枠の中のパックと標準パック（本体の画面の中で動く `packs/<id>/*.js`）の両方で使う。** `pack new` の雛形もこれを使う。
 
-パックの CSS も、色は本体の変数（`--ink`・`--accent` など）で書き、文字の大きさは `font-size: calc(13px * var(--fs, 1))` の形で書く（設定の「文字の大きさ」に従う。枠の中へは `DSUI.theme()` が `--fs` を渡す）。書き出し・印刷用の画面は、好みに左右されないよう px のままでよい。
+パックの CSS も、色は本体の変数（`--ink`・`--accent` など）で書き、文字の大きさは `font-size: calc(13px * var(--fs, 1))` の形で書く（設定の「文字の大きさ」に従う。枠の中へは `DSUI.theme()` が `--fs` を渡す）。大きさと角丸は本体と同じ[段階](../development/frontend.md)から選ぶ。書き出し・印刷用の画面は、好みに左右されないよう px のままでよい。
 
 右下のチャットが枠に重なっている間は、隠れる高さが `--chat-room` に入り、`/pack-ui.css` がページの下にそのぶんの余白を足し、ダイアログ（`DSUI.dialog` と `<dialog>` の `showModal()`）をチャットの上の空きに収める。`DSUI.theme()` を呼ぶパックは何もしなくてよい。ページではなく中の欄をスクロールさせるパックは、その欄に `padding-bottom: var(--chat-room, 0px)` を書く。
 
@@ -32,6 +32,8 @@ const s = DSUI.seg(el, { items: [{ value, label, icon }], onChange });  // 2〜4
 const tb = DSUI.tabs(el, { items: [{ value, label, count, icon }], onChange });   // 画面の中の大きな区切り（矢印キーで移る。icon は DSUI.icon の名前か <svg>）
 const c = DSUI.chips(el, { items: [{ value, label, count }], multi: true, onChange });   // 絞り込みの札（1つ選ぶときは、もう一度押すと外れて null）
 el.innerHTML = DSUI.empty({ title: "まだ本がありません", body: "書名で探して足します", button: { label: "本を足す", data: { act: "add" } } });   // 空のとき
+el.innerHTML = DSUI.welcome({ title: "本棚を作る", body: "読んだ本を並べます。", buttons: [{ label: "本を足す", icon: "plus", data: { act: "add" } }], art: "<svg viewBox='0 0 480 320'>…</svg>",
+  steps: [{ title: "探す", body: "書名か ISBN で" }, …] });     // まだ何も無いパックの最初の画面。挿絵はパックが持ち、図形に .wa-paper（紙）・.wa-ink・.wa-line（文字の線）・.wa-main・.wa-soft（主の色）などを付けると明暗と着せ替えに合う。順番があれば steps（番号つき）、なければ points（icon つき）。フォームの隣に置くときは stack: true。使っている画面の中の空の一覧は empty のまま
 el.innerHTML = DSUI.iconButton("edit", "直す", { data: { act: "edit" } });   // 印だけで伝わる操作。名前は説明に出る（icon は DSUI.icon の名前か <svg>。id・tip・on（切り替え）・danger・disabled・cls も渡せる）。使い分けは docs/development/icon-actions.md
 el.innerHTML = DSUI.closeButton({ data: { close: "" } });      // 枠の右上の×（閉じる）
 el.innerHTML = DSUI.removeButton("東京を外す", { data: { del: "1" } });  // 札の中の小さな×（その1つを外す）

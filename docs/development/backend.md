@@ -15,6 +15,7 @@
 | `pack_fetch.py` | GitHub から、選んだパックのフォルダだけを Git なしで取る。`packs.Fetched` が使い、中身のハッシュの照合は呼ぶ側が行う。 |
 | `pack_customize.py` | 公式パックの `customize` の点検と、値の派生の読み込み・保存。編集画面は `app/js/features/pack-customize.js`。 |
 | `codeview.py` | 資料の画面のコード: Git の変更（最後のコミットから）・履歴・コミットごとの差分（読むだけ） |
+| `pr_check.py` | 人にレビューを頼む前の確認（`tasks.py pr-check`）、AI の `gh pr create` を止める判定（Git も通信も使わず、残した結果と `.git/HEAD` だけを読む）、コード画面の「ブランチ全体」 |
 | `codenotes.py` | コードの構造（アウトライン）と、AI が書く説明（ファイルの役割・フォルダの責務。`.bridge/code-notes/` に残す） |
 | `ai_edits.py` | AI（Claude Code）の会話ごとの変更: 直したファイル・会話の前と今・1回ごとの差分（`~/.claude` を読むだけ） |
 | `codex_stats.py` | AI エージェントタブの Codex 側（`~/.codex` の記録の集計） |
@@ -25,7 +26,10 @@
 | `pc_health_mac.py` | macOS の CPU・メモリ（プレッシャー・圧縮・スワップ）・熱・ディスク・起動してからの日数・プロセス・電源を読み、電源設定やアクティビティモニタを開く |
 | `pc_ai.py` | PC の状態の「AI・Bridge が使っている分」。Claude Code・Codex・serve とその子孫のプロセスを ps で集める（macOS・WSL 共通） |
 | `pc_watch.py` | PC の状態の「見張る」。数十秒のあいだ CPU を数秒おきに測り、推移と重かったプロセスを返す |
+| `pc_monitor_wsl.py` | WSL から測る Windows と WSL の負荷（負荷の推移）。監視中だけ PowerShell を1つ開いておき、30秒ごとに値を聞く |
 | `pc_disk.py` | PC の「ディスク」。大きいフォルダを `du` の並列で測り、種類と片付け方の目安を付ける（読むだけ。`/api/pc/disk`） |
+| `pc_disk_windows.py` | WSL から C ドライブの内訳を測る。PowerShell で読むだけの小さなプログラムを動かし、フォルダを `/mnt/c/…` で返す |
+| `pc_linux.py` | WSL の Linux の状態。失敗しているサービス・更新待ち・待ち受け中のポート（読むだけ） |
 | `pc_tidy.py` | ディスクの片付け。残しておく場所・週1回の測定と通知・消す前の点検（`tasks.py disk`。消さない） |
 | `pc_running_mac.py` | PC の状態の「アプリ別」（macOS）。動いているアプリごとのメモリ・CPU と、アプリの終了（NSRunningApplication の terminate） |
 | `pc_startup.py` | PC の状態の「ログイン時に起動するもの」。macOS の LaunchAgents・ログイン項目、Windows のスタートアップ（読むだけ） |
@@ -68,7 +72,10 @@
 | `bots.py` `slack_link.py` | AI bot（定義・いつ動くか・読むだけの実行・受信箱・案の承認）と、その Slack の出入り口（Socket Mode。`docs/bots.md`） |
 | `advisory_review.py` | 部品の告知の影響を AI に確かめさせ、判定を検査して `deps_reviewed.json` に記録する（`docs/routines.md`） |
 | `routines.py` | 自動で始める仕事（パックの宣言・日時の判定・結果の記録。`docs/routines.md`） |
+| `mac_awake.py` | Mac が本当に起きているか（スリープ中の数秒の復帰では自動の仕事を始めない） |
 | `spare_queue.py` | 空いたらやる（余りそうな週の枠で、読むだけの仕事を動かす。`docs/spare.md`） |
+| `look_ahead.py` | 調べ物を先に進める（タスクの選び方、AI への依頼文、返事の検査。`docs/spare.md`） |
+| `loose_ends.py` | 途中の話を拾う（会話の選び方、AI への依頼文、返事の検査、本人の答えの控え。`docs/loose-ends.md`） |
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
 | `hooks/` | Claude Code のフック |
@@ -93,6 +100,8 @@
 | `38_spare_queue.py` | 空いたらやるを serve の裏の実行（1分ごと）・`/api/spare`・`tasks.py spare` につなぐ（中身は `tools/spare_queue.py`） |
 | `42_routines.py` | 自動で始める仕事を serve の裏の実行（1分ごと）・`/api/routines`・`tasks.py routines` につなぐ（中身は `tools/routines.py`） |
 | `43_network.py` | 「設定 → 通信」の `/api/network` と、自動の通信を控えているかを答える `net_quiet()` |
+| `48_look_ahead.py` | 調べ物を先に進める仕事を「設定 → 自動」とタスク・作業フォルダにつなぐ（決まりは `tools/look_ahead.py`） |
+| `52_loose_ends.py` | 途中の話を拾う仕事を「設定 → 自動」・会話の履歴・`/api/loose-ends`・`tasks.py loose-ends` につなぐ（決まりは `tools/loose_ends.py`） |
 | `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |

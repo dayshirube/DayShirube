@@ -89,7 +89,7 @@ def build(day: dt.date, *, ranked: list[tuple], carry_ids: list[str], work_spans
           window_spans: list[tuple[int, int]], meetings: list[tuple[int, int, str]], lunch: tuple[int, int] | None,
           pref: dict, personal_ids: set[str], open_parent_ids: set[str], week_start: dt.date,
           from_min: int | None = None, overdue: int = 0, capacity_notes: list[str] | None = None,
-          language: str = "ja") -> dict:
+          language: str = "ja", balances: dict | None = None) -> dict:
     """Lay out a draft plan for one day.
 
     ranked: decide.rank_tasks rows [(key, why, task, project)].
@@ -151,6 +151,8 @@ def build(day: dt.date, *, ranked: list[tuple], carry_ids: list[str], work_spans
             if touched and touched >= week_start:
                 continue   # already worked on this week
         need, missing = need_minutes(t, background)
+        if balances and tid in balances:
+            need, missing = balances[tid], False
         if missing:
             no_estimate.append(tid)
         queue.append({"task": t, "need": need, "personal": tid in personal_ids,
@@ -164,7 +166,7 @@ def build(day: dt.date, *, ranked: list[tuple], carry_ids: list[str], work_spans
             if not item:
                 break
             room = min(e - cur, budget - used)
-            take = min(item["need"], room)
+            take = min(item["need"], room, MAX_BLOCK)
             if take < min(min_block, item["need"]):
                 break
             t = item["task"]

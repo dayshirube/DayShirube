@@ -12,6 +12,8 @@ document.addEventListener("click", async (e) => {
   if (el.closest("#notifyBtn")) { showNotifications(); return; }
   if (el.closest("#editBtn")) { toggleEdit(); return; }
   const rt = el.closest("[data-retro]"); if (rt) { const v = +rt.dataset.retro, n = (D.retro?.weeks || []).length; state.retroIdx = v === 0 ? null : Math.min(n - 1, Math.max(0, (state.retroIdx ?? n - 1) + v)); render(false); return; }
+  const step = el.closest("[data-ai-step]");
+  if (step) { e.stopPropagation(); await taskAdvice.draft(step.dataset.aiStep); return; }
   const sw = el.closest("[data-start-work]"); if (sw) { e.stopPropagation(); startWork(sw.dataset.startWork); return; }
   const dsk = el.closest("[data-day-skill]"); if (dsk) { e.stopPropagation(); startDaySkill(dsk.dataset.daySkill); return; }
   if (el.closest("[data-now-memo]")) { e.stopPropagation(); memoLeaveOk().then((ok) => { if (!ok) return; if (MEMO.cur) MEMO.cur.dirty = false; location.hash = "#/memo"; setTimeout(memoNew, 30); }); return; }
@@ -255,7 +257,9 @@ function toastHide() {
 }
 // A toast moves above any chat composer it would cover, so a press meant for the composer never lands on it.
 function toastPlace() {
-  const t = $("#toast"), half = t.offsetWidth / 2, mid = innerWidth / 2;
+  const t = $("#toast");
+  if (typeof webNativeNotices === "function") webNativeNotices();   // beside the page drawn by the Mac app
+  const half = t.offsetWidth / 2, mid = t.offsetLeft;
   const tops = $$(".chat-box:not(.orb-morph *)").map((el) => el.getBoundingClientRect())
     .filter((r) => r.width && r.left < mid + half && r.right > mid - half && r.bottom > innerHeight - 28 - t.offsetHeight)
     .map((r) => r.top);
@@ -293,7 +297,7 @@ if (SERVED) {
     busy = true;
     try {
       const j = await api("/api/data");
-      if (JSON.stringify([j.data.projects, j.data.daily, j.data.people, j.data.contacts, j.data.profile, j.data.ui, j.data.capacity?.as_of, j.data.meeting_notes]) !== JSON.stringify([D.projects, D.daily, D.people, D.contacts, D.profile, D.ui, D.capacity?.as_of, D.meeting_notes])) {
+      if (JSON.stringify([j.data.projects, j.data.daily, j.data.people, j.data.contacts, j.data.profile, j.data.ui, j.data.capacity?.as_of, j.data.capacity?.external, j.data.meeting_notes]) !== JSON.stringify([D.projects, D.daily, D.people, D.contacts, D.profile, D.ui, D.capacity?.as_of, D.capacity?.external, D.meeting_notes])) {
         apply(j.data, false, { ifChanged: true });   // 今の画面の中身が変わらなければ描き直さない
         if (!toastT) toast(tr("最新のデータを取り込みました"));
       } else if (packWelcomeRefresh(j.data.packs) && route() === "packs") render(false);
@@ -301,7 +305,11 @@ if (SERVED) {
     busy = false;
   };
   window.addEventListener("focus", pull); document.addEventListener("visibilitychange", pull);
-  if (D.capacity?.as_of !== iso(new Date())) pull(); // 日付が変わってから初めて開いたとき
+  setInterval(() => {
+    const c = D.capacity?.external;
+    if (c?.pending || (c?.at && Date.now() / 1000 >= c.at + 900)) pull();
+  }, 60000);
+  if (D.capacity?.as_of !== iso(new Date()) || calendarPending()) pull(); // 日付が変わってから初めて開いたとき
 }
 
 function redirectCodexBookmark() {

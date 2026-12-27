@@ -6,6 +6,8 @@
   python3 tools/tasks.py disk keep <path> [--note <why>]
   python3 tools/tasks.py disk unkeep <path>
 
+From WSL, add --windows to see or measure the C drive (its folders are written as C:/...).
+
 Nothing is deleted from here. The choices are kept in data/pc-disk.json so that they are backed up with the workspace.
 """
 from __future__ import annotations
@@ -77,7 +79,7 @@ def kept(path: str, nodes: dict[str, int], keep: dict) -> dict | None:
     if row:
         more = kb - row.get("kb", kb)
         return {"own": True, "note": row.get("note", ""), "grown": more if more >= max(KEPT_GREW_KB, row.get("kb", 0) * KEPT_GREW) else 0}
-    inside = {k: str(Path(k).expanduser()) for k in keep}
+    inside = {k: pc_disk.full(k) for k in keep}
     inside = {k: p for k, p in inside.items() if p in nodes and p.startswith(path + os.sep)}
     outer = [k for k, p in inside.items() if not any(p.startswith(q + os.sep) for q in inside.values())]
     if not outer or any(kept(inside[k], nodes, keep)["grown"] for k in outer):
@@ -90,7 +92,7 @@ def remakeable(nodes: dict[str, int], keep: dict) -> list[dict]:
     """Totals of what can be made or downloaded again. Many small folders never reach the list of the largest places."""
     found: dict[str, dict] = {}
     inside: list[str] = []
-    skip = [str(Path(k).expanduser()) for k in keep]
+    skip = [pc_disk.full(k) for k in keep]
     for p in sorted(nodes):          # a folder comes before what is in it
         if any(p == s or p.startswith(s + os.sep) for s in skip) or (inside and p.startswith(inside[-1] + os.sep)):
             continue
@@ -231,7 +233,12 @@ def report(disk: "pc_disk.Disk") -> str:
 
 
 def cli(workspace: Path, gen: Path, argv: list[str]) -> int:
-    disk = pc_disk.Disk(gen, workspace)
+    windows = "--windows" in argv
+    argv = [a for a in argv if a != "--windows"]
+    if windows and not pc_disk.wsl_env.is_wsl():
+        print("--windows is for WSL", file=sys.stderr)
+        return 2
+    disk = (pc_disk.WindowsDisk if windows else pc_disk.Disk)(gen, workspace)
     cmd, rest = (argv[0] if argv else ""), argv[1:]
     note = ""
     if cmd == "keep" and "--note" in rest:
@@ -247,16 +254,16 @@ def cli(workspace: Path, gen: Path, argv: list[str]) -> int:
     elif cmd == "check" and rest:
         for p in rest:
             try:
-                print(json.dumps(check(p), ensure_ascii=False, indent=1))
+                print(json.dumps(check(pc_disk.full(p)), ensure_ascii=False, indent=1))
             except OSError as ex:
                 print(f"{p}: {ex}", file=sys.stderr)
                 return 1
     elif cmd in ("keep", "unkeep") and len(rest) == 1:
-        path = os.path.abspath(os.path.expanduser(rest[0]))
+        path = os.path.abspath(pc_disk.full(rest[0]))
         if cmd == "unkeep":
             disk.choices.unkeep(path)
         else:
-            kb = disk.size_of(path)
+            kb = (pc_disk.WindowsDisk(gen, workspace) if path.startswith("/mnt/c/") and pc_disk.wsl_env.is_wsl() else disk).size_of(path)
             if kb is None:
                 if not os.path.exists(path):
                     print(f"Not found: {path}", file=sys.stderr)

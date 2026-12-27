@@ -1,7 +1,7 @@
 /* The editor takes the place of the slide and its side column. Two rows: the tools, then the slide beside its contents. */
 .sc-editor { position: relative; container: sc-editor / inline-size; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); overflow: hidden; }
 .sc-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.sc-tools strong { font-size: 15px; }
+.sc-tools strong { font-size: 16px; }
 .sc-turn { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .sc-turn > span { min-width: 4.5em; text-align: center; }
 .sc-editor .sc-top { padding: 8px 12px; gap: 6px; flex-wrap: nowrap; }
@@ -14,7 +14,7 @@
 .sc-editor :is(.sc-end, .sc-format) .sc-tool > span { display: none; }
 .sc-editor :is(.sc-end, .sc-format) .sc-tool { width: 32px; height: 32px; padding: 0; }
 /* The tools of the selection, floating in the space around the slide (place() in canvas.js). */
-.sc-editor .sc-format { position: absolute; z-index: 7; width: max-content; max-width: calc(100% - 16px); padding: 4px 6px; gap: 2px; flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; font-size: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 4px 18px #11274726; transition: opacity .12s; }
+.sc-editor .sc-format { position: absolute; z-index: 7; width: max-content; max-width: calc(100% - 16px); padding: 4px 6px; gap: 2px; flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; font-size: 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 4px 18px #11274726; transition: opacity .12s; }
 .sc-editor .sc-format.off { opacity: 0; visibility: hidden; pointer-events: none; }
 .sc-format label { display: inline-flex; align-items: center; gap: 3px; margin-inline: 4px; color: var(--ink-2); }
 .sc-editor .sc-format [data-sc=ask] { width: auto; padding-inline: 8px 10px; gap: 5px; }
@@ -62,18 +62,18 @@
 .sc-marquee { position: absolute; z-index: 5; pointer-events: none; background: #157aff1f; outline: 1px solid #157aff; }
 .sc-align {
   position: absolute; z-index: 10; width: min(314px, calc(100% - 10px)); padding: 8px; box-sizing: border-box;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
   box-shadow: 0 6px 24px #11274724; font-size: 13px;
 }
 .sc-scope, .sc-grid, .sc-gaps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.sc-scope { padding: 3px; background: var(--surface-2); border-radius: 9px; }
+.sc-scope { padding: 3px; background: var(--surface-2); border-radius: 10px; }
 .sc-scope .ds-btn { border: 0; background: transparent; box-shadow: none; }
 .sc-scope .ds-btn[aria-pressed=true] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px #11274721; }
 .sc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 7px; }
 .sc-gaps { padding-top: 7px; border-top: 1px solid var(--line); }
 .sc-align [data-arrange] {
   display: flex; align-items: center; justify-content: center; gap: 5px; padding: 9px 2px;
-  background: transparent; color: inherit; border: none; border-radius: 7px; cursor: pointer; font: inherit;
+  background: transparent; color: inherit; border: none; border-radius: 6px; cursor: pointer; font: inherit;
 }
 .sc-grid button { flex-direction: column; }
 .sc-align svg { fill: currentColor; color: var(--accent); }
@@ -138,7 +138,7 @@
 .sc-panel .sp-grid .sp-drop.col { position: static; justify-self: center; height: 22px; min-height: 22px; }
 .sp-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .sc-panel .sp-grid .ds-input { padding: 6px 8px; font-size: 13px; min-height: 0; }
-.sp-grid select.ds-input { font-size: 17px; padding-block: 3px; }
+.sp-grid select.ds-input { font-size: 18px; padding-block: 3px; }
 .sc-sep:has(+ input:disabled) { display: none; }
 .sp-time { font-size: 12px; color: var(--ink-2); text-align: right; }
 .sp-foot { border-top: 1px solid var(--line); padding-top: 14px; }

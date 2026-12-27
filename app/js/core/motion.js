@@ -172,10 +172,20 @@ window.motionToastStack = motionToastStack;
 
 // ---- Streaming text: characters that just appeared fade in from a blur ----
 // st keeps when each length of the text was reached; key changes reset it (a different message).
-const MOTION_TAIL_MS = 420;
+const MOTION_TAIL_MS = 220;
 function motionTextTail(st, key, root) {
   if (MOTION_REDUCE.matches || !root) return;
-  const now = performance.now(), len = root.textContent.length;
+  // Preview toolbars, hidden code and diagram labels can change independently
+  // of the prose. Skip their entire subtrees when timing the tail.
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+      return node.matches(".katex, svg, pre, table, .cpv, .m-pv, .cw, button, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+    }
+  });
+  const now = performance.now(), texts = [];
+  let len = 0;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) { texts.push([n, len]); len += n.data.length; }
   const fresh = st.key !== key;   // a new message fades from its first character; a shrunk text (re-formatted) starts over quietly
   if (fresh || !st.stamps?.length || st.stamps.at(-1).len > len) { st.key = key; st.stamps = [{ len: fresh && len < 40 ? 0 : len, t: now - MOTION_TAIL_MS }]; }
   if (len > st.stamps.at(-1).len) st.stamps.push({ len, t: now });
@@ -184,14 +194,12 @@ function motionTextTail(st, key, root) {
   const segs = [];
   for (let i = 1; i < st.stamps.length; i++) segs.push({ a: st.stamps[i - 1].len, b: st.stamps[i].len, age: now - st.stamps[i].t });
   if (!segs.length) return;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), texts = [];
-  for (let n = walker.nextNode(), off = 0; n; n = walker.nextNode()) { texts.push([n, off]); off += n.data.length; }
   for (let i = texts.length - 1; i >= 0; i--) {
     let [node, off] = texts[i];
     if (off + node.data.length <= segs[0].a) break;
     for (let j = segs.length - 1; j >= 0; j--) {
       const s = segs[j], from = Math.max(s.a, off), to = Math.min(s.b, off + node.data.length);
-      if (to <= from || !node.parentNode || node.parentElement.closest(".katex, svg")) continue;
+      if (to <= from || !node.parentNode) continue;
       const mid = node.splitText(from - off); mid.splitText(to - from);
       const span = document.createElement("span"); span.className = "motion-ch"; span.style.animationDelay = `-${Math.round(s.age)}ms`;
       mid.replaceWith(span); span.append(mid);

@@ -57,6 +57,41 @@ const iconBtn = (icon, label, attrs = "", { cls = "sm", tip = "", href = "" } = 
   const common = `class="icon-btn${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(label)}" ${tip.includes("|") ? "data-tip" : "title"}="${esc(tip || label)}"`;
   return href ? `<a ${common} href="${esc(href)}"${href[0] === "#" ? "" : ' target="_blank" rel="noopener noreferrer"'}>${icon}</a>` : `<button type="button" ${common}>${icon}</button>`;
 };
+// "…" menu for actions that are used now and then, so a row keeps only its main buttons. `items` are ordinary button strings
+// (`menuItem`, or a `.btn` made elsewhere); "" is skipped, and "-" draws a line when something stands on both sides of it.
+const menuItem = (icon, label, attrs = "", cls = "") => `<button type="button" class="btn sm${cls && ` ${cls}`}" ${attrs}>${icon}<span>${esc(label)}</span></button>`;
+const moreMenu = (id, items, { label = tr("その他の操作"), cls = "sm" } = {}) => {
+  const rows = items.filter(Boolean).filter((x, i, all) => x !== "-" || (i > 0 && i < all.length - 1 && all[i - 1] !== "-"));
+  if (!rows.length) return "";
+  return `${iconBtn(I.ellipsis, label, `popovertarget="${esc(id)}" aria-haspopup="true"`, { cls: `more-btn-open ${cls}`.trim() })}
+    <div class="more-menu" id="${esc(id)}" popover role="group" aria-label="${esc(label)}">${rows.map((x) => x === "-" ? "<hr>" : x).join("")}</div>`;
+};
+const openMoreMenu = () => document.querySelector(".more-menu:popover-open");
+// The popover is in the top layer, so it is placed by hand: under the button, or above it when there is no room.
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest?.("[popovertarget]"), menu = opener && document.getElementById(opener.getAttribute("popovertarget"));
+  if (menu?.classList.contains("more-menu")) {
+    const r = opener.getBoundingClientRect(), high = 16 + 38 * menu.querySelectorAll("button, a").length;
+    const below = r.bottom + 4 + high < innerHeight || r.top < high;
+    Object.assign(menu.style, {
+      right: `${Math.max(8, document.documentElement.clientWidth - r.right)}px`,
+      top: below ? `${r.bottom + 4}px` : "auto", bottom: below ? "auto" : `${innerHeight - r.top + 4}px`,
+    });
+    return;
+  }
+  // Close first: focus goes back to the "…" button, and a dialog the item opens returns it there when it closes.
+  if (e.target.closest?.(".more-menu button, .more-menu a")) openMoreMenu()?.hidePopover();
+}, true);
+document.addEventListener("keydown", (e) => {
+  const menu = openMoreMenu();
+  if (!menu || !["Escape", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === "Escape") { menu.hidePopover(); document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`)?.focus({ preventScroll: true }); return; }
+  const all = [...menu.querySelectorAll("button:not([disabled]), a")], at = all.indexOf(document.activeElement), step = e.key === "ArrowDown" ? 1 : -1;
+  all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length]?.focus();
+}, true);
+document.addEventListener("scroll", (e) => { const m = openMoreMenu(); if (m && !m.contains(e.target)) m.hidePopover(); }, true);
 // Small x inside a chip, tab or input (remove this item / clear the field). Standalone x buttons use closeBtn(attrs, { label }).
 const xBtn = (attrs = "", label = "外す", cls = "") =>
   `<button type="button" class="ds-x${cls && ` ${cls}`}"${attrs && ` ${attrs}`} aria-label="${esc(label)}" title="${esc(label)}">${I.x}</button>`;

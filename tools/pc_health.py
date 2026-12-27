@@ -23,6 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import wsl_env
 from windows_host import EXPLORER, NATIVE, SYSTEM32
 
 POWERCFG = str(SYSTEM32 / "powercfg.exe")
@@ -57,13 +58,21 @@ foreach ($s in ($c | Where-Object { $_.Path -like '*\process(*)\% processor time
   if ($k -in '_total', 'idle') { continue }
   $procCpu[$k] = [double]$procCpu[$k] + $s.CookedValue / $n
 }
-$top = $procCpu.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 10 | ForEach-Object { @{ n = $_.Key; v = [math]::Round($_.Value, 1) } }
-$mem = Get-Process | Group-Object ProcessName | ForEach-Object { @{ n = $_.Name; c = $_.Count; v = [math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum) / 1MB) } } | Sort-Object { $_.v } -Descending | Select-Object -First 10
+# The counters give names in lower case. Use the name of the process, and give both values for every name in either list.
+$memAll = @(Get-Process | Group-Object ProcessName | ForEach-Object { @{ n = $_.Name; c = $_.Count; v = [math]::Round((($_.Group | Measure-Object WorkingSet64 -Sum).Sum) / 1MB) } } | Sort-Object { $_.v } -Descending)
+$name = @{}; foreach ($x in $memAll) { $name[$x.n] = $x.n }
+$cpuAll = @($procCpu.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { @{ n = $(if ($name[$_.Key]) { $name[$_.Key] } else { $_.Key }); v = [math]::Round($_.Value, 1) } })
+$show = @{}; foreach ($x in @($cpuAll | Select-Object -First 10) + @($memAll | Select-Object -First 10)) { $show[$x.n] = 1 }
+$top = $cpuAll | Where-Object { $show[$_.n] }
+$mem = $memAll | Where-Object { $show[$_.n] }
+$vhd = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss' | Get-ItemProperty | ForEach-Object {
+  $f = Join-Path ($_.BasePath -replace '^\\\\\?\\', '') $(if ($_.VhdFileName) { $_.VhdFileName } else { 'ext4.vhdx' })
+  @{ n = $_.DistributionName; gb = $(if (Test-Path -LiteralPath $f) { [math]::Round((Get-Item -LiteralPath $f).Length / 1GB, 1) } else { $null }) } })
 $os = Get-CimInstance Win32_OperatingSystem
 $bat = Get-CimInstance Win32_Battery | Select-Object -First 1
 $d = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
 $g = [Guid]::Empty; [void][BridgePc.P]::PowerGetEffectiveOverlayScheme([ref]$g)
-@{ cores = $n; cpu = [math]::Round($cpu, 1); perf = [math]::Round($perf, 1); top_cpu = @($top); top_mem = @($mem);
+@{ cores = $n; cpu = [math]::Round($cpu, 1); perf = [math]::Round($perf, 1); top_cpu = @($top); top_mem = @($mem); vhd = $vhd;
    mem_total = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1); mem_free = [math]::Round($os.FreePhysicalMemory / 1MB, 1);
    battery = $(if ($bat) { @{ status = [int]$bat.BatteryStatus; charge = [int]$bat.EstimatedChargeRemaining } } else { $null });
    disk_total = $(if ($d) { [math]::Round($d.Size / 1GB, 1) } else { $null }); disk_free = $(if ($d) { [math]::Round($d.FreeSpace / 1GB, 1) } else { $null });
@@ -197,10 +206,9 @@ def _size_gb(v: str) -> float | None:
 
 
 def wsl_status() -> dict:
-    mi = {}
-    for line in Path("/proc/meminfo").read_text().splitlines():
-        k, _, v = line.partition(":")
-        mi[k] = int(v.split()[0]) / 1024 / 1024   # GB
+    import shutil
+    from pc_monitor_wsl import meminfo
+    mi, disk = meminfo(), shutil.disk_usage("/")
     f = wslconfig_path()
     text = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
     ini = _parse_ini(text)
@@ -217,7 +225,9 @@ def wsl_status() -> dict:
         "path": str(f), "exists": f.exists(), "text": text, "config": cur,
         "mem_total": round(total, 1), "mem_used": round(total - mi.get("MemAvailable", 0), 1),
         "cache": round(mi.get("Cached", 0) + mi.get("Buffers", 0), 1),
-        "cpus": os.cpu_count(),
+        "cpus": os.cpu_count(), "name": os.environ.get("WSL_DISTRO_NAME") or "",
+        "swap_total": round(mi.get("SwapTotal", 0), 1), "swap_used": round(mi.get("SwapTotal", 0) - mi.get("SwapFree", 0), 1),
+        "disk_used": round(disk.used / 1024 ** 3, 1),
         # 上限を書いたのに WSL の見えているメモリが違う → まだ反映されていない（wsl --shutdown が要る）
         "pending": bool(limit and abs(limit - total) > max(0.6, limit * 0.15)),
     }
@@ -319,6 +329,8 @@ def _advice(w: dict, thr: dict | None, wsl: dict | None) -> list[dict]:
     big = (w.get("top_mem") or [{}])[0]
     if w.get("mem_total") and big.get("v", 0) / 1024 >= w["mem_total"] * 0.2:
         out.append({"level": "info", "text": f"{big['n']} がメモリを {big['v'] / 1024:.1f}GB 使っている（{big.get('c', 1)} プロセス）。使っていないタブ・ウィンドウを閉じると減る"})
+    if wsl and wsl.get("mem_total") and wsl["mem_used"] / wsl["mem_total"] >= 0.9:
+        out.append({"level": "warn", "text": f"WSL のメモリの空きが少ない（{wsl['mem_total']:.1f}GB のうち {wsl['mem_used']:.1f}GB を使用）。使っていない AI の会話・サーバーを終えるか、「設定」で上限を上げる"})
     if wsl and wsl.get("pending"):
         out.append({"level": "info", "text": ".wslconfig の上限がまだ効いていない。作業の区切りに PowerShell で wsl --shutdown"})
     out += common_advice(w, "win")
@@ -327,12 +339,32 @@ def _advice(w: dict, thr: dict | None, wsl: dict | None) -> list[dict]:
     return out
 
 
+def _cpu_ticks() -> tuple[int, int]:
+    """(idle, total) of this Linux since it started; zeros elsewhere."""
+    try:
+        v = [int(x) for x in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
+    except (OSError, ValueError):
+        return 0, 0
+    return v[3] + v[4], sum(v)
+
+
 def status() -> dict:
     if sys.platform == "darwin":
         import pc_health_mac
         return pc_health_mac.status()
 
     errors = []
+    before = _cpu_ticks()
+    if wsl_env.is_wsl():   # ask Linux while Windows is answering
+        import pc_linux
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(1) as pool:
+            health = pool.submit(pc_linux.status)
+            return _status(errors, before, health)
+    return _status(errors, before, None)
+
+
+def _status(errors: list, before: tuple[int, int], health) -> dict:
     try:
         w = _ps(PS_STATUS)
         w["top_cpu"] = w.get("top_cpu") or []
@@ -361,6 +393,11 @@ def status() -> dict:
                 p = w["userprofile"]
                 _PROFILE.append(f"/mnt/{p[0].lower()}/" + p[3:].replace("\\", "/"))
             wsl = wsl_status()
+            wsl["linux"] = health.result() if health else None
+            vhd = w.pop("vhd", None) or []
+            wsl["vhd_gb"] = next((x.get("gb") for x in (vhd if isinstance(vhd, list) else [vhd]) if x.get("n") == wsl["name"]), None)
+            idle, total = (b - a for a, b in zip(before, _cpu_ticks()))   # over the seconds that Windows took to answer
+            wsl["cpu"] = round(100 * (1 - idle / total)) if total > 0 else None
         except Exception as ex:
             errors.append(f"WSL: {ex}")
         try:   # Linux 側の Claude Code・Codex・Bridge
@@ -370,7 +407,7 @@ def status() -> dict:
             errors.append(f"AI・Bridge の集計: {ex}")
     import datetime as dt
     return {"fetched_at": dt.datetime.now().isoformat(timespec="seconds"), "win": w, "ai": ai, "throttle": thr, "schemes": sch, "wsl": wsl,
-            "load_monitor": NATIVE,
+            "load_monitor": NATIVE or wsl_env.is_wsl(),
             "task_manager": TASKMGR.is_file(),
             "modes": {k: v[1] for k, v in MODES.items()}, "advice": _advice(w, thr, wsl) if w else [], "errors": errors}
 

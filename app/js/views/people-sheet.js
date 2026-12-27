@@ -31,8 +31,7 @@ function lastTalkHtml(x, last) {
 
 function topicsHtml(x) {
   const st = personState(x), pr = progressSince(x), out = [];
-  for (const t of st.waits) { const w = waitInfo(t); out.push(psTask(t, `<b>${tr("聞く")}</b>${esc(t.waiting_for || t.title)}`, w?.days != null ? tr("{0}日待ち", { 0: w.days }) : "", w?.nudge ? "is-hot" : "")); }
-  for (const t of st.gives) out.push(psTask(t, `<b>${tr("渡す")}</b>${esc(t.title)}`, t.dueD ? md_(t.dueD) : "", t.dueD && t.dueD < TODAY ? "is-hot" : ""));
+  if (!SERVED) out.push(...followupTasks(x, []));
   const moved = pr.rows.filter((r) => !st.waits.includes(r.t) && !st.gives.includes(r.t));
   for (const r of moved.slice(0, PS_TOPICS)) out.push(psTask(r.t, `<b>${r.t.status === "done" ? tr("完了") : tr("進み")}</b>${esc(r.t.title)}`, tr("記録 {0}件", { 0: r.n })));
   for (const h of x.report_for) out.push(`<li class="ps-fixed"><b>${tr("いつも")}</b>${esc(h)}</li>`);
@@ -51,6 +50,13 @@ function profileHtml(x) {
     ${x.notes ? `<h5>${tr("メモ")}</h5><div class="d-wait">${esc(x.notes)}</div>` : ""}`;
 }
 
+function personReportingLines(x) {
+  const { managers, reports } = peopleHierarchy();
+  const row = (label, people) => !people.length ? "" : `<div class="ps-reports"><b>${tr(label)}</b>
+    ${people.map(p => `<button type="button" class="btn sm" data-person="${esc(p.key)}">${esc(p.name)}</button>`).join("")}</div>`;
+  return row("直属の上司", managers.get(x)) + row("直属の部下", reports.get(x));
+}
+
 function openPerson(key, keep = false) {
   const x = PERSON[key];
   if (!x) {
@@ -61,6 +67,7 @@ function openPerson(key, keep = false) {
   const quiet = !contactsOf(x).length && !relatedWork(x).length;
   openDrawer(`
     <div class="ps-head">${avatar(x.name, "xl")}<div><h2 class="d-title">${esc(x.name)}</h2>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div></div>
+    ${personReportingLines(x)}
     <div class="ps-when">
       <div class="${nm ? "is-next" : ""}"><small>${tr("次に会う")}</small><b>${nm ? `${+nm.d === +TODAY ? tr("今日") : mdw(nm.d)}${nm.m.time ? ` ${esc(String(nm.m.time).split("-")[0])}` : ""}` : tr("予定なし")}</b>${nm ? `<span>${esc(nm.m.title)}</span>` : ""}</div>
       <div><small>${tr("最後")}</small><b>${contactAgo(last)}</b>${last ? `<span>${mdw(last)}</span>` : ""}</div>
@@ -68,7 +75,9 @@ function openPerson(key, keep = false) {
     ${SERVED ? `<div class="ps-acts">
       <button type="button" class="btn primary" data-ppl-prep="${esc(x.key)}">${I.spark}${tr("AI と準備する")}</button>
       <button type="button" class="btn" data-ppl-talk="${esc(x.key)}">${I.chat}${tr("話したことを残す")}</button>
+      <button type="button" class="btn" data-ppl-review="${esc(x.key)}">${I.spark}${tr("AIと振り返る")}</button>
       ${iconBtn(I.edit, tr("編集"), `data-ppl-edit="${esc(x.key)}"`)}</div>` : ""}
+    ${SERVED ? `<div class="d-sec" data-followups="${esc(x.key)}">${followupHeading(x)}</div>` : ""}
     <div class="d-sec ps-last" data-ps-last="${esc(x.key)}">${lastTalkHtml(x, null)}</div>
     ${topicsHtml(x)}
     <div class="d-sec"><h4>${I.clock}${tr("これまでのやりとり")}</h4><div data-pt="${esc(x.key)}">${personTimelineHtml(x)}</div></div>
@@ -81,19 +90,29 @@ function openPerson(key, keep = false) {
 async function loadPersonTimeline(x) {
   if (!SERVED) return;
   try {
-    const j = await apiGet("/api/person?" + namesOf(x).map((n) => "name=" + encodeURIComponent(n)).join("&"));
+    const j = await apiGet("/api/person?person=" + encodeURIComponent(x.key) + "&" + namesOf(x).map((n) => "name=" + encodeURIComponent(n)).join("&"));
     const at = (attr) => [...drawer.querySelectorAll(`[${attr}]`)].find((el) => el.getAttribute(attr) === x.key);
     const pt = at("data-pt"), pw = at("data-pw"), last = at("data-ps-last");
+    const panel = at("data-followups");
+    if (panel) panel.innerHTML = followupPanel(x, j);
     if (pt) pt.innerHTML = personTimelineHtml(x, j.items || []);
     if (pw) pw.innerHTML = personWorkHtml(x, j.items || []);
     if (last) last.innerHTML = lastTalkHtml(x, j.last);
-  } catch { /* without the minutes, the parts built from the tasks stay */ }
+  } catch {
+    const panel = [...drawer.querySelectorAll("[data-followups]")].find((el) => el.dataset.followups === x.key);
+    if (panel) panel.innerHTML = followupPanel(x, { followupError: true });
+  }
 }
 
 function prepDraft(x) {
   const nm = nextMeet(x);
-  return nm ? tr("{0} の「{1}」で{2}と会います。/meeting の手順で、前回の議事録の宿題・前回からの進み・聞くことを短くまとめてください。", { 0: `${mdw(nm.d)} ${nm.m.time || ""}`.trim(), 1: nm.m.title, 2: x.name })
+  const prompt = nm ? tr("{0} の「{1}」で{2}と会います。/meeting の手順で、前回の議事録の宿題・前回からの進み・聞くことを短くまとめてください。", { 0: `${mdw(nm.d)} ${nm.m.time || ""}`.trim(), 1: nm.m.title, 2: x.name })
     : tr("近いうちに{0}と話します。前回話したことと、今回話すとよいことを短くまとめてください。", { 0: x.name });
+  return prompt + "\n" + tr("メンバーの話題・約束・採用済みの記憶も確認してください。");
+}
+
+function reviewFollowups(who) {
+  return tr("{0}との直近の会話記録と議事録から、次回の話題、未登録の約束、明言された希望を根拠付きでメンバーの候補にしてください。既存タスクとの重複を避け、完了や回答待ちへの変更は提案に留めてください。", { 0: who });
 }
 
 // ---------- forms ----------
@@ -116,6 +135,18 @@ const talkDialog = (x) => pplDialog(`<h3>${tr("{0}と話したこと", { 0: esc(
   ${askActions(tr("残す"))}`,
   (f) => ({ date: f.date.value, note: f.note.value.trim(), kind: $("[data-talk-kind].on", f)?.dataset.talkKind || "meet" }), "note");
 
+function managerChoices(x) {
+  const { roster, reaches } = peopleHierarchy();
+  const chosen = new Set(asNames(x?.managers).map(pkey));
+  const available = [...roster.values()].filter(p => p && (!x || !reaches(p, x)));
+  const labels = new Map(available.map(p => [p.key, p.name]));
+  const keys = [...new Set([...chosen, ...labels.keys()])];
+  if (!keys.length) return "";
+  return `<fieldset class="ps-managers"><legend>${tr("直属の上司（複数可）")}</legend><div class="ps-checks">
+    ${keys.map(k => `<label class="docs-check"><input type="checkbox" name="managers" value="${esc(k)}" ${chosen.has(k) ? "checked" : ""}>${esc(labels.get(k) || k + " · " + tr("要確認"))}</label>`).join("")}
+  </div></fieldset>`;
+}
+
 function personDialog(x, name = "") {
   const v = x || {}, text = (k, label, ph = "") => `<label>${label}<input name="${k}" value="${esc(v[k] || "")}" placeholder="${ph}"></label>`;
   const lines = (k, label) => `<label>${label}<textarea name="${k}" rows="2">${esc((v[k] || []).join("\n"))}</textarea></label>`;
@@ -127,6 +158,7 @@ function personDialog(x, name = "") {
     <details class="ps-more" ${x ? "open" : ""}><summary>${tr("くわしく")}</summary><div class="ps-fields">
       <div class="row2">${text("team", tr("チーム"))}${text("role", tr("役割"))}</div>
       ${orgs.length ? `<label>${tr("拠点")}<select name="org"><option value=""></option>${orgs.map(([k, o]) => `<option value="${esc(k)}" ${k === v.org ? "selected" : ""}>${esc(o?.label || k)}</option>`).join("")}</select></label>` : ""}
+      ${managerChoices(x)}
       ${lines("handles", tr("担当・していること（1行に1つ）"))}
       ${lines("report_for", tr("いつも話すこと（1行に1つ）"))}
       ${lines("aliases", tr("別の呼び方（1行に1つ）"))}
@@ -136,6 +168,8 @@ function personDialog(x, name = "") {
       const out = { circles: [...f.querySelectorAll("[name=circles]:checked")].map((c) => c.value) };
       for (const k of ["name", "relation", "team", "role", "org", "notes"]) if (f.elements[k]) out[k] = f.elements[k].value.trim();
       for (const k of ["handles", "report_for", "aliases"]) out[k] = f.elements[k].value.split("\n").map((l) => l.trim()).filter(Boolean);
+      const inputs = [...f.querySelectorAll("[name=managers]")];
+      if (inputs.some(c => c.checked !== c.defaultChecked)) out.managers = inputs.filter(c => c.checked).map(c => c.value);
       return out;
     }, x ? "relation" : "name");
 }
@@ -152,8 +186,12 @@ async function pplSave(body, key, done) {
 const pplOpenKey = () => $("#drawerBody [data-pt]")?.dataset.pt;
 
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest?.("[data-ppl-add], [data-ppl-edit], [data-ppl-talk], [data-ppl-untalk], [data-ppl-prep]");
+  const b = e.target.closest?.("[data-ppl-add], [data-ppl-edit], [data-ppl-talk], [data-ppl-untalk], [data-ppl-prep], [data-ppl-review]");
   if (!b) return;
+  if (b.dataset.pplReview) {
+    if (await chatOpenDraft(reviewFollowups(b.dataset.pplReview))) hideDrawer(false);
+    return;
+  }
   if (b.dataset.pplPrep) { const x = PERSON[b.dataset.pplPrep]; if (x && await chatOpenDraft(prepDraft(x))) hideDrawer(false); return; }
   if (!EDIT) { editOffToast(); return; }
   if (b.dataset.pplUntalk) { await pplSave({ action: "untalk", id: b.dataset.pplUntalk }, pplOpenKey(), (r) => toast(tr("記録を取り消しました"), "ok", { label: tr("元に戻す"), run: () => pplSave({ ...r, action: "talk" }, pplOpenKey()) })); return; }
@@ -167,4 +205,59 @@ document.addEventListener("click", async (e) => {
     const v = await personDialog(null, b.dataset.pplAdd);
     if (v) await pplSave({ action: "add", ...v }, null, (r) => toast(tr("{0} を追加しました{1}", { 0: r.key, 1: "" })));
   }
+});
+
+// Follow-ups are kept on the person, even when there is no next meeting.
+function followupButton(op, label, row = {}) {
+  return `<button type="button" class="btn sm" data-follow="${op}" data-entry="${esc(JSON.stringify(row))}">${esc(tr(label))}</button>`;
+}
+
+function followupHeading(x) {
+  return `<div class="pf-head"><h4>${I.chat} ${tr("次に聞きたいこと")}</h4>${followupButton("add", "話題を追加")}</div>`;
+}
+
+function followupRow(r) {
+  const btn = (op, label) => followupButton(op, label, r);
+  const review = r.state === "review", done = r.state === "done";
+  const kind = { topic: "話題", wait: "相手の番", give: "自分の番", memory: "AIの記憶" }[r.kind];
+  const primary = done ? btn("reopen", "元に戻す") : review ? btn("accept", "候補を採用")
+    : r.kind === "memory" ? "" : (r.kind === "topic" ? btn("wait", "回答待ち") : "") + btn("done", "完了");
+  return `<div class="pf-row">
+    <div>${review || r.kind !== "topic" ? `<span class="badge">${tr(kind)}</span> ` : ""}<span>${esc(r.text)}</span>
+    ${r.due ? `<b class="${r.due < iso(TODAY) && !done ? "pf-late" : ""}">${esc(r.due)}</b>` : ""}</div>
+    ${r.source ? `<details><summary class="sub">${tr("根拠")} · ${esc(r.date)}</summary>${esc(r.source)}</details>` : ""}
+    <div class="pf-actions">${primary}${done ? "" : btn("edit", "編集")}${btn("delete", review ? "見送る" : "削除")}</div>
+  </div>`;
+}
+
+function followupPanel(x, j) {
+  const rows = j.followups || [], opened = rows.filter((r) => r.state === "open");
+  const group = (title, items, folded = false) => !items.length ? "" : folded
+    ? `<details class="ps-more"><summary>${tr(title)} · ${items.length}</summary>${items.join("")}</details>`
+    : `<h4>${tr(title)}</h4>${items.join("")}`;
+  const topics = opened.filter((r) => r.kind === "topic");
+  return followupHeading(x) + (j.followupError ? `<p role="alert">${tr("読み込めませんでした")}</p>` : "")
+    + topics.map(followupRow).join("")
+    + group("残っている約束", followupPromises(x, j))
+    + group("AIの記憶", opened.filter((r) => r.kind === "memory").map(followupRow))
+    + group("確認する候補", rows.filter((r) => r.state === "review" && !r.linked).map(followupRow))
+    + group("過去の宿題", followupHistory(x, j), true)
+    + group("完了", rows.filter((r) => r.state === "done" && !r.hidden).map(followupRow), true);
+}
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-follow]");
+  if (!b) return;
+  const who = b.closest("[data-followups]").dataset.followups, row = JSON.parse(b.dataset.entry);
+  const op = b.dataset.follow;
+  if (!EDIT) { editOffToast(); return; }
+  const req = { action: "followup", op, who, id: row.id, revision: row.revision };
+  if (op === "add" || op === "edit") {
+    const text = await ask({ title: tr(op === "add" ? "話題を追加" : "編集"), label: who, value: row.text || "", required: true, maxLength: 500, ok: tr("保存") });
+    if (!text?.trim()) return;
+    req.text = text.trim();
+    req.kind = "topic";
+  } else if (op === "delete" && !await askOk(tr("削除しますか？") + "\n" + row.text, { danger: true, ok: tr("削除") })) return;
+  if (row.origin && !row.id) Object.assign(req, { ...row, op: op === "dismiss" ? "dismiss" : "add" });
+  await pplSave(req, who);
 });

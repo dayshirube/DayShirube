@@ -152,10 +152,11 @@ class KeyFiles(unittest.TestCase):
         self.addCleanup(approvals.close)
         env = {"HOME": str(self.ws), "PATH": os.environ["PATH"], "TMPDIR": str(self.ws), "ANTHROPIC_API_KEY": "sk-fake",
                "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{server.server_port}", **env, **more}
-        run = subprocess.run([shutil.which("claude"), "-p", "go", "--model", os.environ.get("DAYSHIRUBE_CLAUDE_E2E_MODEL", "claude-sonnet-5-5"),
+        import claude_stdio
+        run = claude_stdio.run([shutil.which("claude"), "-p", "--model", os.environ.get("DAYSHIRUBE_CLAUDE_E2E_MODEL", "claude-sonnet-5-5"),
                               "--permission-mode", "auto", "--allowedTools", "Bash(cat *)",
                               "--settings", json.dumps(chat_outside.settings(self.ws)), *args],
-                             cwd=self.ws, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
+                               approvals, cwd=self.ws, env=env, timeout=180)
         detail = run.stdout + run.stderr + json.dumps(results, ensure_ascii=False)[:4000]
         self.assertEqual(len(results), len(calls), detail)
         shown = ["made-up-value" in json.dumps(r) or "PRIVATE" in json.dumps(r) for r in results]

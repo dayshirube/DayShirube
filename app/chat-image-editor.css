@@ -16,7 +16,7 @@
   margin: auto;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 16px 64px #0004;
@@ -40,7 +40,7 @@
 .chat-image-editor button, .chat-image-editor input {
   min-height: 38px;
   padding: 4px 9px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid transparent;
   font-size: .875rem;
   font-weight: 600;
@@ -74,7 +74,7 @@
   bottom: 12px;
   max-width: calc(100% - 24px);
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
 }

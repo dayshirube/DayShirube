@@ -148,13 +148,13 @@ def credentials_path(directory: Path) -> Path:
     return legacy if legacy.is_file() and not config.is_file() else config
 
 
-def calendar_range(directory: Path, first: str, stop: str, timezone: str) -> dict:
+def calendar_range(directory: Path, first: str, stop: str, timezone: str | dt.tzinfo) -> dict:
     config = credentials_path(directory)
     if not config.is_file():
         return {"configured": False, "days": {}}
     try:
         first_day, stop_day = dt.date.fromisoformat(first), dt.date.fromisoformat(stop)
-        zone = ZoneInfo(timezone)
+        zone = timezone if isinstance(timezone, dt.tzinfo) else ZoneInfo(timezone)
     except (KeyError, ValueError):
         raise ValueError("日付またはタイムゾーンが不正です") from None
     if not 1 <= (stop_day - first_day).days <= 42:

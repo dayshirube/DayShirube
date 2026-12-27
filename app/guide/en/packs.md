@@ -137,14 +137,59 @@ In **Discussions & tips** in [Packs](#/packs) on your PC, write down what’s ha
 
 > Anyone who can read the shared folder sees your posts, and anyone who can edit it can change them. Use it only with people you trust, and don’t write personal information. Withdrawing a post doesn’t remove it from files already saved.
 
+## Explore the whole network
+
+In [People](#/people), open **Connections** and choose **Everyone’s network**. The diagram includes everyone matching your filters. A line connects two people who share a record. In the default **Person** view, gray avatars have no shared records under the current filters.
+
+Set **Color by** to **Organization / location** or **Team** to give members of the same group a shared color. Gray now means unassigned. A dashed ring marks someone with no shared records. Select a group in the legend to highlight its members, then select it again to clear the highlight. Counts include only people on the current diagram. Both maps use the same color setting, which this browser remembers.
+
+![Nine people, twelve connected pairs and one person with no shared records](images/people-network.png)
+
+Select a person to highlight their connections. The number next to each name below the diagram counts shared records. Select a line or a linked name to see those records in **One person**. For larger groups, use **+** to zoom in or choose a name from **People**.
+
+## Create documents from your material
+
+Ask in a chat for a report, a proposal or a set of instructions. With notes, Excel files or tasks as material, the AI goes all the way to a Word file.
+
+> Write a proposal for the department heads from this meeting note and the cost estimate in Excel
+
+- **Check the numbers**: select a number with a dotted underline to open its source at the matching words. **Where the numbers come from**, above the title, lists them all and shows how many need a look. The check covers whether the number and the words exist, so read the text yourself for overstatements.
+- **Hand it over in Word**: choose **Word** from the export icon. The file has a cover, a table of contents, page numbers and tidy tables. To fill in the page numbers of the contents, right-click the contents in Word and choose **Update Field**.
+- **Make Excel files**: ask “Make an estimate in Excel from these conditions” and you get a table with live formulas. Change the period or a price, and the amounts change too.
+- **Look at Excel files**: each sheet is shown on the screen. Yellow cells are inputs, and a blue corner marks a formula. Select one to see what it is calculated from.
+- **Change Excel files**: ask “Make the period six months” in a chat, and everything that depends on it changes too. To edit it yourself, use **Open in app**.
+- **Connect a document to Excel**: ask “Write a proposal connected to this Excel file”, and the document tells you when the numbers in Excel have changed. **Update the document from Excel** changes them all at once. Only the numbers change, so read the headings and conclusions again, or choose **Ask AI to review the wording**.
+
+## Open documents from a task
+
+On desktop, the Document creation pack shows up to three **Related documents** in task details. Each title includes a reason, such as a work link, resume note, next action or progress log. Use **Show more** for the rest.
+
+![Related documents in task details](images/task-documents.png)
+
+- **Pin** keeps a document at the top. To undo **Hide**, expand the hidden list and choose **Show again**.
+- In the document viewer, **Related tasks** takes you back to tasks, including completed ones.
+- Documents opened from the task or its chat appear in the history. Documents reported as created by its chat appear as outputs. Only documents listed in registered folders appear.
+- Pins, hidden items, history and output associations are saved in your workspace and available in other browsers using it. Viewing related documents or tasks in your previous browser transfers matching records. Entries for documents outside the current catalog stay in that browser. Original files stay in place.
+
+**Suggested documents** shows up to three items from the same project based on terms shared with the task title or next action and use in similar tasks. Open a suggestion or choose **Pin** to add it to related documents. **Hide** removes it for this task. The section only appears when there are suggestions.
+
+![Suggestions based on shared terms and previous use](images/task-recommendations.png)
+
+When there are fewer than three suggestions, DayShirube also looks for words from the task title in documents from the same project. Extra suggestions appear below the original ones with a **Text match** excerpt. The search runs on your device.
+
+![A suggestion with a matching excerpt](images/task-body-match.png)
+
 ## Make and present slides
 
 Tell the chat at the bottom right the topic, audience, purpose and length.
 
-> Make slides for a department meeting, to get a trial budget approved for our new service. I have 10 minutes.
+> Make slides for a department meeting, to get a trial budget approved for our new service. I have 10 minutes. Use my notes "Current state" and "Cost estimate".
+
+With material (files, notes or tasks), the AI goes all the way to the export. Without it, the AI shows an outline first.
 
 - **Change something**: select it, press **Ask AI**, and write something like “Make this heading shorter.”
 - **Edit it yourself**: press **Edit** and double-click the text. It’s saved automatically.
+- **Check the numbers**: under **Where the numbers come from** on the right, select a source to open it at the original words. If something says **Check**, select **Ask AI to check**. This confirms that the words and numbers exist, so read the source yourself to see whether the slide overstates it.
 - **Go back**: use **Undo**, or **Restore earlier version** above the slide (up to 20 for each slide).
 - **Reorder**: drag in the list on the left.
 - **Present**: press **▶**. Use **Present from here** to start partway, and Esc to finish.

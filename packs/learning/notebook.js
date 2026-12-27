@@ -146,12 +146,23 @@ document.addEventListener("drop", (e) => {
   const files = [...(e.dataTransfer?.files || [])].filter((f) => f.type.startsWith("image/")); if (!files.length) return;
   e.preventDefault(); nbAddImages(files);
 });
+// The picture of the first screen: a map of a subject (how far each part is learned) with a chapter in front
+const NB_WELCOME_ART = `<svg viewBox="0 0 480 320" preserveAspectRatio="xMidYMid meet">
+  <path class="wa-path" d="M150 150C120 110 110 90 88 78M150 150c50-60 90-80 140-84M150 150c-20 50-34 74-62 92M150 150c60 0 110-10 160 10M290 66c40 0 70 6 98 26"/>
+  <g class="wa-1"><circle class="wa-paper" cx="150" cy="150" r="36"/><circle cx="150" cy="150" r="30" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="150" cy="150" r="30" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="132 188" transform="rotate(-90 150 150)"/><circle cx="150" cy="150" r="13" fill="var(--accent)"/></g><g class="wa-2"><circle class="wa-paper" cx="88" cy="78" r="23"/><circle cx="88" cy="78" r="17" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="88" cy="78" r="17" fill="none" stroke="#1baf7a" stroke-width="5" stroke-linecap="round" stroke-dasharray="107 107" transform="rotate(-90 88 78)"/><circle cx="88" cy="78" r="7" fill="#1baf7a"/><circle class="wa-paper" cx="290" cy="66" r="26"/><circle cx="290" cy="66" r="20" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="290" cy="66" r="20" fill="none" stroke="#6250d6" stroke-width="5" stroke-linecap="round" stroke-dasharray="57 126" transform="rotate(-90 290 66)"/><circle cx="290" cy="66" r="8" fill="#6250d6"/><circle class="wa-paper" cx="88" cy="242" r="23"/><circle cx="88" cy="242" r="17" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="88" cy="242" r="17" fill="none" stroke="#eda100" stroke-width="5" stroke-linecap="round" stroke-dasharray="32 107" transform="rotate(-90 88 242)"/><circle cx="88" cy="242" r="7" fill="#eda100"/><circle class="wa-paper" cx="388" cy="92" r="21"/><circle cx="388" cy="92" r="15" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="388" cy="92" r="15" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="14 94" transform="rotate(-90 388 92)"/><circle cx="388" cy="92" r="6" fill="var(--accent)"/></g>
+  <g class="wa-4"><g transform="translate(226 134)"><rect class="wa-paper" width="196" height="146" rx="14"/><rect class="wa-main" x="20" y="22" width="34" height="8" rx="4"/><rect class="wa-ink" x="20" y="40" width="124" height="11" rx="5.5"/><rect class="wa-line" x="20" y="66" width="156" height="7" rx="3.5"/><rect class="wa-line" x="20" y="82" width="140" height="7" rx="3.5"/><rect class="wa-soft" x="20" y="102" width="156" height="26" rx="8"/><circle class="wa-good" cx="36" cy="115" r="6"/><rect class="wa-line" x="50" y="112" width="86" height="7" rx="3.5"/></g></g></svg>`;
+document.addEventListener("click", (e) => {
+  if (e.target.closest?.("[data-nb-create]")) DSUI.chat(tr("学習ノートを作って。学びたい科目："), { title: tr("学習ノートを作る"), draft: true, beside: true });
+});
 function viewNotebook() {
   if (typeof NBL !== "undefined" && NBL.path && typeof viewLesson === "function") return viewLesson();   // 章を開いているときは、レッスンの画面（lesson.js）
   loadNotebook();
   const o = NB.data;
   if (!o) return DSUI.loading("cards");
-  if (!o.ready || !o.subjects.length) return `<section class="panel reveal">${DSUI.empty({ title: tr("学習ノートの置き場がまだありません"), body: tr("Claude に「学習ノートを作って」と頼むと、~/projects/learning に科目の地図を作ります。") })}</section>`;
+  if (!o.ready || !o.subjects.length) return DSUI.welcome({ art: NB_WELCOME_ART, title: tr("学びたいことを、地図と教科書に"),
+    body: tr("科目の全体を地図にして、AI と話しながら章を書きためます。ノートは ~/projects/learning に作ります。"),
+    buttons: [{ label: tr("チャットで学習ノートを作る"), icon: "plus", data: { nbCreate: "1" } }],
+    steps: [{ title: tr("科目を決める"), body: tr("全体を地図にします") }, { title: tr("AI と学ぶ"), body: tr("分かったことが章になります") }, { title: tr("間をあけて復習する"), body: tr("忘れかけた頃に並びます") }] });
   const s = nbSubject(); const due = o.due || []; const st = o.stats || {};
   let draft = ""; try { draft = localStorage.getItem("focus-nb-ask") || ""; } catch {}
   const chips = o.subjects.length > 1 ? `<div class="ds-chips nb-subjects" role="group" aria-label="${esc(tr("科目"))}">${o.subjects.map((x) => DSUI.chip({ label: x.title, data: { nbSubject: x.subject } }, x.subject === s.subject)).join("")}</div>` : "";

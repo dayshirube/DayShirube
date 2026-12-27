@@ -43,6 +43,8 @@ window.WardrobeCatalogEditor = (() => {
       <div class="wdc-upload-controls"><label class="wdc-button wdc-upload">${icon("photo",16)}<span data-wde-upload-label>写真を選ぶ</span><input type="file" name="photoFile" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif" aria-label="服の写真"></label>
       ${DSUI.iconButton("trash", "写真を外す", {data:{wdeAction:"clear-photo"}})}</div>
       <p class="wdc-help">服が中央に写った写真を選ぶと、試着に使う色を拾えます。</p>
+      <div class="wdc-back" data-wde-back><span class="wdc-back-thumb"></span><label class="wdc-button wdc-upload">${icon("photo",16)}<span>背面の写真</span><input type="file" name="backFile" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/heic,image/heif" aria-label="服の背面の写真"></label>
+      ${DSUI.iconButton("trash", "背面の写真を外す", {data:{wdeAction:"clear-back"}})}</div>
       </div><div class="wdc-edit-fields">
       <fieldset class="wdc-status"><legend>登録先</legend>
         ${[["owned","クローゼット"],["wishlist","購入候補"]].map(([value,label]) => `<label><input type="radio" name="status" value="${value}"${value === item.status ? " checked" : ""}><span>${label}</span></label>`).join("")}</fieldset>
@@ -95,9 +97,9 @@ window.WardrobeCatalogEditor = (() => {
     dialog.setAttribute("aria-labelledby", "wdc-dialog-title");
     active = {ctx, dialog};
     const ownItem = initialMode === "detail" && !ctx.demo;
-    let mode = initialMode, item = {...initialItem}, photoData, importing = false;
+    let mode = initialMode, item = {...initialItem}, photoData, backPhotoData, importing = false;
     let saving = false, processing = false, photoRequest = 0, manualColor = false;
-    let didClose = false;
+    let didClose = false, readingField = "";
     function report(message) {
       const el = dialog.querySelector("[data-wde-error]");
       if (el) el.textContent = message || "";
@@ -112,6 +114,15 @@ window.WardrobeCatalogEditor = (() => {
       if (label) label.textContent = wish ? "取扱店" : "購入店";
       const purchased = dialog.querySelector("[name=purchasedOn]")?.closest("label");
       if (purchased) purchased.hidden = wish && !item.purchasedOn;
+    }
+    // Used by "Finish as a photo" for the view from behind.
+    function updateBack() {
+      const box = dialog.querySelector("[data-wde-back]");
+      if (!box) return;
+      const source = backPhotoData === undefined ? WardrobeData.src(item.backPhoto) : backPhotoData;
+      box.hidden = ["shoes","accessory"].includes(dialog.querySelector("[name=category]").value);
+      box.querySelector(".wdc-back-thumb").innerHTML = source ? `<img src="${html(source)}" alt="服の背面">` : "";
+      box.querySelector("[data-wde-action=clear-back]").hidden = !source;
     }
     function updatePreview() {
       const el = dialog.querySelector("[data-wde-preview]");
@@ -152,7 +163,7 @@ window.WardrobeCatalogEditor = (() => {
       }
       dialog.innerHTML = `<form class="wdc-sheet"><header><h2 id="wdc-dialog-title" tabindex="-1">${title}</h2><button type="button" class="wdc-close" data-wde-action="close" aria-label="閉じる">${icon("close",19)}</button></header>
         <div class="wdc-sheet-body">${content}</div><p class="wdc-error" role="alert" data-wde-error></p><footer>${actions}</footer></form>`;
-      if (edit) {updatePreview(); updateStatus();}
+      if (edit) {updatePreview(); updateBack(); updateStatus();}
       if (mode === "detail") ui().hydrate(dialog.querySelector("[data-wdc-photo]"), item, ctx);
       if (dialog.open) focus();
     }
@@ -198,6 +209,7 @@ window.WardrobeCatalogEditor = (() => {
       const command = {action:"item.save", ...data};
       if (ownItem) command.id = item.id;
       if (photoData !== undefined) command.photoData = photoData;
+      if (backPhotoData !== undefined) command.backPhotoData = backPhotoData;
       const tab = data.status === "wishlist" ? "wishlist" : "closet";
       write(command, tab, mode === "purchase" ? "購入を記録しました" : ownItem ? "服の記録を更新しました" : "服を登録しました");
     }
@@ -215,7 +227,7 @@ window.WardrobeCatalogEditor = (() => {
       if (action === "close") dialog.close();
       if (action === "try") {dialog.close(); ctx.tryOn(initialItem);}
       if (action === "edit" || action === "purchase" || action === "copy") {
-        item = {...initialItem}; photoData = undefined; manualColor = false; importing = action === "copy";
+        item = {...initialItem}; photoData = backPhotoData = undefined; manualColor = false; importing = action === "copy";
         if (action === "purchase") item.status = "owned";
         // 見本の購入日と店は、本人の購入履歴に引き継がない。
         if (importing) { item.purchasedOn = ""; item.store = ""; }
@@ -228,6 +240,7 @@ window.WardrobeCatalogEditor = (() => {
       }
       if (action === "remove") {photoRequest++; processing = false; render("remove");}
       if (action === "delete") write({action:"item.remove", id:item.id}, item.status === "wishlist" ? "wishlist" : "closet", "服を削除しました");
+      if (action === "clear-back") {backPhotoData = ""; dialog.querySelector("[name=backFile]").value = ""; report(""); updateBack();}
       if (action === "clear-photo") {
         photoRequest++; processing = false; photoData = ""; report("");
         dialog.querySelector("[name=photoFile]").value = "";
@@ -246,14 +259,20 @@ window.WardrobeCatalogEditor = (() => {
         const shape = dialog.querySelector("[name=shape]");
         shape.innerHTML = shapeOptions(input.value, "");
         shape.closest("label").hidden = !Object.keys(ui().styles[input.value] || {}).length;
-        updatePreview(); return;
+        updatePreview(); updateBack(); return;
       }
-      if (input.name !== "photoFile" || !input.files[0]) return;
+      if (!["photoFile","backFile"].includes(input.name) || !input.files[0]) return;
+      if (processing && input.name !== readingField) {input.value = ""; report("前の写真を読み取っています。終わってから選んでください。"); return;}
+      readingField = input.name;
       const request = ++photoRequest;
       const saveBtn = dialog.querySelector("[data-wde-save]");
       processing = true; saveBtn.disabled = true; report("");
       try {
         const source = await WardrobeData.prepareImage(input.files[0]);
+        if (input.name === "backFile") {
+          if (request === photoRequest && !didClose) {backPhotoData = source; updateBack();}
+          return;
+        }
         const color = await sampleColor(source).catch(() => "");
         if (request !== photoRequest || didClose) return;
         photoData = source;

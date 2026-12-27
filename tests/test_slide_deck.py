@@ -1,6 +1,7 @@
 """Slides pack: pictures come from the workspace, and the AI's helper runs through tasks.py."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,10 +12,17 @@ APP = Path(__file__).resolve().parent.parent
 PNG = b"\x89PNG\r\n\x1a\nthumb"
 
 
+def only_inside(folder: Path, raw: str) -> Path:
+    if not Path(raw).resolve().is_relative_to(folder):
+        raise PermissionError(raw)
+    return Path(raw)
+
+
 def load_server(root: Path):
     """server.py runs inside the tasks.py namespace; give it the few names it uses."""
     hooks = {}
-    ns = {"ROOT": root, "APP": APP, "os": os, "sys": sys, "subprocess": subprocess,
+    ns = {"ROOT": root, "APP": APP, "os": os, "sys": sys, "subprocess": subprocess, "json": json, "re": re,
+          "doc_safe_any": lambda raw: only_inside(root / "data" / "docs", raw),
           "pack_register": lambda pack_id, **kw: hooks.update(kw, id=pack_id)}
     exec(compile((APP / "packs/slide-deck/server.py").read_text(encoding="utf-8"), "server.py", "exec"), ns)
     return hooks
@@ -49,6 +57,23 @@ class SlideDeckTest(unittest.TestCase):
         for bad in (None, "!", base64.b64encode(raw[:-1]).decode(), base64.b64encode(raw + b"extra").decode()):
             with self.assertRaises(ValueError):
                 save({"png": bad})
+
+    def test_numbers_are_compared_with_readable_files_only(self):
+        docs, store = self.ws / "data/docs", self.ws / "data/pack-store/slide-deck/group-decks"
+        for folder in (docs, store):
+            folder.mkdir(parents=True)
+        (docs / "memo.md").write_text("# Requests\n780件だった", encoding="utf-8")
+        (self.ws / "data/outside.md").write_text("780件だった", encoding="utf-8")
+        ref = {"text": "780件", "quote": "780件だった"}
+        (store / "d9.json").write_text(json.dumps({"deck": {"slides": [
+            {"id": "s1", "message": "780件", "refs": [{**ref, "from": "data/docs/memo.md"}, {**ref, "from": "data/outside.md"}]}]}}), encoding="utf-8")
+        run = load_server(self.ws)["post"]["/api/slide-deck/proof"]
+        rows = run({"key": "d9"})["slides"]["s1"]["refs"]
+        self.assertEqual([(r["state"], r.get("line")) for r in rows], [("ok", 2), ("denied", None)])
+        self.assertEqual(rows[0]["path"], str(docs / "memo.md"))
+        for bad in ("../d9", "", None, 3):
+            with self.assertRaises(ValueError):
+                run({"key": bad})
 
     def test_serves_thumbnails_and_photos_from_the_workspace(self):
         self.assertEqual(self.image("thumbs/d1/r1/slide-1.png"), PNG)

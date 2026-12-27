@@ -121,6 +121,7 @@ async function openIcsManager(onChange) {
       }
       updateList();
       ICS_RANGES.clear();
+      if (D.capacity) D.capacity.external = { pending: true };
       onChange?.(state.feeds.length);
       if (["today", "week", "calendar"].includes(route())) render(false);
     } catch (error) {

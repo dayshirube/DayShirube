@@ -57,6 +57,15 @@ const launchChromium = require('./browser-launch.cjs');
     assert.match(await routes.nth(0).getAttribute('href'), /google\.com\/maps\/dir\/\?api=1&origin=48\.8698%2C2\.3317&destination=48\.8606%2C2\.3376&travelmode=walking/);
     assert.match(await routes.nth(1).getAttribute('href'), /travelmode=transit/);
     assert.match(await block.locator('.cmap-moves li').first().textContent(), /ホテル → 美術館/);
+    // A line colour comes from the model: it must not become HTML
+    const colours = await page.evaluate(() => ['red', '#0a84ff', '"><img src=x onerror=alert(1)>', 'red;background:url(//x)', { a: 1 }].map((color) => {
+      const box = document.createElement('div');
+      box.innerHTML = cmapHtml(JSON.stringify({ lines: [{ path: [[48.8, 2.3], [48.9, 2.4]], color }] }));
+      return [box.querySelectorAll('img').length, box.querySelector('.cmap-line').getAttribute('style')];
+    }));
+    assert.deepEqual(colours.map((x) => x[0]), [0, 0, 0, 0, 0]);
+    assert.deepEqual(colours.slice(0, 2).map((x) => x[1]), ['background:red', 'background:#0a84ff']);
+    assert.ok(colours.slice(2).every((x) => x[1] === colours[4][1] && !/url|img/.test(x[1])));
     const h = (await block.locator('.cmap-box').boundingBox()).height;
     await block.locator('[data-cmap-big]').click();
     assert.ok((await block.locator('.cmap-box').boundingBox()).height > h + 100);

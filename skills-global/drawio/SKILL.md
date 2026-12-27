@@ -17,6 +17,7 @@ AI が `.drawio`（XML）を書き、仕上げのコマンドで素材を埋め�
 4. **仕上げ**: `python3 <本体>/tools/tasks.py drawio build <図のパス>`。素材を埋め込み、作り（id の重複・線のつなぎ先・座標の抜け）を確かめる。「問題なし」になるまで直す。
 5. **目で見直す**: `python3 <本体>/tools/tasks.py drawio png <図のパス>`（ページは `--page 2`）。出てきた PNG を Read で開いて、下の「見やすくするための決まり」に照らす（線が枠や文字を横切っていないか・文字の重なり・はみ出し・間隔のむら・枠の角）。直したら build と png をもう一度。2〜3回で収める。
    - この PC の Chrome か Edge を画面を出さずに動かす。AI のサンドボックスの中ではブラウザが起動できないので、サンドボックスの外で実行する（Claude Code なら、その1回だけサンドボックスを外す）。
+   - WSL で `画像にできませんでした: … ERR_FILE_NOT_FOUND` になるとき（Windows の Chrome が WSL の一時ファイルを開けない）は、Playwright の `~/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell` で撮る。`/tmp` に HTML（`<div class="mxgraph" data-mxgraph="{xml を JSON にして HTML エスケープ}">` と `<script src="file://<本体>/app/vendor/drawio-viewer.min.js">`）を作り、`--no-sandbox --allow-file-access-from-files --hide-scrollbars --virtual-time-budget=8000 --window-size=1300,600 --screenshot=<出力>.png` で開く（サンドボックスの外で）。
    - それでも動かなければ、見直していないことを伝えて渡す。
 6. **伝える**: 図の場所と、何を描いたかを短く。「資料の画面で開いて『編集』で手直しできます」。足りない素材があればその名前と置き場。
    - 資料（Markdown）に載せる図なら、資料と同じフォルダの `images/` に置き、本文に `![説明](images/<名前>.drawio)` と書く（資料の画面では本文の中に図が出る）。
@@ -63,6 +64,24 @@ AI が `.drawio`（XML）を書き、仕上げのコマンドで素材を埋め�
 | 素材庫のロゴ | `shape=image;image=asset:<名前>;aspect=fixed;verticalLabelPosition=bottom;verticalAlign=top;html=1;` |
 
 標準のアイコンの名前に自信が無いときは、角丸の箱と文字で描き、「draw.io のエディタの左の検索で〇〇を探して差し替えてください」と伝える（存在しない名前は空の図形になる）。
+
+## 仕組み・やり方の変更を説明する図（今 → 案）
+
+「今のやり方はこう、こう変えるとよい」を伝える図は、1 枚に詰めず、**順序ごとに分けて**作る（2026-12-04 のリリース方式の図で、本人に分かりやすいと好評だった形）。
+
+| 順 | 図 | 形 |
+|---|---|---|
+| 1 | 今の流れ | 行＝場所（GitHub・VM のフォルダ・環境など）、列＝手順（1. 取る 2. 合わせる 3. 実行 4. 次の回）の表の形。困る所は赤の枠＋警告アイコン |
+| 2 | 案の流れ | **1 と同じ行・列・位置**にして、変わった所だけ緑の枠＋チェックアイコン。見比べられるようにする |
+| 3 | 案の全体図 | 場所ごとの枠（GitHub ／ VM ／ Azure）にアイコンを置き、下に流れを 1 列（アイコン＋短い言葉） |
+| 4 | 中身の今 → 案 | 左に今、右に案。フォルダは `shape=folder`、ファイルは `shape=note`（1 行目にファイル名を太字、下にコード）。**変わる値だけ色を付ける**（今＝赤、案＝環境の色） |
+
+- 文字は最小限にする。1 つの箱は「太字の見出し 1 行＋短い説明 1〜2 行」まで。説明は Markdown 側に書く。
+- アイコンを使う（GitHub の猫・PR・マージ・Terraform・VM・鍵・錠・警告・チェック）。素材庫にあるもの: `github/octocat`・`github/pull-request`・`github/merge`・`github/branch`・`terraform/logo`・`azure/vm`・`azure/subscription`・`azure/storage`・`common/lock`・`common/check`・`common/warning`・`common/person`（手作りの簡易版。公式のロゴに差し替えてよい）。
+- 色の意味を全部の図でそろえる（例: 共通＝青、Staging＝緑、Production＝オレンジ、問題＝赤）。
+- 図ごとに一番下に 1 行のまとめ（今＝赤字で問題、案＝青字で効果）。
+- 海外メンバーと共有する図は、図の文字を英語にし、Markdown の説明は日本語にしてよい。共有用に同じ名前の PNG も `images/` に置く。
+- 行（レーン）をまたぐ線は、中の箱を横切らないよう、レーンの名前の列と中身の間のすき間や右端に、`<Array as="points">` で通り道を決める。
 
 ## 見やすくするための決まり
 

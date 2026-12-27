@@ -2,6 +2,7 @@
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -32,6 +33,12 @@ class ScanTest(unittest.TestCase):
                      '<button class="ds-btn sm ghost icon" data-act="up">↑</button>', '<button class="ds-x">${ic}</button>'):
             self.assertEqual(kinds(text), [("hand", "(icon)")], text)
         self.assertEqual(kinds('<button class="ds-btn sm" title="icon">${tr("保存")}</button>'), [])
+
+    def test_an_unfinished_tag_is_scanned_quickly(self):
+        # Each "${}" once doubled the work, so this ran for hours
+        started = time.perf_counter()
+        self.assertEqual(kinds("<button " + "${}" * 2000), [])
+        self.assertLess(time.perf_counter() - started, 2)
 
     def test_what_may_keep_its_text(self):
         for text in ('<button class="btn primary">${tr("閉じる")}</button>', '<button class="btn">${tr("この内容に戻す")}</button>',

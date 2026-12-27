@@ -62,8 +62,8 @@ DOC_GET = {"/api/md", "/api/raw", "/api/pdf", "/api/chat-video"}
 ALLOW_GET = DOC_GET | {"/m.html", "/mobile.css", "/ui-parts.css", "/look.css", "/js/mobile/look.js", "/pack-ui.js", "/js/core/i18n.js", "/js/core/icons.js", "/js/core/chat-media.js", "/js/core/chat-title-suggestion.js",
                        "/js/locales/en.js", "/js/locales/en-chat-tools.js", "/js/locales/en-packs.js", "/js/locales/en-screens.js", "/js/locales/translations.js", "/js/locales/core-messages.js",
                        "/mobile-nav.css", "/pack-sdk.js", "/pack-ui.css", "/pack-blocks.css", "/pack-blocks.js", "/js/core/pack-frame.js",
-                       "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/chat-recap-turns.js", "/js/locales/chat-recap.js", "/js/locales/chat-speech.js", "/js/mobile/chat-recap.js", "/js/core/ask-actions.js",
-                       "/chat-markdown.css", "/js/core/chat-markdown.js", "/js/core/md-footnotes.js", "/js/core/chat-browser.js", "/js/locales/extension-review.js", "/math.css", "/js/core/math.js", "/vendor/katex/katex.min.js", "/vendor/katex/katex.min.css", "/js/core/command-words.js",
+                       "/js/core/ai-request-id.js", "/js/core/chat-options.js", "/js/core/chat-choice.js", "/js/core/chat-recap-turns.js", "/js/locales/chat-recap.js", "/js/locales/chat-speech.js", "/js/mobile/chat-recap.js", "/js/core/ask-actions.js",
+                       "/chat-markdown.css", "/chat-offers.css", "/js/core/chat-offers.js", "/js/locales/chat-offers.js", "/js/core/chat-markdown.js", "/js/core/chat-stream.js", "/js/core/md-footnotes.js", "/js/core/chat-browser.js", "/js/locales/extension-review.js", "/math.css", "/js/core/math.js", "/vendor/katex/katex.min.js", "/vendor/katex/katex.min.css", "/js/core/command-words.js",
                        "/secret-ask.css", "/js/core/secret-patterns.js", "/js/core/secret-scan.js", "/js/locales/secret-scan.js", "/js/locales/chat-secret.js",
                        "/js/core/claude-payg-ask.js", "/js/locales/claude-billing.js",
                        "/chat-image-editor.css", "/js/core/chat-image-editor.js",
@@ -92,7 +92,7 @@ STATIC = {p for p in ALLOW_GET if not p.startswith("/api/") and p != "/data.js"}
 # 鍵なしで返す画面の部品（ホーム画面に置いたときの manifest と、通知を受け取る service worker。中身は誰に見えてもよいもの）
 PUBLIC_GET = {"/sw.js", "/manifest.webmanifest", "/brand/bridge-192.png", "/brand/bridge-180.png"}
 FULL_DENY = {"/api/notify-history", "/api/remote", "/api/account", "/api/secrets", "/api/passwords", "/api/launch", "/api/codex/test", "/api/terminal", "/api/web", "/api/web-library", "/api/browser-icon", "/api/browser-weather", "/api/ics"}   # ターミナル（PC を丸ごと操作できる）と Web の取り寄せ（PC の内側のネットワークに触れうる）は外から使わせない
-FULL_DENY_POST = {"/api/browser-research", "/api/launcher", "/api/pc", "/api/open-file", "/api/deps", "/api/apps", "/api/harness"}
+FULL_DENY_POST = {"/api/chat-visuals", "/api/browser-research", "/api/launcher", "/api/pc", "/api/open-file", "/api/deps", "/api/apps", "/api/harness"}
 _LOCK = threading.Lock()
 
 

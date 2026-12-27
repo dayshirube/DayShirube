@@ -37,6 +37,7 @@
 | `.bridge/start.json` | この PC で保留した項目、直近の登録リクエスト ID、プロジェクト・タスク ID、フォルダと最初の作業先、登録日、初日の時間割を保存した日付（`first_day`）。資料の抜粋は保存しない。ワークスペースの同期対象外。 |
 | `data/folders.yaml` | 作業フォルダと資料庫の登録。`sync_tasks: false` は自動・手動とも TASKS.md の書き出し対象外。省略時は従来どおり同期。資料庫は `role: 資料` で、大枠は任意。別の名前で管理する資料の分類は `within: docs` などで所属する共通フォルダを指定する。`exclude: [名前]` で一覧から外し、`allow: [名前]` で固定パスを配置の確認から外せる。`read_only: [相対パス]` で登録先の一部を資料ビューアから編集できないようにする。`development: true` は、配布版のアプリから DayShirube 本体を開発するときの作業コピーの印（チャットの自動コミットの対象） |
 | `data/bookmarks.yaml` | 右パネルの Web のブックマーク（`bookmarks:` に url・title・added）。☆ で追加し、AI も編集できる。無ければ最初の追加で作る |
+| `data/chat_visuals/<ID>.json` | PC チャットで保存した表示。1件1ファイル、上限1 MiB。版・名前・種類・保存日時と元データ（表は文字列の行列）、任意の操作値や地図の表示位置。履歴保存時は `revision`（表示中の添字）と `versions`（古い順、`parent` は元の添字、初版は null）も含む。表示中の内容は最上位にのみ持つ。ローカル画面の `/api/chat-visuals` で保存・一覧・取得・削除する |
 | `data/launcher.yaml` | ランチャーの登録（Web サイトは Chrome、アプリは Windows のスタートメニューの ID で起動。Mac は名前の合う .app）。`sets` でまとめて開くセットを作れる。登録した項目だけが起動できる |
 | `data/recurring.yaml` | 定常タスク（繰り返し）のルール（下の「定常タスク」） |
 | `data/attendance.json` | 勤怠パック。日ごとの打刻 `days`（`in`・`out`・休憩 `breaks: [{start, end}]`・場所 `place`（office・home・out・trip）と行き先 `placeNote`・メモ `note`）、在席の状態 `presence`（`status`: auto か手で選んだ状態・選んだ日 `date`・ひと言 `note`）、有給の付与 `grants`（付与日・日数。2年で失効）、休暇 `leaves`（種類・期間・時間休の時間・理由・状態 draft／requested／approved／rejected／cancelled）、設定（1日の勤務時間 `dayHours`・申請文の宛名 `approver`）。最初の打刻で作成し、パックを外しても保持する。 |
@@ -79,6 +80,7 @@
 | `data/pack-store/meal-kitchen.json` と `meal-kitchen/group-entries/`・`group-storage-photos/` | 食品ごとの購入日・表示期限・置き場所と段、間取り上の収納の位置、確認済みの候補ID。名前だけの旧在庫も読める。`entries` は食事・レシピ・写真からの候補（AI が1件1ファイルで書き、形は画面が確かめる）、`storage-photos` は本人が登録した間取りや収納の参考写真。食事の合計には確定した記録と食べた人分を使う |
 | `data/pack-store/<id>.json` | パックごとの記録。画面から更新前の値を添えて保存すると、先に別の画面が書いた変更を保護できる（[パックの窓口](../packs.md)）。チーム運営の議論ボードはチームごとに画像・出典、静的な図、カード間の接続と自由配置の手描き線を保存する |
 | `data/wardrobe/wardrobe.private.json` と `media/*.private.jpg` | ワードローブの服・コーデ・全身写真の向きと、縮小した写真。台帳の版で同時編集を検出する。端末内で保管し、自動 Git 同期からは除外する。 |
+| `data/wardrobe/finish/` | ワードローブの「写真で仕上げる」の結果（`*.private.jpg` と一覧の `finish.private.json`。新しい30枚まで）と、作っている間の作業ファイル。もとの写真を外すと消える。自動 Git 同期からは除外する。 |
 | `data/local.yaml` | その PC だけの設定（Git に入れない・PC 間の同期で送らない）。`paths: [{from, to}]` で、同期したデータのパスをその PC の場所に読み替える。`skip: [gcal_memo, gcal_push, recurring]` で、その PC では止める自動の処理（[commands.md](../commands.md) の「PC 間の同期」）。`quiet_network: true` で、自動で行う外部との通信を控える（画面の「設定 → 通信」） |
 
 チャットの完了通知は `data/profile.yaml` の `preferences.notify_chat` で切り替えます。既定はオフです。通知音は `preferences.notify_sound` で切り替えます。既定はオンです。

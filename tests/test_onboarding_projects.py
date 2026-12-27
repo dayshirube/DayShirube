@@ -23,7 +23,7 @@ class StartProjects(unittest.TestCase):
         self.data = self.ws / "data"
         shutil.copytree(CORE / "template/workspace/data", self.data)
         patches = patch.multiple(tasks, ROOT=self.ws, DATA=self.data, GEN=self.ws / ".bridge",
-                                 PROJECTS=self.data / "projects", _UNDO={}, _PROJECT_CACHE={},
+                                 PROJECTS=self.data / "projects", REC_FILE=self.data / "recurring.yaml", _UNDO={}, _PROJECT_CACHE={},
                                  pack_hooks=lambda *args: [], pcsync_on=lambda: False)
         patches.start()
         self.addCleanup(patches.stop)

@@ -304,5 +304,5 @@ class Routines:
                         "made": self.made(item, now.date(), self._turn(cfg, now)) is True,
                         "idle": self.idle(item),
                         "next": next_run(cfg, now, self.is_workday) if cfg["on"] and not cfg["changed"] else None,
-                        "last": {k: last.get(k) for k in ("state", "at", "error", "session")} if last else None})
+                        "last": {k: last.get(k) for k in ("state", "at", "error", "session", "found")} if last else None})
         return out

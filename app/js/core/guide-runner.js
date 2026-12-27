@@ -17,7 +17,7 @@
   /** The step is done by pressing the lit place, so the guide waits for that press instead of offering "next". */
   const byPress = (step, el) => !step.el && !!step.target && (step.next === "click" || !!el?.matches(PRESS));
   // Only these are pressed for the person: tabs, tab groups and sidebar links. They change the page shown, never data.
-  const GO = '[role="tab"], .ds-tab-groups [data-group], [role="group"] > button[aria-pressed], #nav a[data-route], .sub-nav a, [data-sub-route]';
+  const GO = '[role="tab"], .ds-tab-groups [data-group], [role="group"] > button[aria-pressed], #nav a[data-route], .sub-nav a, [data-sub-route], .pk-tabs a';
   const PICK = 'button, a[href], [role="tab"], [role="button"], summary, label, tr, li, [data-act], th, dt, h1, h2, h3, h4, [tabindex]:not([tabindex="-1"])';
   const norm = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

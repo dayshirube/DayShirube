@@ -9,13 +9,13 @@
 .pc-disk-row.rest b { font-weight: 500; }
 .pc-disk-name { min-width: 0; display: grid; gap: 1px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 .pc-disk-name :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-disk-name small { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); direction: rtl; text-align: left; }   /* cut the start: the end of a path tells folders apart */
+.pc-disk-name small { color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); direction: rtl; text-align: left; }   /* cut the start: the end of a path tells folders apart */
 button.pc-disk-name { cursor: pointer; border-radius: 6px; }
 button.pc-disk-name:hover b { color: var(--accent); }
 .pc-disk-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .pc-disk-size { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
 .pc-disk-size strong { font-weight: 600; white-space: nowrap; }
-.pc-disk-size small { color: var(--ink-3); font-size: calc(11.5px * var(--fs, 1)); }
+.pc-disk-size small { color: var(--ink-3); font-size: calc(12px * var(--fs, 1)); }
 .pc-disk-size small.up { color: var(--serious); }
 .pc-disk-keep[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .pc-overview .pc-monitor-toggle { margin-left: auto; }

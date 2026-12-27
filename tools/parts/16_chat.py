@@ -48,7 +48,12 @@ CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
                "パスワードの入力など画面では答えられない対話が要るときだけ案内する。"
                "コマンドを実行するツールの description は、作業中の行と許可カードで本人が読む。"
                "返答と同じ言語で、何のために何をするかをコードの言葉を使わない短い一文で書き、秘密の値は入れない。")
-CHAT_CHOICES = ("【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
+CHAT_CHOICES = ("【続きの提案】本人の質問や相談に答えたあと、その続きとして今のツールで実際にできる作業（予定に入れる・下書きを作る・やることに足すなど）があるときだけ、"
+                "返事の末尾に `offers` のコードブロックを1つ書く。1〜3行で、各行は「- 頼むこと | 何がどう変わるか」。返事と同じ言語の普段の言葉で書き、専門用語やコードの言葉は使わない。"
+                "右側には日時・件数など、変わる内容を具体的に書く。本人が確認して［お願いする］を押すと依頼として届くので、先に実行しない。"
+                "雑談・できるか確かめていないこと・頼まれた作業の報告では書かない。ただし、終えた作業を元に戻せるときは「- 元に戻す | 戻る内容」の1行だけを書いてよい。"
+                "選択肢カードとは同時に使わない。\n"
+                "【選択肢カード】本人に2〜5個の候補から選んでもらうときは、返事の末尾に `choices` のコードブロックを1つ書く。"
                 "作業報告の後に、本人が取りそうな次の一手が2つ以上あるときも同じ形式にする。"
                 "質問と選択肢は返事と同じ言語で書き、各選択肢は押したときにそのまま送れる短い発言にする。"
                 "自由回答・雑談・次の判断や作業が残らないときや、同じ候補を比較カードに出すときは省く。\n"
@@ -104,8 +109,15 @@ CHAT_REPLY_FORMATS = ("別の AI（Codex など）に新しいチャットで作
                       "名前・補足・有効期限・書き込み先は AI が埋め、本人は値を貼るだけにする。"
                       "\n\nこれらの型、地図（map）や生成UI（diagram（構成図・処理の流れ・ユースケース図）・compare・timeline・stats・refs・gallery・widget・guide・secret）を使うと分かりやすいときは、"
                       f"先に `{APP / 'docs' / 'chat-content.md'}` の共通ルールと使う型の節を読む。仕様を確認できないときは文章や表で答える。"
+                      "チャットの返事に構成図・処理の流れ・ユースケース図を描くときは、Mermaid ではなく diagram で書く。"
+                      "シーケンス図・ガントチャートなど diagram に無い種類と、本人が Mermaid を頼んだときは Mermaid で書く。"
+                      "資料のファイル（.md）に入れる図は、そのフォルダの決まりに従い、決まりが無ければ Mermaid で書く。"
                       "\n\n注意・前提・決定事項など目立たせたい1〜3行は、GitHub と同じ注記（> [!NOTE]・> [!TIP]・> [!IMPORTANT]・> [!WARNING]・> [!CAUTION]）で書くと色付きの枠になる。"
-                      "タスクの番号（PROJ-123 の形）とコードの書式のファイルのパス（`docs/a.md:12` のように / を含む）は画面で押せるので、そのまま書く。")
+                      "タスクの番号（PROJ-123 の形）とコードの書式のファイルのパス（`docs/a.md:12` のように / を含む）は画面で押せるので、そのまま書く。"
+                      "本人は番号からタスクを思い出せない。返事で初めて出すタスクは「リリース手順を直す（PROJ-123）」のように何の仕事かを先に書き、番号だけで呼ばない。"
+                      "\n\n人にレビューや承認を頼む前（PR を作る・下書きを外す・既にある PR のレビューを頼む）は、"
+                      f"`python3 {APP / 'tools' / 'tasks.py'} pr-check <作業フォルダ>` で相手のブランチからの遅れ・ぶつかり・入れ忘れを確かめ、"
+                      "そのフォルダの試験と書式の確認も流し、見つかった問題を直してから頼む。承認の取り直しを防ぐためで、AI だけで直せる途中のミスでは止まらない。")
 
 
 def _chat_system(language: str) -> str:
@@ -1010,6 +1022,7 @@ def _chat_start_agent(agent_id: str, message: str, session: str | None, model: s
                                      "text": job.get("blocked") or (err or "")[-800:], "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model)
+            _chat_keep_choice(job)
             if plan:   # Codex おまかせ: keep the depth so later turns do not move to a lighter model
                 import chat_plan
                 chat_plan.remember(ROOT, job["native"], plan)
@@ -1300,6 +1313,10 @@ def chat_start_request(req: dict, *, local_controls: bool = False, phone_deliver
             opened_on = req.get("from_screen")   # the screen whose small chat started this conversation
             if isinstance(opened_on, str) and re.fullmatch(r"[\w.:/-]{1,80}", opened_on):
                 CHAT_JOBS[jid]["from_screen"] = opened_on
+            CHAT_JOBS[jid]["choice"] = {
+                **{k: str(req.get(name) or "")[:80] for k, name in (("model", "model"), ("effort", "effort"), ("speed", "service_tier"))},
+                "agent": CHAT_JOBS[jid]["agent"], "at": int(dt.datetime.now().timestamp() * 1000)}
+            _chat_keep_choice(CHAT_JOBS[jid])
     if phone_delivery is not None and jid in CHAT_JOBS:
         CHAT_JOBS[jid]["phone_watched"] = True   # tools/phone_ai.py reports this one to the phone that sent it
     return jid
@@ -1692,6 +1709,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         if approvals is not None:
             approvals.close()
         raise
+    import chat_approve_stdio
+    prompts = chat_approve_stdio.Prompts(approvals, proc.stdin) if approvals is not None else None
     activity_started = time.time()
     if replacement:
         job.setdefault("activity_prior", []).append(chat_activity.entry(jid, job, ended=activity_started))
@@ -1738,6 +1757,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             try:
                 j = json.loads(line)
             except Exception:
+                continue
+            if prompts and prompts.handle(j):   # 許可の問い合わせ（承認カードへ）
                 continue
             t = j.get("type")
             pid = subs.owner(j)
@@ -1847,11 +1868,15 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                          "ms": j.get("duration_ms"), "text": j.get("result") if failed else None}
                 # A finished background task can start another turn after this, so the approval card and the
                 # outside-text check stay open until the process ends (_chat_read_job closes them).
-                if stream_in:
+                if prompts:
+                    prompts.result()
+                elif stream_in:
                     try:
                         proc.stdin.close()
                     except OSError:
                         pass
+        if prompts:
+            prompts.close()
         err = proc.stderr.read()
         proc.wait()
         import claude_billing
@@ -1863,6 +1888,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             final = {"k": "done", "ok": False, "text": msg, "exit_code": proc.returncode}
         if job["native"]:
             _chat_touch(job["native"], None, model, job["cwd"])
+            _chat_keep_choice(job)
         if chat_quota.reached(final, err, rejected=rejected_limit is not None, api_error=quota_error) and not job.get("stopped"):
             final.update(ok=False, text=final.get("text") or "Claude の利用上限に達しました。")
             if rejected_limit is not None:
@@ -1945,6 +1971,8 @@ def chat_all_sessions(claude_rows: list[dict] | None = None) -> list[dict]:
             row["parent"] = child_refs[row["id"]]
         if (mine.get(row["id"]) or {}).get("from_screen"):
             row["from_screen"] = mine[row["id"]]["from_screen"]
+        if (mine.get(row["id"]) or {}).get("choice"):
+            row["choice"] = mine[row["id"]]["choice"]
     return sorted((x for x in joined if x["id"] in live or x["running"] or not _chat_stale(x.get("updated"), days)),
                   key=_chat_updated_key, reverse=True)
 
@@ -1982,12 +2010,13 @@ def chat_approve_notify(job: dict) -> bool:
     phone_waiting.approval(ROOT, job)
     if not _notify_on(load_profile().get("preferences") or {}):
         return False
-    _, mod = _notifier()
+    name, mod = _notifier()
     if not mod:
         return False
     title = str(job.get("title") or "").strip().split("\n")[0][:60]
+    once = {"history": False} if name == "windows" else {}   # approvals come often and are answered soon; the bell keeps them
     return bool(mod.show(server_text.say(load_ui()["language"], "許可待ち"), title,
-                         url=notify_chat_url(job.get("session")), tag=f"bridge-approve-{id(job)}"))
+                         url=notify_chat_url(job.get("session")), tag=f"bridge-approve-{id(job)}", **once))
 
 
 def chat_approve_command(jid: str, rid: str) -> dict:

@@ -5,12 +5,15 @@
 """
 from __future__ import annotations
 
+import ctypes
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 CORE = Path(__file__).resolve().parent.parent
 VIEWER = CORE / "app" / "vendor" / "drawio-viewer.min.js"
@@ -44,6 +47,32 @@ def browser() -> str | None:
         if p:
             return p
     return None
+
+
+def nested() -> bool:
+    """macOS already limits this process (the AI's commands, and every chat while the books are protected). Those limits
+    also hold for what it starts, but Chromium cannot add its own inside them and stops at once with signal 5."""
+    if sys.platform != "darwin":
+        return False
+    try:
+        return ctypes.CDLL(None).sandbox_check(os.getpid(), None, 0) == 1
+    except (AttributeError, OSError):
+        return False
+
+
+def headless(exe: str, profile: Path) -> list[str]:
+    """The start of a command that draws a page without a window, in a profile of its own."""
+    return [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+            f"--user-data-dir={for_browser(exe, profile)[0]}", *(["--no-sandbox"] if nested() else [])]
+
+
+def for_browser(exe: str, path: Path) -> tuple[str, str]:
+    """(path, URL) as the browser sees them. From WSL, the Windows browser needs Windows paths."""
+    if sys.platform.startswith("linux") and exe.startswith("/mnt/"):
+        win = subprocess.run(["wslpath", "-w", str(path)], capture_output=True, text=True, check=True).stdout.strip()
+        location = quote(win.replace("\\", "/"), safe="/:")
+        return win, ("file:" if location.startswith("//") else "file:///") + location
+    return str(path), path.as_uri()
 
 
 def bounds(model_xml: str) -> tuple[float, float, float, float]:
@@ -110,9 +139,8 @@ def render(xml: str, out: Path, page: int = 0, scale: float = 1.0, timeout: int 
             f"<div id='g' class='mxgraph' style='width:{w}px'></div><script src='viewer.js'></script><script>"
             f"var el=document.getElementById('g');el.setAttribute('data-mxgraph',JSON.stringify({json.dumps(cfg, ensure_ascii=False)}));"
             "GraphViewer.createViewerForElement(el);</script></body></html>", encoding="utf-8")
-        args = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
-                f"--user-data-dir={t / 'profile'}", f"--window-size={w},{h}", f"--force-device-scale-factor={scale}",
-                "--virtual-time-budget=15000", "--allow-file-access-from-files", f"--screenshot={t / 'shot.png'}", (t / "page.html").as_uri()]
+        args = [*headless(exe, t / "profile"), f"--window-size={w},{h}", f"--force-device-scale-factor={scale}",
+                "--virtual-time-budget=15000", "--allow-file-access-from-files", f"--screenshot={for_browser(exe, t / 'shot.png')[0]}", for_browser(exe, t / "page.html")[1]]
         r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env={**os.environ})
         shot = t / "shot.png"
         if not shot.exists():

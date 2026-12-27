@@ -1,6 +1,6 @@
 /* Settings > Network (js/features/settings-network.js) */
 .net-group + .net-group { margin-top: 22px; }
-.net-group h3 { margin: 0; font-size: calc(13.5px * var(--fs, 1)); }
+.net-group h3 { margin: 0; font-size: calc(14px * var(--fs, 1)); }
 .net-group > .sub { margin: 2px 0 6px; }
 .net-scroll { overflow-x: auto; }
 .net-table { table-layout: fixed; min-width: 520px; }

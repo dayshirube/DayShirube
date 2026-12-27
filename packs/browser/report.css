@@ -47,7 +47,7 @@ dialog.ask.wb-investigate.wr-wide { width:min(880px,calc(100vw - 32px)) }
   .wr-scroll th:first-child { max-width:8em }
 }
 .wr-charts { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18em),1fr));gap:12px }
-.wr-charts figure { margin:0;padding:12px 16px;border:1px solid var(--line);border-radius:8px;min-width:0 }
+.wr-charts figure { margin:0;padding:12px 16px;border:1px solid var(--line);border-radius:10px;min-width:0 }
 .wr-charts figcaption { font-weight:700 }
 .wr-charts figure>div { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:6px;font-size:.92em }
 .wr-charts strong { margin-left:auto;font-variant-numeric:tabular-nums }

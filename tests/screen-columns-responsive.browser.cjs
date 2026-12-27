@@ -117,7 +117,9 @@ const launchChromium = require('./browser-launch.cjs');
       const cards = view.locator('.stats .stat');
       await cards.first().waitFor();
       const tops = await cards.evaluateAll(items => items.map(el => el.offsetTop));
-      assert.ok(tops[0] === tops[1] && tops[2] > tops[1], 'today and review summaries use the column width');
+      // Today: the overdue number takes its own line and the other three share the next one. Review: two by two
+      const today = await view.getAttribute('data-route') === 'today';
+      assert.ok(today ? tops[0] < tops[1] && tops[1] === tops[3] : tops[0] === tops[1] && tops[2] > tops[1], 'today and review summaries use the column width');
     }
     await page.getByRole('button', { name: '1列', exact: true }).click();
     assert.equal(await page.locator('body > .shell .sidebar').isVisible(), true);

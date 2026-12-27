@@ -109,18 +109,34 @@ function capRows(rows) {
         title: tr("塗り＝見積合計 ／ 線＝余白を残した枠（空きの{0}%）", { 0: Math.round((D.capacity.fill || 0.75) * 100) }) })}
       <div class="cap-tasks">${r.tasks.map((t) => `<button class="cap-task" data-open-task="${esc(t.id)}" title="${esc(t.title)}">${esc(t.id)} ${t.est}h${t.overdue ? tr("・超過") : ""}</button>`).join("")}</div></div>`; }).join("")}</div>`;
 }
+function calendarPending(day = iso(TODAY)) {
+  const c = D.capacity?.external;
+  return !!(c && (c.pending || day < c.first || day >= c.stop || Date.now() / 1000 > c.at + 1020));
+}
+function calendarBusy(day) {
+  return (D.capacity?.external?.days?.[day] || []).map(([s,e]) => ({s, e, kind: "meeting", title: tr("外部予定")}));
+}
+const calendarNotice = () => tr("外部予定は未確認です。カレンダーの更新後にもう一度お試しください。");
 function capPanel(full, i = 2) {
   const c = D.capacity; if (!c || !c.rows) return "";
   const rows = full ? c.rows : c.rows.filter((r) => r.level !== "ok");
-  const consult = SERVED ? `<button class="btn sm${c.worst === "ok" ? "" : " primary"}" data-cap-consult title="${tr("チャットで AI と、削る・延ばす・人に頼むを考える（期限を延ばすなら報告先への相談の文面まで）")}">${tr("{0}負荷を相談", { 0: I.users })}</button>` : "";
+  // On Today it appears only when something does not fit, and never competes with the main button of the current block.
+  const consult = SERVED && (full || rows.length) ? `<button class="btn sm${c.worst === "ok" || !full ? "" : " primary"}" data-cap-consult title="${tr("チャットで AI と、削る・延ばす・人に頼むを考える（期限を延ばすなら報告先への相談の文面まで）")}">${tr("{0}負荷を相談", { 0: I.users })}</button>` : "";
+  if (calendarPending()) return `<section class="panel reveal cap-panel"><div class="panel-head"><h2>${I.clock}${tr("負荷")}</h2></div>
+    <p class="cap-missing" role="status">${I.alert}${calendarNotice()}</p>${capRows(rows.filter(r => r.level !== "ok"))}</section>`;
   if (!full && !rows.length) {   // 今日の画面では、収まっているときも1行だけ出す（忙しいときほど見えるように）
+    if (c.missing?.length && c.checkpoints?.length) return `<section class="panel reveal cap-panel" style="--i:${i}">
+      <div class="panel-head"><h2>${I.clock}${tr("負荷")}</h2></div>
+      <div class="sub">${tr("見積なし {count}件", {count:c.missing.length})}</div>${planningOutlook.forecast(c)}</section>`;
     const next = c.rows[0]; const minFree = c.rows.length ? Math.min(...c.rows.map((r) => r.plan_h - r.need_h)) : null;
-    return `<section class="panel reveal cap-panel cap-ok" style="--i:${i}"><div class="panel-head"><h2>${tr("{0}負荷", { 0: I.clock })} <span class="badge cap-lv lv-ok">${tr("{0}収まる", { 0: I.check })}</span></h2>${consult}</div>
-      <div class="sub">${next ? tr("期限のあるタスク（{0}件）は、余白を残した枠に収まっています。いちばん詰まっている期限でも残り {1}h", { 0: D.capacity.rows.reduce((a, r) => a + r.tasks.length, 0), 1: Math.round(minFree * 10) / 10 }) : tr("期限と見積のあるタスクはありません")}${c.missing?.length ? tr(" ／ 見積なし {0}件", { 0: c.missing.length }) : ""}</div></section>`;
+    return `<section class="panel reveal cap-panel cap-ok" style="--i:${i}"><div class="panel-head"><h2>${tr("{0}負荷", { 0: I.clock })} <span class="badge cap-lv lv-ok">${I.check}${tr("見積上は収まる")}</span></h2></div>
+      <div class="sub">${next ? tr("期限のあるタスク（{0}件）は、余白を残した枠に収まっています。いちばん詰まっている期限でも残り {1}h", { 0: D.capacity.rows.reduce((a, r) => a + r.tasks.length, 0), 1: Math.round(minFree * 10) / 10 }) : tr("期限と見積のあるタスクはありません")}${c.missing?.length ? tr(" ／ 見積なし {0}件", { 0: c.missing.length }) : ""}</div>${planningOutlook.forecast(c)}</section>`;
   }
   const stale = c.as_of !== iso(TODAY) ? `<span class="sub">${tr("{0} 時点", { 0: esc(c.as_of) })}</span>` : `<span class="sub">${tr("期限までの見積合計と空き時間")}</span>`;
   return `<section class="panel reveal cap-panel ${full ? "" : "lv-" + c.worst}" style="--i:${i}"><div class="panel-head"><h2>${I.clock}${full ? tr("負荷") : tr("負荷の警告")} <span class="count">${rows.length}</span></h2>${stale}</div>
     ${rows.length ? capRows(rows) : `<div class="ds-empty-line">${tr("期限と見積のあるタスクはありません")}</div>`}
+    ${planningOutlook.forecast(c)}
+    ${taskAdvice.forRisk(rows)}
     ${full && c.missing?.length ? `<div class="cap-missing">${I.alert}<span>${tr("見積なし（負荷に入っていない）: {0}", { 0: c.missing.map((id) => `<button class="cap-task" data-open-task="${esc(id)}">${esc(id)}</button>`).join("") })}</span></div>` : ""}
     ${full ? (consult ? `<div class="cap-foot">${consult}</div>` : "") : `<div class="cap-foot cap-foot-row">${consult}<a class="inline-link" href="#/week">${tr("今週の画面で全体を見る")}</a></div>`}</section>`;
 }
@@ -181,7 +197,7 @@ function dueInfo(t) {
 
 // ================= 状態 =================
 const state = {
-  q: "", proj: new Set(JSON.parse(localStorage.getItem("focus-proj") || "[]")),
+  q: "", proj: new Set(JSON.parse(localStorage.getItem("focus-proj") || "[]").filter((id) => PROJECTS.some((p) => p.id === id))),   // a project that is gone would hide everything
   weekOffset: 0, monthOffset: 0, retroIdx: null, tlExtra: 0, day: params.get("vday") || null, longMode: "gantt", showDone: false,
 };
 const matches = (t) => {

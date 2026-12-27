@@ -15,7 +15,7 @@ const savingAction = (body) => !/^(get|list|read|search|preview|check|talk)/.tes
 async function apiAnswer(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Focus": "1", ...window.screenAuthor?.headers() }, body: JSON.stringify(body) } : { cache: "no-store", headers: { "X-Focus": "1" } });
   const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok || j.error) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { code: j.code });
+  if (!r.ok || j.error) throw Object.assign(new Error(j.error ? tr(String(j.error)) : `HTTP ${r.status}`), { code: j.code, raw: j.error });   // raw: the server's own words (Japanese), for code that looks for a phrase
   if (body && (path === "/api/status" || path === "/api/daily" ||
       (path === "/api/task" && ["add", "update"].includes(body.action)) ||
       (path === "/api/chat" && !body.action && body.message && j.job))) window.usageWork?.();
@@ -96,6 +96,7 @@ function editOffToast() {
 async function changeStatus(id, to, { silent = false, nextUp = false } = {}) {
   const t = BY_ID[id]; if (!t || t.status === to) return false;
   if (!EDIT) { editOffToast(); return false; }
+  if (to === "doing" && !await taskAdvice.confirmStart(t)) return false;
   const body = { id, status: to, ...(nextUp ? { next_up: true } : {}) };
   if (to === "waiting") {
     const v = await ask({ title: tr("{0} を「待ち」に", { 0: id }), label: tr("誰の・何を待っていますか"), value: t.waiting_for || "", placeholder: tr("例: 田中さんの資料レビューの返事"), ok: tr("待ちにする"), required: true });
@@ -118,22 +119,22 @@ async function undoChange(token, fallback) {
   catch (err) { toast(tr("元に戻せませんでした: {0}", { 0: err.message }), "err"); }
 }
 // タスクの追加（t なし）・編集（t あり）。期限・見積・優先度・次の一手を画面で変える（log に [画面] と残る）
-function taskDlg(t) {
+function taskDlg(t, suggestion) {
   const isNew = !t;
-  const defProj = localStorage.getItem("focus-add-proj") || (state.proj.size === 1 ? [...state.proj][0] : "") || "misc";
+  const defProj = suggestion?.project || localStorage.getItem("focus-add-proj") || (state.proj.size === 1 ? [...state.proj][0] : "") || "misc";
   const ps = PROJECTS.filter((p) => p.status !== "done");
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask tl-dlg";
     dlg.innerHTML = `<form method="dialog">
       <h3>${isNew ? tr("タスクを追加") : tr("{0} を編集", { 0: esc(t.id) })}</h3>
       <label>${tr("担当")}<input name="assignee" maxlength="100" value="${esc(t?.assignee || "")}"></label>
-      <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
+      <label>${tr("タイトル")}<input name="title" value="${esc(t?.title || suggestion?.title || "")}" placeholder="${tr("例: 経費精算を出す")}" required></label>
       ${isNew ? `<label>${tr("大枠")}<select name="project">${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === defProj ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
       <div class="row2 task-terms"><div class="ask-field">${tr("期限")}<div class="task-due"><input type="date" aria-label="${tr("期限")}" name="due" value="${esc(t?.due ? String(t.due).slice(0, 10) : "")}"></div></div><div class="ask-field">${tr("見積（残り・時間）")}${DSUI.stepper({ name: "estimate_h", value: t?.estimate_h ?? "", min: 0, max: 999, step: 0.25, unit: tr("時間"), placeholder: "1.5", label: tr("見積（残り・時間）") })}</div></div>
       ${isNew || ["todo", "doing"].includes(t.status) ? '<button type="button" class="btn sm" data-estimate-suggestion hidden></button>' : ""}
       <label class="docs-check" title="${tr("自分で決めた目安の期限にする（過ぎても期限超過に数えない）")}"><input type="checkbox" name="due_target" ${t?.due_type === "target" ? "checked" : ""}>${tr("この期限は目安（約束ではない）")}</label>
       <label>${tr("優先度")}<select name="priority">${Object.entries(PRI).map(([k, l]) => `<option value="${k}" ${k === (t?.priority || "mid") ? "selected" : ""}>${tr(l)}</option>`).join("")}</select></label>
-      <label>${tr("次の一手")}${isNew ? tr("（任意）") : ""}<input name="next_action" value="${esc(t?.next_action || "")}" placeholder="${tr("15〜60分で着手できる具体的な行動")}" ${isNew ? "" : "required"}></label>
+      <label>${tr("次の一手")}${isNew ? tr("（任意）") : ""}<input name="next_action" value="${esc(t?.next_action || suggestion?.next_action || "")}" placeholder="${tr("15〜60分で着手できる具体的な行動")}" ${isNew ? "" : "required"}></label>
       ${!isNew && t.status === "waiting" ? `<label>${tr("待っているもの")}<input name="waiting_for" value="${esc(t.waiting_for || "")}"></label>` : ""}
       ${isNew ? `<p class="ask-hint">${tr("タイトルだけでも追加できます。次の一手が空のときは「未整理」として入り、棚卸で整理します。")}</p>` : ""}
       ${askActions(isNew ? tr("追加") : tr("保存"))}
@@ -141,6 +142,7 @@ function taskDlg(t) {
     document.body.appendChild(dlg);
     const f = $("form", dlg);
     bindEstimateSuggestion(f, t);
+    if (isNew || t.status === "todo") taskAdvice.preview(f, t);
     // Keep the native field when the calendar module is unavailable.
     import("./due-calendar.js").then(({ bindDueCalendar }) => {
       if (dlg.open) bindDueCalendar(f.due);
@@ -157,14 +159,16 @@ function taskDlg(t) {
     dlg.showModal(); f.title.focus(); if (!isNew) f.next_action.focus();
   });
 }
-async function addTask() {
+// Returns the new id, or undefined when nothing was added.
+async function addTask(suggestion) {
   if (!EDIT) { editOffToast(); return; }
-  const v = await taskDlg(null); if (!v) return;
+  const v = await taskDlg(null, suggestion); if (!v) return;
   localStorage.setItem("focus-add-proj", v.project);
   try {
-    const j = await api("/api/task", { action: "add", ...v });
+    const j = await api("/api/task", { action: "add", ...v, ...(suggestion?.note ? { note: suggestion.note } : {}) });
     apply(j.data);
     toast(tr("{0} を追加しました{1}", { 0: j.result.id, 1: j.result.inbox ? tr("（未整理）") : "" }), "ok", { label: tr("元に戻す"), run: () => undoChange(j.result.undo) });
+    return j.result.id;
   } catch (err) { toast(tr("追加できませんでした: {0}", { 0: err.message }), "err"); }
 }
 async function editTask(id) {

@@ -22,6 +22,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+import wsl_env
+
 WORKERS = 4
 SPLIT = 3               # levels listed here before `du` takes over, so that one large folder does not hold up the rest
 DEPTH = 3               # levels `du` reports below that
@@ -39,17 +41,18 @@ SKIP = ("Library/CloudStorage", "Library/Mobile Documents")
 #   redo: made or downloaded again when needed / app: tidy up in the app that owns it / check: look inside first / system: leave alone
 KINDS = [(re.compile(p, re.I), kind, care) for p, kind, care in (
     (r"^~/\.tart/cache$", "cache", "redo"),
-    (r"^~/(\.tart/vms|Parallels|Virtual Machines\.localized)$|\.(utm|pvm|vmwarevm)$|/vm_bundles$|^~/Library/Containers/com\.utmapp\.UTM$", "vm", "app"),
+    (r"^~/(\.tart/vms|Parallels|Virtual Machines\.localized)$|\.(utm|pvm|vmwarevm)$|/vm_bundles$|^~/AppData/Local/wsl$|^~/AppData/Local/Packages/[^/]*(Ubuntu|Debian|SUSE|Kali)[^/]*$|^~/Library/Containers/com\.utmapp\.UTM$", "vm", "app"),
     (r"^~/Library/(Group Containers/[^/]*orbstack[^/]*|Containers/com\.docker\.docker)$|^~/\.(colima|lima|orbstack|docker)$|^/var/lib/docker$|^~/AppData/Local/Docker$", "container", "app"),
     (r"^~/Library/Developer/CoreSimulator$|^/Library/Developer/CoreSimulator$|/AssetsV2/[^/]*SimulatorRuntime$", "simulator", "app"),
     (r"/DerivedData$", "build", "redo"),
     (r"/(node_modules|\.venv|venv)$", "packages", "redo"),
-    (r"^~/(Library/Caches|\.cache|\.npm|\.gradle|\.m2|\.cargo/registry|\.pnpm-store)$|^/Library/Caches$", "cache", "redo"),
+    (r"^~/(Library/Caches|\.cache|\.npm|\.gradle|\.m2|\.cargo/registry|\.pnpm-store)$|^/Library/Caches$|^~/AppData/Local/(npm-cache|pip/cache|NuGet/v3-cache|Yarn/Cache)$", "cache", "redo"),
     (r"/\.?worktrees$", "worktree", "check"),
     (r"^~/\.(claude|codex)$", "ai", "check"),
     (r"/(dist|build|target|\.next)$", "build", "check"),
     (r"^~/(Music|Movies|Pictures|Videos)$", "media", "check"),
     (r"^/(private/)?tmp$|^~/AppData/Local/Temp$", "temp", "check"),
+    (r"^[A-Z]:/\$Recycle\.Bin$", "trash", "check"),
     (r"^~/Downloads$", "downloads", "check"),
     (r"\.app$|^[A-Z]:/Program Files( \(x86\))?/[^/]+$", "application", "app"),
     (r"^/(private/)?var(/|$)|^/(Library|usr|System)(/|$)|^[A-Z]:/(Windows|ProgramData)(/|$)", "system", "system"),
@@ -182,7 +185,22 @@ def measure(starts: list[Path], progress=lambda done, total: None) -> dict:
             "roots": [str(s) for s in starts], "denied": denied, "skipped": skipped}
 
 
+def _windows_side(path: str) -> str | None:
+    """"C:/..." for a folder of Windows seen from WSL (/mnt/c/...)"""
+    m = re.match(r"/mnt/([a-z])(/.*)?$", path) if wsl_env.is_wsl() else None
+    return f"{m[1].upper()}:{m[2] or '/'}" if m else None
+
+
+def full(name: str) -> str:
+    """The path that short() stands for."""
+    m = re.match(r"([A-Za-z]):[/\\](.*)$", name) if wsl_env.is_wsl() else None
+    return f"/mnt/{m[1].lower()}/" + m[2].replace("\\", "/") if m else str(Path(name).expanduser())
+
+
 def short(path: str) -> str:
+    windows = _windows_side(path)
+    if windows:
+        return windows
     home = str(Path.home())
     rest = "~" + path[len(home):] if path == home or path.startswith(home + os.sep) else path
     return rest.replace("\\", "/").removeprefix("/System/Volumes/Data")   # the same folder, by the name people know
@@ -190,6 +208,8 @@ def short(path: str) -> str:
 
 def kind_of(path: str) -> tuple[str, str]:
     s = short(path)
+    if _windows_side(path):   # another home folder than ours, but the same kinds of folders
+        s = re.sub(r"^[A-Z]:/Users/[^/]+", "~", s)
     return next(((kind, care) for pattern, kind, care in KINDS if pattern.search(s)), ("", ""))
 
 
@@ -221,19 +241,28 @@ def hot(nodes: dict[str, int], starts: list[str], tree: dict[str, list[str]] | N
 
     for s in starts:
         if s in nodes:
-            visit(s, True)
+            visit(s, _windows_side(s) is None)   # those of the C drive are ordinary folders
     return sorted(out, key=lambda p: -nodes[p])[:HOT_MAX]
 
 
 class Disk:
+    drive = ""
+    name = "pc-disk.json"
+
     def __init__(self, gen: Path, workspace: Path, notify=lambda event: None):
         import pc_tidy
         self.tidy, self.choices, self.notify = pc_tidy, pc_tidy.Choices(workspace), notify
-        self.file = Path(gen) / "pc-disk.json"
+        self.file = Path(gen) / self.name
         self.lock = threading.Lock()
         self.running = False
         self.progress = 0.0
         self.error = ""
+
+    def measure(self, step) -> dict:
+        return measure(roots(), step)
+
+    def usage(self) -> dict:
+        return usage()
 
     def _load(self) -> dict:
         try:
@@ -287,13 +316,13 @@ class Disk:
 
         try:
             began = time.monotonic()
-            found = measure(roots(), step)
+            found = self.measure(step)
             old = self._load()
             prev = old.get("prev")
             if old and (not prev or dt.datetime.now().astimezone() - dt.datetime.fromisoformat(old["at"]) >= BASELINE):
                 prev = {"at": old["at"], "nodes": old["nodes"], "used": old["disk"]["used"]}
             data = {"at": dt.datetime.now().astimezone().isoformat(timespec="seconds"), "seconds": round(time.monotonic() - began),
-                    "disk": usage(), **found, "prev": prev}
+                    "disk": self.usage(), **found, "prev": prev}
             self.file.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.file.with_suffix(".tmp")
             tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
@@ -304,11 +333,12 @@ class Disk:
             self.running = False
 
     def view(self, path: str = "") -> dict:
-        state = {"scanning": self.running, "progress": round(self.progress, 3), "failed": self.error, "platform": sys.platform}
+        state = {"scanning": self.running, "progress": round(self.progress, 3), "failed": self.error, "platform": sys.platform, "drive": self.drive,
+                 "wsl": (os.environ.get("WSL_DISTRO_NAME") or "WSL") if wsl_env.is_wsl() else None}
         d, chosen = self._load(), self.choices.load()
         state["auto"] = chosen["auto"]
         if not d:
-            return {**state, "disk": usage()}
+            return {**state, "disk": self.usage()}
         nodes, starts, prev = d["nodes"], d["roots"], d.get("prev") or {}
         if path and path not in nodes:
             raise ValueError("This folder is not in the last measurement")
@@ -351,6 +381,20 @@ class Disk:
         else:
             import open_file
             open_file.open_with_app(Path(path))
+
+
+class WindowsDisk(Disk):
+    """The C drive, seen from WSL."""
+    drive = "c"
+    name = "pc-disk-c.json"
+
+    def measure(self, step) -> dict:
+        import pc_disk_windows
+        return pc_disk_windows.measure(KEEP_KB, self.usage()["used"], step)
+
+    def usage(self) -> dict:
+        u = shutil.disk_usage("/mnt/c")
+        return {"total": u.total // 1024, "free": u.free // 1024, "used": (u.total - u.free) // 1024}
 
 
 if __name__ == "__main__":
