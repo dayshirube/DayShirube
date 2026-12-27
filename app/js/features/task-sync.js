@@ -119,6 +119,7 @@ function taskSyncPanel(account) {
     ${rows || open ? `<div class="ts-kind"><h3>${tr("タスク")}</h3>
       ${rows ? `<ul class="ts-list">${rows}</ul>` : `<p class="sub">${tr("選んだ大枠のタスクだけを、自分の PC 同士で同じ内容にします。")}</p>`}
       ${open ? `<button type="button" class="btn sm" data-ts-pick ${TS.busy ? "disabled" : ""}>${I.plus}${tr("大枠を選ぶ")}</button>` : ""}</div>` : ""}
+    ${open ? `<div class="ts-kind"><button class="btn sm" type="button" data-portable>${tr("スキル・AIの約束・時間割をそろえる")}</button></div>` : ""}
     <p class="ts-status sub" role="status">${TS.busy ? esc(TS.busy) : ""}</p>
     ${TS.error ? `<p class="ts-error" role="alert">${esc(TS.error)}</p>` : ""}</section>`;
 }

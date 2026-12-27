@@ -144,6 +144,64 @@ class Screen(Base):
         self.refused("合格していない", "apply", id=job)
         self.refused("見つかりません", "apply", id="../x")
 
+    def enqueue(self, title="費用を直して"):
+        return self.act("start", goal=title, kind="edit", enqueue=True)["id"]
+
+    def test_queue_runs_once_in_order(self):
+        self.hold["find"] = threading.Event()
+        first = self.hand(found(), made(edits=[EDIT]), PASS, found(), made(outcome="nothing", message="不要"))
+        other = self.enqueue()
+        self.refused("同じ依頼", "start", goal="費用を直して", kind="edit", enqueue=True)
+        self.assertEqual([j["state"] for j in tasks.work_job_status("WEB-1")["jobs"]], ["running", "queued"])
+        self.settle()
+        records = {r["id"]:r for r in work_job.records(self.ws)}
+        self.assertEqual(records[first]["progress"], ["find", "make", "check"])
+        self.assertEqual(records[first]["targets"], [PLAN_MD])
+        self.assertEqual(records[first]["inspections"][0]["verdict"], "pass")
+        self.assertEqual(records[other]["state"], "nothing")
+        self.assertEqual(self.answers, [])
+        self.assertEqual(self.text(), PLAN)
+        self.act("apply", id=first)
+        self.refused("やり直せません", "start", goal="やり直し", kind="edit", instead=first)
+
+    def test_handback_pauses_and_resume_claims_once(self):
+        self.hold["find"] = threading.Event()
+        self.hand(found(files=[], edit=[], missing="日付が不明"))
+        second = self.enqueue()
+        third = self.enqueue("別の仕事")
+        self.settle()
+        self.assertEqual(wd._get(self.ws, second)["state"], "queued")
+        self.refused("先頭", "resume", id=third)
+        self.act("stop", id=third)
+        self.answers[:] = [found(), made(edits=[EDIT]), PASS]
+        self.act("resume", id=second)
+        self.settle()
+        self.assertEqual(wd._get(self.ws, second)["state"], "done")
+        self.assertEqual(wd._get(self.ws, third)["state"], "stopped")
+        self.refused("先頭", "resume", id=second)
+
+    def test_account_switch_holds_queue(self):
+        self.hold["find"] = threading.Event()
+        self.hand(found(files=[], edit=[]))
+        pending = self.enqueue()
+        self.settle()
+        with patch.object(cloud_link, "load", return_value={**CONF, "token":"other"}):
+            self.refused("依頼したアカウント", "resume", id=pending)
+        self.assertEqual(wd._get(self.ws, pending)["state"], "queued")
+
+    def test_quota_and_retry_limit(self):
+        self.hold["find"] = threading.Event()
+        job = self.hand(RuntimeError("残高不足"))
+        pending = self.enqueue()
+        self.settle()
+        self.assertEqual(wd._get(self.ws, job)["message"], "残高不足")
+        self.assertEqual(wd._get(self.ws, pending)["state"], "queued")
+        for _ in range(wd.MAX_RETRIES):
+            job = self.hand(OSError(), instead=job)
+            self.settle()
+        self.assertEqual(self.row()["retries_left"], 0)
+        self.refused("上限", "start", goal="再開", kind="edit", instead=job)
+
     def test_stopping_throws_the_answer_away(self):
         self.hold["make"] = threading.Event()
         job = self.hand(found(), made(edits=[EDIT]), PASS)

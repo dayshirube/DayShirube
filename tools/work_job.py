@@ -338,7 +338,7 @@ def run(desk: Desk, job: dict, ask, tell=lambda stage: None) -> dict:
         return {"outcome": "failed", "message": "資料を探し終えられませんでした", "result": None}
     found = answer["found"]
     docs, editable, unusable = desk.take(found["files"], found["edit"] if job["may_edit"] else [])
-    base = {"sources": list(desk.docs), "missing": found["missing"], "unusable": unusable}
+    base = {"targets": editable, "inspections": [], "sources": list(desk.docs), "missing": found["missing"], "unusable": unusable}
     if not docs:
         return {**base, "outcome": "handback", "message": found["missing"] or "使える資料が見つかりませんでした", "result": None}
     if sum(len(d["text"]) for d in docs) > MAX_HAND:
@@ -365,6 +365,7 @@ def run(desk: Desk, job: dict, ask, tell=lambda stage: None) -> dict:
         if result:
             tell("check")
             checked = ask("check", {**given, "result": desk.show(result)})
+            base["inspections"].append({"verdict": checked["verdict"], "note": _hide(checked.get("note") or "")[:600]})
             if checked["verdict"] == "pass":
                 return end("done", result=result)
             note = checked["note"]
@@ -412,22 +413,31 @@ def save(ws: Path, record: dict) -> None:
         os.replace(f.with_suffix(".tmp"), f)
 
 
-def start(ws: Path, goal: str, conf: dict, *, may_edit=True, may_create=True, now: datetime | None = None, tell=lambda stage: None,
-          task: str = "", began=lambda record: None, stop: threading.Event | None = None) -> dict:
-    """Do one job and keep its result next to, never over, the originals. Returns the record."""
-    import cloud_link
+def new_id(now):
+    return f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(4)}"
+
+
+def validate_goal(goal):
     goal = goal.strip()
     if not goal or len(goal) > MAX_GOAL:
         raise ValueError(f"依頼は1〜{MAX_GOAL}文字で書いてください")
     if _hide(goal) != goal:
         raise ValueError("依頼にパスワードやトークンらしい文字があります。除いてから頼んでください")
+    return goal
+
+
+def start(ws: Path, goal: str, conf: dict, *, may_edit=True, may_create=True, now: datetime | None = None, tell=lambda stage: None,
+          task: str = "", began=lambda record: None, stop: threading.Event | None = None, reserved=None) -> dict:
+    """Do one job and keep its result next to, never over, the originals. Returns the record."""
+    import cloud_link
+    goal = validate_goal(goal)
     now = now or datetime.now()
     stop = stop or threading.Event()
     desk = Desk(ws)
     if not desk.places:
         raise ValueError("探せる資料がありません")
     job = {"goal": goal, "today": f"{now:%Y-%m-%d}（{'月火水木金土日'[now.weekday()]}）", "folders": desk.folders(), "may_edit": may_edit, "may_create": may_create}
-    record = {"id": f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(2)}", "goal": goal, "at": now.isoformat(timespec="seconds"), "state": "running",
+    record = reserved or {"id": new_id(now), "goal": goal, "at": now.isoformat(timespec="seconds"), "state": "running",
               **({"task": task} if task else {}), "may_edit": may_edit, "may_create": may_create}
     folder = home(ws) / record["id"]
     spent: dict = {}
@@ -450,9 +460,10 @@ def start(ws: Path, goal: str, conf: dict, *, may_edit=True, may_create=True, no
     def at(stage):
         with GATE:
             go_on()
-            keep(stage=stage)
+            keep(stage=stage, progress=[*record.get("progress", []), stage])
         tell(stage)
-    keep()
+    if not reserved:
+        keep()
     began(record)
     try:
         try:

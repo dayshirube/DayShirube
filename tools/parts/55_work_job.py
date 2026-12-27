@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 WORK_JOB_STAGES = {"find": "資料を探しています", "make": "作っています", "check": "検査しています"}
-WORK_JOB_STATES = {"done": "✓ できました（検査に合格）", "nothing": "－ 今は変える必要がありません", "handback": "？ 確認が必要なため、止めました",
+WORK_JOB_STATES = {"queued": "順番待ち", "done": "✓ できました（検査に合格）", "nothing": "－ 今は変える必要がありません", "handback": "？ 確認が必要なため、止めました",
                    "changed": "！ 作業中に資料が変わったため、成果を出していません", "failed": "✗ 最後まで終わりませんでした", "stopped": "－ 途中で止めました", "running": "… 途中です（または途中で止まりました）"}
 
 
@@ -93,7 +93,18 @@ def _work_job_note(record: dict, text: str) -> None:
 def work_job_act(req: dict) -> dict:
     import work_job_desk
     action, job, task = req.get("action"), str(req.get("id") or ""), str(req.get("task") or "")
-    if action == "start":
+    if action == "support":
+        import account
+        import work_support
+        if net_quiet() or not account.work_jobs(ROOT):
+            raise ValueError("この接続先では、まだ使えません")
+        try:
+            project, item = _task_and_project(task)
+        except KeyError:
+            raise ValueError("このタスクは見つかりません。画面を読み直してください") from None
+        return work_support.prepare(ROOT, project, item, req)
+    if action in ("start", "resume"):
+        import account
         import cloud_link
         try:
             _task_and_project(task)
@@ -102,8 +113,20 @@ def work_job_act(req: dict) -> dict:
         conf = cloud_link.load(ROOT)
         if not conf:
             raise ValueError("先に、設定の「アカウント」から DayShirube Cloud につないでください")
+        def allowed(tid):
+            try:
+                _, item = _task_and_project(tid)
+                return (item.get("status") not in ("done", "dropped") and not net_quiet()
+                        and cloud_link.load(ROOT) == conf and account.work_jobs(ROOT))
+            except KeyError:
+                return False
+        if not allowed(task):
+            raise ValueError("アカウント、利用枠、タスクを確認してください")
+        if action == "resume":
+            work_job_desk.resume(ROOT, conf, job, task, allowed)
+            return work_job_status(task)
         started = work_job_desk.begin(ROOT, conf, goal=str(req.get("goal") or ""), task=task, kind=str(req.get("kind") or ""),
-                                      agree=req.get("agree") is True, instead=str(req.get("instead") or ""))
+                                      enqueue=req.get("enqueue") is True, allowed=allowed, agree=req.get("agree") is True, instead=str(req.get("instead") or ""))
         return {"id": started, **work_job_status(task)}
     if action == "stop":
         work_job_desk.stop(ROOT, job)

@@ -43,6 +43,8 @@ const held = [
         const body = route.request().postDataJSON();
         sent.push(body);
         if (refuse) return route.fulfill({ status: 400, json: { error: 'x', code: refuse } });
+        if (body.action === 'portable-list') return route.fulfill({json:{keys:['day/2026-12-28']}});
+        if (body.action === 'portable-preview') return route.fulfill({json:{mine:'Today',theirs:'Tomorrow',diff:'-Today\n+Tomorrow',code:'version1'}});
         if (body.action === 'preview') return route.fulfill({ json: { tasks: 1, logs: 12, logs_kept_here: 3, links_kept_here: 1 } });
         if (body.action === 'start' || body.action === 'join') {
           here = { ...here, at: Math.floor(Date.now() / 1000), here: [...here.here, row(body.project)] };
@@ -81,6 +83,16 @@ const held = [
       await panel.locator('[data-ts-pick]').waitFor();
       assert.equal(await panel.locator('[data-ts=join]').count(), 1, 'a project with a prefix used here cannot be received');
       await shot('1-first');
+      await panel.locator('[data-portable]').click();
+      const portable = page.locator('dialog.portable-sync');
+      await portable.locator('select').selectOption('day/2026-12-28');
+      await portable.locator('pre').first().waitFor();
+      assert.match(await portable.innerText(), /-Today/);
+      await portable.getByText('承認してこのPCに反映').click();
+      await page.keyboard.press('Escape');
+      assert.equal(last().action, 'portable-preview');
+      await portable.getByText('閉じる').click();
+      await portable.waitFor({state:'detached'});
       await panel.locator('[data-ts-pick]').click();
       const dlg = page.locator('dialog.ts-pick'), ok = dlg.locator('button[value=ok]');
       assert.equal(await dlg.locator('input[type=radio]').count(), 3);

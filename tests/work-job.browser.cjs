@@ -20,6 +20,10 @@ const launchChromium = require('./browser-launch.cjs');
     await page.route(url => url.pathname === '/api/work-job', route => {
       if (route.request().method() === 'POST') {
         const body = route.request().postDataJSON(), row = data.jobs.find(x => x.id === body.id);
+        if (body.action === 'support') return route.fulfill({ json: {
+          refs: [{ path: 'data/docs/plan.md', ref: '4', text: '開始日は18日' }],
+          checks: [{ request: '開始日は18日', line: 2, text: '開始日は20日', missing: ['18'], uncertain: true }]
+        } });
         sent.push(body);
         if (refuse) return route.fulfill({ status: 400, json: { error: refuse } });
         if (body.action === 'start') {
@@ -47,6 +51,14 @@ const launchChromium = require('./browser-launch.cjs');
     const last = () => sent[sent.length - 1];
     await box.locator('[data-wj=ask]').waitFor();
     await shot('1-task');
+    await box.locator('[data-wj=support]').click();
+    await dlg.locator('[name=output]').fill('開始日は18日\n開始日は20日');
+    await dlg.locator('[type=submit]').click();
+    await dlg.locator('[data-ref]').check();
+    assert.ok(await dlg.locator('[data-ref]').isChecked());
+    assert.match(await dlg.locator('[data-evidence]').innerText(), /L2.*20日/);
+    await dlg.locator('[data-wj=close]').click();
+    await dlg.waitFor({state:'detached'});
 
     // The first choice follows the words of the task. Correcting a draft is correcting.
     for (const [id, kind] of [['WEB-3', 'edit'], ['WEB-4', 'new']]) {
@@ -86,6 +98,9 @@ const launchChromium = require('./browser-launch.cjs');
     // Progress, then the news when it ends, even with the task closed.
     await box.getByText('資料を探しています').waitFor();
     assert.equal(await box.locator('[data-wj=ask]').count(), 0);
+    await box.locator('[data-wj=queue]').click();
+    await dlg.locator('[data-wj=close]').click();
+    await dlg.waitFor({state:'detached'});
     await shot('3-running');
     await page.evaluate(() => closeDrawer());
     Object.assign(data.jobs[0], { state: 'done', cost_microusd: 5135, sources: ['data/docs/出店計画.md', 'data/memos/12-20_定例.md'], missing: '看板の費用の見積もり',
@@ -175,6 +190,18 @@ const launchChromium = require('./browser-launch.cjs');
     await page.evaluate(() => openTask('WEB-1'));
     await page.waitForFunction(() => !document.querySelector('.wj-sec'));
     assert.equal(await page.evaluate(() => window.bad), undefined);
+    data.available = true;
+    data.jobs = [{ ...base, id:'waiting', goal:'費用を直す', state:'queued', position:1, head:'WEB-1' }];
+    await page.evaluate(() => workJob.available('WEB-1'));
+    await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/work-job') && r.request().method()==='POST'),
+      box.locator('[data-wj=resume]').click()]);
+    assert.equal(last().action, 'resume');
+    await box.locator('[data-wj=support]').click();
+    await dlg.locator('[type=submit]').click();
+    await dlg.locator('[data-ref]').check();
+    await dlg.locator('[data-wj=handoff]').click();
+    await page.waitForFunction(() => CH.panes[CH.ap]?.draft?.includes('plan.md'));
+    assert.equal(await page.evaluate(() => CH.panes[CH.ap].task), 'WEB-1');
     assert.deepEqual(errors, []);
     console.log('work-job ok');
   } finally { await browser.close(); }

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import queue
 import re
 import threading
 from datetime import datetime
@@ -53,60 +52,118 @@ def agreed(ws: Path) -> bool:
     return (work_job.home(ws) / AGREED).is_file()
 
 
-def begin(ws: Path, conf: dict, *, goal: str, task: str, kind: str, agree: bool = False, instead: str = "") -> str:
-    """Start in the background. Returns the id as soon as the job is on record."""
-    if kind not in ("edit", "new"):
-        raise ValueError("頼む種類を選んでください")
-    ready: queue.Queue = queue.Queue(1)
-    stop = threading.Event()
+MAX_RETRIES = 2
 
-    def began(record):
-        with work_job.GATE:
-            RUNS[record["id"]] = stop
-        ready.put(record["id"])
 
-    def work():
-        mine = None
+def _pending(rows):
+    return sorted((r for r in rows if r["state"] == "queued" and not r.get("dismissed")), key=lambda r: r["at"])
+
+
+def _owner(conf):
+    return _sha((conf["url"] + "\0" + conf["token"]).encode())
+
+
+def _launch(ws, conf, record, allowed):
+    """Reserve the slot under GATE. Only finished drafts and no-op results release the next job."""
+    cancel = threading.Event()
+    job = record["id"]
+    if not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{8}", job):
+        raise ValueError("その仕事は見つかりません")
+    record.update(state="running", message="")
+    work_job.save(ws, record)
+    RUNS[job] = cancel
+
+    def worker():
+        advance = False
         try:
-            mine = work_job.start(ws, goal, conf, task=task, may_edit=kind == "edit", may_create=kind == "new", began=began, stop=stop)["id"]
-        except Exception as ex:      # after `began` the reason is already in the record
-            if ready.empty():
-                ready.put(ex)
+            if record["owner"] != _owner(conf) or not allowed(record["task"]):
+                raise ValueError("アカウント、利用枠、タスクを確認してください")
+            result = work_job.start(ws, record["goal"], conf, task=record["task"], may_edit=record["may_edit"],
+                                    may_create=record["may_create"], reserved=record, stop=cancel)
+            advance = result["state"] in ("done", "nothing")
+        except Exception as ex:
+            with work_job.GATE:
+                saved = _get(ws, job)
+                if saved["state"] == "running":
+                    work_job.save(ws, {**saved, "state": "failed", "message": str(ex) if isinstance(ex, ValueError)
+                                       else "実行できませんでした。接続と資料を確認してください"})
         finally:
             with work_job.GATE:
-                for key in [k for k, v in RUNS.items() if v is stop or k == mine]:
-                    del RUNS[key]
+                RUNS.pop(job, None)
+                pending = _pending(work_job.records(ws))
+                if pending and not RUNS and advance and not cancel.is_set():
+                    _launch(ws, conf, pending[0], allowed)
+
+    try:
+        threading.Thread(target=worker, daemon=True, name="work-job").start()
+    except Exception:
+        RUNS.pop(job)
+        raise
+
+
+def begin(ws: Path, conf: dict, *, goal: str, task: str, kind: str, agree: bool = False, instead: str = "",
+          enqueue=False, allowed=lambda task: True) -> str:
+    """Reserve the job once. Never restart a paused queue just because another request arrived."""
+    if kind not in ("edit", "new"):
+        raise ValueError("頼む種類を選んでください")
+    goal = work_job.validate_goal(goal)
     with work_job.GATE:
-        if RUNS:
+        rows = work_job.records(ws)
+        if RUNS and not enqueue:
             raise ValueError("いま1件を進めています。終わってから頼んでください")
+        if any(r.get("task") == task and r.get("goal") == goal and r.get("may_edit") == (kind == "edit")
+               and (r["id"] in RUNS or r["state"] == "queued") for r in rows):
+            raise ValueError("同じ依頼がすでにあります")
+        attempt = 0
+        if instead:
+            old = _get(ws, instead)
+            if (old.get("task") != task or old.get("applied") or old.get("dismissed") or old["state"] == "queued"
+                    or old.get("owner", _owner(conf)) != _owner(conf)
+                    or old["id"] in RUNS or old.get("may_edit") != (kind == "edit")):
+                raise ValueError("この仕事はやり直せません")
+            attempt = old.get("attempt", 0) + 1
+            if attempt > MAX_RETRIES:
+                raise ValueError("やり直しの上限です")
         if not agreed(ws):
             if not agree:
                 raise ValueError("はじめに、探す場所と送る内容を確かめてください")
             work_job._write(work_job.home(ws) / AGREED, '{"at": "%s"}\n' % _now())
-        threading.Thread(target=work, daemon=True, name="work-job").start()
-        # `began` needs the same lock: hold the place until it is taken
-        RUNS[""] = stop
-    got = ready.get()
+        now = datetime.now()
+        record = dict(id=work_job.new_id(now), at=now.isoformat(timespec="microseconds"), state="queued", task=task,
+                      goal=goal, may_edit=kind == "edit", may_create=kind == "new", owner=_owner(conf),
+                      attempt=attempt, previous=instead)
+        if RUNS or (_pending(rows) and not instead):
+            work_job.save(ws, record)
+        else:
+            _launch(ws, conf, record, allowed)
+        if instead:
+            dismiss(ws, instead)
+        return record["id"]
+
+
+def resume(ws, conf, job, task, allowed):
     with work_job.GATE:
-        RUNS.pop("", None)
-    if isinstance(got, Exception):
-        raise got
-    if instead:
-        dismiss(ws, instead)
-    return got
+        pending = _pending(work_job.records(ws))
+        if RUNS or not pending or pending[0]["id"] != job or pending[0]["task"] != task:
+            raise ValueError("先頭の仕事から再開してください")
+        if not agreed(ws) or pending[0]["owner"] != _owner(conf):
+            raise ValueError("依頼したアカウントで接続してください")
+        _launch(ws, conf, pending[0], allowed)
 
 
 def stop(ws: Path, job: str) -> None:
     with work_job.GATE:
+        record = _get(ws, job)
         if job in RUNS:
-            RUNS.pop(job).set()
-            work_job.save(ws, {**_get(ws, job), "state": "stopped", "message": "途中で止めました"})
+            RUNS[job].set()
+        if record["state"] in ("queued", "running"):
+            work_job.save(ws, {**record, "state": "stopped", "message": "途中で止めました"})
 
 
 def running(ws: Path) -> list[dict]:
     """For the panel on the right edge (work_now.py)."""
     with work_job.GATE:
-        ids = [k for k in RUNS if k]
+        ids = [k for k, event in RUNS.items() if k and not event.is_set()]
         return [{"kind": "job", "id": r["id"], "task": r.get("task") or "", "title": r["goal"].split("\n")[0][:100], "stage": r.get("stage") or "find",
                  "started": datetime.fromisoformat(r["at"]).timestamp()} for r in (work_job.records(ws) if ids else []) if r["id"] in ids]
 
@@ -118,11 +175,12 @@ def _draft(ws: Path, r: dict) -> str:
 
 
 def _view(ws: Path, r: dict, desk: work_job.Desk) -> dict:
-    out = {k: r.get(k) for k in ("id", "goal", "at", "state", "stage", "message", "missing", "cost_microusd")}
+    out = {k: r.get(k) for k in ("id", "goal", "at", "state", "stage", "position", "head", "message", "missing", "cost_microusd")}
     if r["state"] == "running" and r["id"] not in RUNS:
         out.update(state="failed", message="DayShirube が終了したため、途中で止まりました")
     applied = r.get("applied") or {}
-    out.update(kind="edit" if r.get("may_edit", True) else "new", sources=r.get("sources") or [], unusable=r.get("unusable") or [],
+    out.update(targets=r.get("targets", []), inspections=r.get("inspections", []))
+    out.update(retries_left=MAX_RETRIES - r.get("attempt", 0), progress=r.get("progress", []), kind="edit" if r.get("may_edit", True) else "new", sources=r.get("sources") or [], unusable=r.get("unusable") or [],
                changes=[{"path": k, "lines": v} for k, v in (r.get("changes") or {}).items()], draft=_draft(ws, r),
                applied=applied.get("at"), files=[*applied.get("files", {})], taken_back=r.get("taken_back"),
                moved=[] if applied or r["state"] != "done" else _moved(desk, r.get("seen") or {}))
@@ -136,7 +194,12 @@ def _moved(desk: work_job.Desk, seen: dict) -> list[str]:
 
 def status(ws: Path, task: str) -> dict:
     with work_job.GATE:
-        rows = [r for r in work_job.records(ws) if r.get("task") == task and not r.get("dismissed")][:KEEP]
+        all_jobs = [r for r in work_job.records(ws) if not r.get("dismissed")]
+        pending = _pending(all_jobs)
+        current = [r for r in all_jobs if r.get("task") == task and r["state"] != "queued"]
+        recent = sorted(current, key=lambda r: r["at"], reverse=True)
+        rows = [r for i, r in enumerate(recent) if i < KEEP or (r["state"] == "done" and not r.get("applied"))]
+        rows += [dict(r, position=i, head=pending[0]["task"]) for i, r in enumerate(pending, 1) if r["task"] == task]
         desk = work_job.Desk(ws)
         return {"agreed": agreed(ws), "places": [work_job.PLACES[p] for p in desk.places], "busy": bool(RUNS), "jobs": [_view(ws, r, desk) for r in rows]}
 
@@ -221,6 +284,6 @@ def take_back(ws: Path, job: str) -> dict:
 
 def dismiss(ws: Path, job: str) -> None:
     with work_job.GATE:
-        if job in RUNS:
+        if (job in RUNS and not RUNS[job].is_set()) or _get(ws, job)["state"] == "queued":
             raise ValueError("動いている間は片づけられません")
         work_job.save(ws, {**_get(ws, job), "dismissed": _now()})
