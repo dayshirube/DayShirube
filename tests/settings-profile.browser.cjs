@@ -70,6 +70,9 @@ const launch = require("./browser-launch.cjs");
     await foot.locator("img").waitFor();
     await form.locator("[data-me-icon-remove]").click();
     await foot.filter({ hasText: "試" }).waitFor();
+    assert.equal(await form.locator("[data-me-icon] .developer-avatar").innerText(), "試");
+    await page.evaluate(() => { ME.name = ""; render(false); });   // without the people pack the page data has no name
+    assert.equal(await form.locator("[data-me-icon] .developer-avatar").innerText(), "試");
     assert.equal(await form.locator("[data-me-icon-remove]").isVisible(), false);
 
     const period = (name) => form.locator(`[data-set-profile-period="${name}"]`);

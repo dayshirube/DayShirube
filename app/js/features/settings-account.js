@@ -587,7 +587,7 @@ document.addEventListener("click", e => {
 function settingsMeIcon() {
   const icon = meIcon();
   return `<label class="acct-dev-pick" data-tip="${esc(tr("アイコン画像を選ぶ|PNG・JPEG・WebP。正方形に切り取ります"))}">
-      ${developerPickAvatar(ME.name, icon)}
+      ${developerPickAvatar(SETTINGS.data?.profile?.name || ME.name, icon)}
       <span class="acct-dev-pick-ic">${I.image}</span>
       <input type="file" data-me-icon-file accept="image/png,image/jpeg,image/webp" aria-label="${esc(tr("アイコン画像"))}">
     </label>
