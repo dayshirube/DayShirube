@@ -86,13 +86,11 @@ function mAccountSection() {
   const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
   if (url.username || url.password || (url.protocol !== "https:" && !local)) return "";
   const links = [
-    ["マイページ", "/mypage"],
+    ["アカウント管理", "/mypage"],
     // The iOS app may not link to purchases outside in-app purchase (App Store 3.1.1).
     ...(mAppPlatform === "ios" ? [] : [["プランと利用状況", "/billing"]]),
     // While the free trial is closed, the consent page only says that it is not available.
     ...(mConnection.trial_open ? [["AI のデータ送信（無料試用の同意）", "/ai/trial/consent"]] : []),
-    ["ログアウト", "/auth/logout"],
-    ["退会", "/account/delete"],
   ];
   return `<section aria-labelledby="m-settings-account">
     <h2 class="m-panel-head" id="m-settings-account">${esc(tr("アカウント"))}</h2>

@@ -81,8 +81,7 @@
   .acct-mark, .acct-avatar, .acct-pulse { width: 44px; height: 44px; border-radius: 10px; }
 }
 
-.acct-avatar .developer-avatar { width:100%; height:100% }
-.acct-avatar:has(> button.developer-avatar) { background: none; }
+.acct-avatar > svg { width: 52%; height: 52% }
 .acct-developer form { display:flex; gap:20px; align-items:flex-start; margin-top:12px }
 .acct-developer [hidden] { display:none }
 .acct-dev-icon { display:grid; justify-items:center; gap:6px; flex:none }

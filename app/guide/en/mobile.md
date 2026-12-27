@@ -129,13 +129,13 @@ When connected to your PC, open More → Settings. In the phone-only version, op
 - **See your plan**: it opens in a browser. You can’t view or buy plans in the iPhone app.
 - **Export or delete data** (phone-only version): choose from **Data on this phone**.
 - **See what is sent to AI** (phone-only version): **How AI handles data** shows where it goes and how long it’s kept.
-- **Sign out or close your account**: use the account section. Before closing your account, check what is deleted and what stays.
+- **Sign out or close your account**: check the signed-in email under **Manage account**. Before closing your account, check what is deleted and what stays.
 
 ![Settings on a phone](images/mobile-settings.png)
 
-## Change your name and picture
+## Manage account
 
-Use **My account** in Settings. It’s kept in Cloud, so your PC and phone show the same.
+Open **Manage account** from [Settings → Account](#/settings?tab=account) on your PC or Settings on your phone. In a browser, **Plan and usage** takes you to your subscription, payment and cancellation options. Signing out leaves your PC linked.
 
 What you publish as a pack author is set separately, under **Developer profile** in [Settings → Developer](#/settings?tab=developer) on your PC.
 

@@ -132,7 +132,6 @@ let developerWrites = Promise.resolve();
 
 function paintDeveloper(profile) {
   D.developer_profile = { ...profile };
-  renderChrome();
   const preview = document.querySelector("[data-developer-preview]");
   if (!preview) return;
   preview.innerHTML = developerPickAvatar(profile.author, profile.author_icon);
@@ -283,13 +282,13 @@ function accountCard(a, fromStart = false) {
   const warn = a.key_invalid ? notice("warn", tr("この PC の鍵が期限切れか、取り消されています。いったん外して、つなぎ直してください。"))
     : a.warning ? notice("warn", esc(acctWarning(a.warning))) : "";
   return `<section class="panel reveal acct-card" style="--i:0">
-    <div class="acct-avatar">${developerAvatar(a.developer?.author || who, a.developer?.author_icon)}</div>
+    <div class="acct-avatar" aria-hidden="true">${I.user}</div>
     <div class="acct-main">
       <div class="acct-title"><h2 class="acct-email">${esc(who)}</h2>${badge}</div>
       ${accountRenewal(p)}${keyLine}${warn}
       ${!fromStart && ACCT.justLinked && !a.key_invalid ? notice("ok", tr("つながりました"), `<a class="btn sm primary" href="#/chat" data-acct-try>${tr("チャットで試す")}${I.arrow}</a>`) : ""}
       <div class="acct-actions">
-        <button class="btn sm" data-acct-open="mypage">${tr("マイページ")}${I.arrow}</button>
+        <button class="btn sm" data-acct-open="mypage">${tr("アカウント管理")}${I.arrow}</button>
         ${a.key_invalid ? `<button class="btn sm primary" data-acct-reconnect ${dis}>${tr("つなぎ直す")}</button>` : ""}
         ${p.ai && !a.key_invalid ? `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("利用枠を見る")}</a>` : ""}
         ${accountBillingButton(a)}
@@ -402,7 +401,7 @@ document.addEventListener("submit", (e) => {
 });
 
 document.addEventListener("click", async (e) => {
-  if (e.target.closest('[data-acct-topup], [data-acct-open="billing"]')) ACCT.refreshOnFocus = true;
+  if (e.target.closest('[data-acct-topup], [data-acct-open="billing"], [data-acct-open="mypage"]')) ACCT.refreshOnFocus = true;
   const connect = e.target.closest("[data-acct-connect]");
   if (connect) { accountConnect(undefined, undefined, connect.dataset.new === "1"); return; }
   if (e.target.closest("[data-acct-retry-cancel]")) { clearInterval(ACCT.retryTimer); ACCT.retryTimer = null; ACCT.retryAt = 0; render(false); return; }

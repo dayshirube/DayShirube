@@ -2809,7 +2809,7 @@ const UI_TRANSLATIONS = {
   "{name}（登録済み）": ["{name}（已注册）", "{name}（已註冊）", "{name} (등록)", "{name} (đã đăng ký)", "{name} (registrado)", "{name} (registrado)", "{name} (registriert)", "{name} (enregistré)"],
   "ローカル接続（登録不要）": ["本地连接（不需要注册）", "本地連線（不需要註冊）", "현지 연결 (등록 필요 없음)", "Kết nối cục bộ (không cần đăng ký)", "Conexión local (sin necesidad de registro)", "Ligação local (sem necessidade de registo)", "Lokale Verbindung (keine Registrierung erforderlich)", "Connexion locale (pas d’enregistrement requis)"],
   "接続を確認": ["检查连接", "檢查連線", "연결 확인", "Kiểm tra kết nối", "Se ha verificado la conexión", "Verificar a ligação", "Verbindung prüfen", "Vérifier la connexion"],
-  "マイページ": ["我的账户", "我的賬戶", "내 계정", "Tài khoản của tôi", "Mi cuenta", "A minha conta", "Mein Konto", "Mon compte"],
+  "アカウント管理": ["管理账户", "管理帳戶", "계정 관리", "Quản lý tài khoản", "Gestionar cuenta", "Gerenciar conta", "Konto verwalten", "Gérer le compte"],
   "ログアウト": ["退出登录", "退出登入", "로그아웃", "Đăng xuất", "Cerrar sesión", "Sair", "Abmelden", "Déconnexion"],
   "退会": ["删除账户", "刪除賬戶", "계정 삭제", "Chuyển khỏi tài khoản", "Suprimir la cuenta", "Apagar conta", "Konto löschen", "Supprimer le compte"],
   "接続中": ["已连接", "已連線", "연결", "Đã kết nối", "Conectado", "Em conexão", "Vernetzt", "Connecté"],

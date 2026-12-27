@@ -259,10 +259,9 @@ setInterval(() => {
 document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("[data-mode-toggle]")) toggleEdit(); });
 // The person using the app, under the sidebar: their icon and name (Settings > General > Profile). Opens the account settings.
 function footMe() {
-  const p = D.developer_profile || {}, icon = typeof p.author_icon === "string" && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(p.author_icon) ? p.author_icon : "";
-  const own = ME.name || p.author, name = own || tr("アカウント");
+  const own = ME.name, name = own || tr("アカウント");
   return `<a class="foot-me" href="#/settings?tab=account" title="${esc(own ? `${own} · ${tr("アカウント")}` : name)}">
-    <span class="foot-avatar" aria-hidden="true">${icon ? `<img alt="" src="${esc(icon)}">` : own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
+    <span class="foot-avatar" aria-hidden="true">${own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
 }
 // A security update stays visible here after its card is closed, and a known vulnerability in a Git working copy.
 // The rest of the version details live in Settings.

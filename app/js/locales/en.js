@@ -2140,7 +2140,7 @@ const UI_MESSAGES_EN = {
   "{name}（登録済み）": "{name} (registered)",
   "ローカル接続（登録不要）": "Local connection (no registration required)",
   "接続を確認": "Check connection",
-  "マイページ": "My account",
+  "アカウント管理": "Manage account",
   "ログアウト": "Sign out",
   "退会": "Delete account",
   "接続中": "Connected",

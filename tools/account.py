@@ -107,7 +107,7 @@ def trial_usage(ws: Path) -> dict:
                     reason = {}
                 reason = reason.get("error") if isinstance(reason, dict) else None
                 if exc.code == 403 and reason == "trial_consent_required":
-                    return {"state": "consent_required", "consent_url": cloud_link.norm_url(conf["url"]) + cloud_link.TRIAL_CONSENT_PATH}
+                    return {"state": "consent_required", "consent_url": cloud_link.browser_url(cloud_link.norm_url(conf["url"])) + cloud_link.TRIAL_CONSENT_PATH}
                 # 旧入口は未対応の /api/* にも汎用のログイン要求を返す。
                 if exc.code == 401 and reason != "invalid_pc_key":
                     return {"state": "unavailable"}
@@ -182,11 +182,12 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
     import remote
     conf = cloud_link.load(ws) or {}
     url = cloud_url(ws)
-    out: dict = {"developer": developer_profile.read(ws), "cloud_url": url, "cloud_default": url == cloud_link.norm_url(cloud_link.DEFAULT_URL),
+    web = cloud_link.browser_url(url)
+    out: dict = {"developer": developer_profile.read(ws), "cloud_url": web, "cloud_default": web == cloud_link.norm_url(cloud_link.DEFAULT_URL),
                  "linked": bool(conf), "email": None, "plan": None, "plans": OFFLINE_PLANS,
                  "billing": False, "test": False, "warning": "", "key_invalid": False,
                  "allowance": None, "topup": None, "topup_url": None,
-                 "billing_url": url + "/billing", "keys_url": url + "/link/keys", "pairing": None}
+                 "billing_url": web + "/billing", "keys_url": web + "/link/keys", "pairing": None}
     if conf:
         expires = conf.get("key_expires")
         key_id = conf.get("key_id")
@@ -200,7 +201,7 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
                 if refresh_plan:
                     _CACHE.pop("me", None)
                 me = _cached("me", ident, ME_TTL, lambda: cloud_link.me(conf))
-                out.update(_ai_balance(me, url))
+                out.update(_ai_balance(me, web))
                 if "cloud_access" in me:
                     out["cloud_access"] = me["cloud_access"] if isinstance(me["cloud_access"], bool) else None
                 out.update(email=me.get("email") or None, billing=bool(me.get("billing")), test=bool(me.get("test")),
@@ -214,7 +215,7 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
     try:
         p = _plans(url)
         if p.get("support_inbox") is True:
-            out["support_url"] = url + "/support"
+            out["support_url"] = web + "/support"
         out["plans"] = p.get("plans") or OFFLINE_PLANS
         out["billing"] = out["billing"] or bool(p.get("billing"))
         out["test"] = out["test"] or bool(p.get("test"))
@@ -222,7 +223,9 @@ def status(ws: Path, *, refresh_plan: bool = False) -> dict:
         out["warning"] = out["warning"] or f"入口に届きません（{str(exc)[:80]}）"
     pend = remote.get_pairing(ws)
     if pend:
-        out["pairing"] = {**{k: pend[k] for k in ("code", "verify_url", "expires")}, "url": pend.get("url") or url}
+        out["pairing"] = {"code": pend["code"], "expires": pend["expires"],
+                          "verify_url": cloud_link.browser_url(pend["verify_url"]),
+                          "url": cloud_link.browser_url(pend.get("url") or url)}
     prefs = remote._prefs(ws)
     out["mobile"] = bool(prefs["remote"] and prefs["remote_cloud"])
     return out

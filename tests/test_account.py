@@ -127,6 +127,37 @@ class AccountTest(unittest.TestCase):
         with patch.object(cloud_link, "ai_usage", return_value={}):
             self.assertEqual(account.trial_usage(self.ws), {"state": "unavailable"})
 
+    def test_browser_links_use_the_matching_public_origin_only(self):
+        for host, domain in (("bridge-dev-gateway.happydesert-a2ea0aa9", "dev.dayshirube.com"),
+                             ("bridge-prod-gateway.calmcliff-db9080bf", "app.dayshirube.com")):
+            raw = f"https://{host}.japaneast.azurecontainerapps.io"
+            web = f"https://{domain}"
+            conf = {"url": raw, "token": "fixture", "user": "fixture"}
+            me = {"plan": "set", "ai": True, "active": True, "billing": True,
+                  "allowance": {"included_microusd": 10, "included_remaining_microusd": 1,
+                                "purchased_remaining_microusd": 0, "period_end": 1900000000},
+                  "topup": {"price_jpy": 500, "credit_microusd": 1500000}}
+            pend = {"url": raw, "verify_url": raw + "/link?code=12345678", "expires": time.time()+600, "code": "12345678"}
+            with self.subTest(host=host), patch.object(cloud_link, "load", return_value=conf), \
+                    patch.object(cloud_link, "me", return_value=me) as get_me, \
+                    patch.object(remote, "get_pairing", return_value=pend), patch.object(account, "trial_open", return_value=False):
+                state = account.status(self.ws)
+                self.assertEqual(get_me.call_args.args[0]["url"], raw)
+                self.assertEqual(state["cloud_url"], web)
+                self.assertEqual(state["keys_url"], web + "/link/keys")
+                self.assertEqual(state["billing_url"], web + "/billing")
+                self.assertEqual(state["topup_url"], web + "/billing#ai-topup")
+                self.assertEqual(state["pairing"]["verify_url"], web + "/link?code=12345678")
+                self.assertEqual(cloud_link.link_url(pend, new=True), web + "/link?code=12345678&new=1")
+                self.assertEqual(remote.mobile_connection(ws=self.ws)["cloud_url"], web)
+                self.assertEqual(remote.status(self.ws)["cloud_url"], web)
+                self.assertEqual(account.cloud_url(self.ws), raw)
+                error = urllib.error.HTTPError(raw, 403, "", {}, io.BytesIO(b'{"error":"trial_consent_required"}'))
+                with patch.object(cloud_link, "ai_usage", side_effect=error):
+                    self.assertEqual(account.trial_usage(self.ws)["consent_url"], web + "/ai/trial/consent")
+            for other in (raw + ".example", raw + ":8443", "https://cloud.example", "http://localhost:8765"):
+                self.assertEqual(cloud_link.browser_url(other), other)
+
     def test_trial_consent_link_uses_connected_gateway(self):
         self.link()
         data = io.BytesIO(b'{"error":"trial_consent_required","consent_url":"https://elsewhere.example/"}')

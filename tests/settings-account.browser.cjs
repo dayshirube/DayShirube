@@ -223,6 +223,8 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       assert.match(await page.locator('.acct-email').innerText(), /alice@example\.com/);
       assert.equal(await page.locator('.acct-plan.on').count(), 1);
       assert.match(await page.locator('.acct-plan.on').innerText(), /ローカル/);
+      assert.equal(await page.locator('.acct-avatar .developer-avatar').count(), 0);
+      assert.ok(await page.getByRole('button', { name: 'アカウント管理' }).isVisible());
       const [privatePage] = await Promise.all([page.waitForEvent('popup'), page.click('[data-acct-open="mypage"]')]);
       await privatePage.waitForURL(base.cloud_url + '/mypage');
       await privatePage.close();

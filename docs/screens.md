@@ -57,7 +57,7 @@
 - [AIエージェント・道具箱・bot](screens/ai-agents.md)
 - [編集モード](screens/editing.md)
 - [負荷・催促・見積と実績](screens/workload.md)
-- [スマホ・共通マイページ](screens/mobile.md)
+- [スマホ・アカウント管理](screens/mobile.md)
 - [習慣・ICS・カレンダー連携・通知](screens/reminders.md)
 
 ## 見出しから探す
@@ -176,7 +176,7 @@
 
 ### [スマホの画面](screens/mobile.md#スマホの画面)
 
-### [共通マイページ](screens/mobile.md#共通マイページ)
+### [アカウント管理](screens/mobile.md#アカウント管理)
 
 ### [スマホ単体版の設定](screens/mobile.md#スマホ単体版の設定)
 

@@ -31,11 +31,12 @@ const launchChromium = require('./browser-launch.cjs');
 
     // Under the sidebar: the person, not the version. Without a name it falls back to the account label.
     const me = page.locator('#updated .foot-me');
-    const paintMe = (name, author) => page.evaluate(([n, a]) => { ME.name = n; D.developer_profile = { author: a }; renderChrome(); }, [name, author]);
+    const paintMe = (name, author) => page.evaluate(([n, a]) => { ME.name = n; D.developer_profile = { author: a, author_icon: 'data:image/png;base64,AAAA' }; renderChrome(); }, [name, author]);
     await paintMe('', '');
     assert.equal((await me.innerText()).trim(), 'アカウント');
     await paintMe('', 'Dev <b>');
-    assert.match(await me.locator('.foot-name').innerText(), /^Dev <b>$/);
+    assert.equal(await me.locator('.foot-name').innerText(), 'アカウント');
+    assert.equal(await me.locator('.foot-avatar img').count(), 0);
     await paintMe('田中 一郎', 'Dev');
     assert.equal(await me.locator('.foot-name').innerText(), '田中 一郎');
     assert.equal(await me.locator('.foot-avatar').innerText(), '田');
