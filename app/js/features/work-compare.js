@@ -52,6 +52,7 @@
       <div>${tr(rule.workdays?"営業日のみ":"毎日")} · ${esc(rule.at)}</div>
       <p>${tr("指定時刻以降に1日1回まで。目標、選んだ記録の本文、この大枠のタスク{count}件の題名と状態をAIに渡します。記録が変わったあとは、変わった本文を渡します。",{count:p.tasks})}</p>
       <p>${tr("定額プランの利用枠を1日に最大2回分使います。資料の書き換え・タスクの登録・送信はしません。")}</p>
+      ${p.comparisons>1?`<p class="discovery-note">${tr("これで{count}件の大枠を順に見回ります。選んだAIの利用枠を大枠ごとに使います。",{count:p.comparisons})}</p>`:""}
       <section class="ahead-sources"><strong>${tr("AIに渡す記録")}</strong>
         ${p.documents.map(d=>`<details><summary>${esc(recordName(d.path))}</summary><div class="ahead-draft">${esc(d.text)}</div></details>`).join("")}</section>`,
       ui.button("back","条件を変える")+ui.button("allow","先回りを許可",true),

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 def work_ahead_snapshot(now):
     from work_files import Documents
+    import account
     import decision_ledger
     profile = load_profile()
     off = holidays(profile)
     day = now.date()
     return dict(projects=load_projects(), language=load_ui()["language"], workday=is_workday(day, off),
+                multiple_comparisons=lambda: not net_quiet() and account.work_jobs(ROOT),
                 search_ready=lambda agent: not local_off("routines") and not net_quiet() and _chat_has_slot(agent),
                 decisions=lambda project: decision_ledger.active(decision_ledger.load(DATA), project),
                 documents=Documents(DATA / "docs", doc_editable, doc_save_text, docs_invalidate, load_folders),

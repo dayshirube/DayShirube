@@ -240,6 +240,75 @@ class WorkCompare(TestCase):
         self.assertFalse(self.tick())
         self.agent.assert_not_called()
 
+    def other_group(self):
+        self.projects.append(dict(projects(task("WEST-1", title="West only"), pid="west")[0], _file="west.yaml"))
+        return self.edit()["groups"][1]
+
+    @patch("account.work_jobs", return_value=False)
+    def test_free_and_paid_permissions_are_checked_before_consent(self, access):
+        other = self.other_group()
+        self.allow()
+        access.assert_not_called()
+        with self.assertRaisesRegex(ValueError, compare.PLAN_REQUIRED):
+            self.edit("compare_sources", project=other)
+        req = dict(self.args, project=other)
+        with self.assertRaisesRegex(ValueError, compare.PLAN_REQUIRED):
+            self.edit("preview", **req)
+        access.return_value = True
+        with self.assertRaisesRegex(ValueError, compare.DUPLICATE):
+            self.allow(brief="Another goal")
+        preview = self.edit("preview", **req)
+        self.assertEqual(preview["comparisons"], 2)
+        access.return_value = False
+        with self.assertRaisesRegex(ValueError, compare.PLAN_REQUIRED):
+            self.edit("allow", preview=preview["preview"], **req)
+        self.assertEqual(len(self.edit()["jobs"]), 1)
+
+    @patch("account.work_jobs", return_value=True)
+    def test_two_projects_keep_independent_records_and_findings(self, access):
+        other = self.other_group()
+        self.write("west.md", MEMO + "West only")
+        self.allow()
+        self.allow(project=other, sources=["west.md", "flyer.md"])
+        self.assertTrue(self.tick(self.found(), self.check()))
+        self.assertTrue(self.tick(self.found(), self.check()))
+        second = self.agent.call_args.args[0]
+        self.assertEqual(second.rule["project"], other)
+        self.assertEqual([t["id"] for t in second.source["tasks"]], ["WEST-1"])
+        self.assertEqual([s["path"] for s in second.source["sources"]], ["west.md", "flyer.md"])
+        self.assertEqual(len(self.edit()["results"]), 2)
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+
+    @patch("account.work_jobs", return_value=True)
+    def test_downgrade_pauses_extra_and_preserves_settings(self, access):
+        other = self.other_group()
+        self.allow()
+        self.allow(project=other)
+        access.side_effect = OSError("offline")
+        self.assertEqual([j["state"] for j in self.edit()["jobs"]], ["scheduled", "needsPlan"])
+        self.assertTrue(self.tick(self.found(), self.check()))
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+        self.edit("stop", id=self.edit()["jobs"][0]["grant"])
+        self.assertTrue(self.tick(self.found(), self.check()))
+        self.assertEqual(self.agent.call_args.args[0].rule["project"], other)
+
+    @patch("account.work_jobs", return_value=True)
+    def test_access_lost_during_extra_comparison_stops_the_second_request(self, access):
+        other = self.other_group()
+        self.allow()
+        self.allow(project=other)
+        self.tick('{"pick":null}')
+        def lose_access(job):
+            access.return_value = False
+            return self.found()
+        self.agent.side_effect = lose_access
+        work.tick(self.path, tasks.worklog_lock, tasks.work_ahead_snapshot, lambda agent: True,
+                  lambda: True, run=self.agent, clock=lambda: self.now)
+        self.assertEqual(self.agent.call_count, 2)
+        self.assertFalse(self.edit()["results"])
+
     def test_decisions_in_force_are_a_record(self):
         self.ledger = [dict(id="D-2", date="2026-11-04", project="QA", text="The trial starts on January 18"),
                        dict(id="D-1", date="2026-11-01", project="elsewhere", text="Another project")]

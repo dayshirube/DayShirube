@@ -124,6 +124,7 @@ def editor(path, req, view, now, paused):
             group = next((p for p in groups(view["projects"]) if p == req.get("project")), None)
             if not group:
                 raise ValueError(core.STALE)
+            compare.check_project(rules, group, view)
             return dict(files=view["documents"].choices(), decisions=bool(compare.ledger(view, group["id"])),
                         sourceLimit=compare.MAX_SOURCES)
         if action in ("file_list", "file_preview", "review_file", "save_file", "find_sources", "check_sources", "source_results"):
@@ -161,8 +162,7 @@ def editor(path, req, view, now, paused):
             preview = core.stamp([rule, rows])
             comparing = rule["kind"] == compare.KIND
             if comparing:
-                if any(r["kind"] == compare.KIND for r in rules.values()):
-                    raise ValueError("記録を比べる設定は1件までです。今の設定を停止してから追加してください。")
+                compare.check_project(rules, rule["project"], view)
                 unreadable = [name for name in rule["sources"] if not compare.readable(dict(rule, sources=[name]), view)]
                 if unreadable and action == "preview":
                     return dict(unreadable=unreadable)
@@ -170,7 +170,8 @@ def editor(path, req, view, now, paused):
             if action == "preview":
                 result = dict(rows=rows, preview=preview)
                 if comparing:
-                    result.update(documents=documents, tasks=len(compare.registered(view, rule["project"])[0]))
+                    result.update(documents=documents, comparisons=len(compare.projects(rules)) + 1,
+                                  tasks=len(compare.registered(view, rule["project"])[0]))
                 return result
             if req.get("preview") != preview:
                 raise ValueError(core.STALE)
@@ -222,6 +223,8 @@ def editor(path, req, view, now, paused):
         core.save(path, data)
 
     jobs = []
+    extra = compare.projects(rules)[1:]
+    blocked = extra if extra and not compare.can_expand(view) else []
     for rule in rules.values():
         attempt = attempts.get(slot(rule, day))
         state = "scheduled"
@@ -231,6 +234,8 @@ def editor(path, req, view, now, paused):
                 state = "reviewed"
             if state == "running" and now-datetime.fromisoformat(attempt["at"]) > timedelta(minutes=5):
                 state = "failed"
+        elif rule["kind"] == compare.KIND and rule["project"]["id"] in blocked:
+            state = "needsPlan"
         elif rule["project"] not in groups(view["projects"]):
             state = "changed"
         elif any(d["rule"]["grant"] == rule["grant"] for d in drafts.values()):
@@ -310,7 +315,10 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
 
     def jobs(data, now):
         view = snapshot(now)
+        extra = compare.projects(data["rules"])[1:]
         for rule in available(data, now):
+            if rule["kind"] == compare.KIND and rule["project"]["id"] in extra and not compare.can_expand(view):
+                continue
             if rule["workdays"] and not view["workday"]:
                 continue
             rows = selected(rule, view, now.date(), data)
@@ -344,8 +352,12 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
 
     def prepare(job):
         if job.rule["kind"] == compare.KIND:
-            return compare.investigate(
-                job, ask, lambda: enabled() and job.rule in core.read(path)["rules"].values())
+            def live():
+                rules = core.read(path)["rules"]
+                return (enabled() and job.rule in rules.values()
+                        and (job.rule["project"]["id"] not in compare.projects(rules)[1:]
+                             or compare.can_expand(snapshot(clock()))))
+            return compare.investigate(job, ask, live) if live() else None
         reply = ask(job)
         if not reply:
             return None

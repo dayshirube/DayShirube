@@ -71,11 +71,13 @@ AI can check whether a document you hand out still shows an old date or price. I
 
 ![Choosing the records to compare](images/work-compare-pick.png)
 
-**Preview tasks** shows the text AI will receive. After you choose **Allow AI prep**, it checks once a day after the chosen time and uses at most two subscription requests. When nothing disagrees, it waits until a record changes.
+**Preview tasks** shows the text AI will receive. After you choose **Allow AI prep**, each project runs once a day after the chosen time and uses up to two requests from the selected AI subscription. When nothing disagrees, it waits until a record changes.
 
 ![A decision next to the record that says otherwise](images/work-compare.png)
 
-At most one finding appears on Today. Compare both quotes and choose **Add task** if a correction is needed. DayShirube does not edit the document. **Already handled**, **Not needed this time** and **This is wrong** hide the mismatch until the text changes. Take a choice back under **Reviewed mismatches** in the list.
+In the development version with a supported AI plan, choose **Add** again and approve a different project. You can set up one comparison per project and stop each separately. While the plan cannot be verified, only the oldest remaining comparison runs.
+
+Today shows one finding. Open **AI drafts** for the others. Compare both quotes and choose **Add task** if a correction is needed. DayShirube does not edit the document. **Already handled**, **Not needed this time** and **This is wrong** hide the mismatch until the text changes. Take a choice back under **Reviewed mismatches** in the list.
 
 ### Get new task suggestions based on your preferences
 

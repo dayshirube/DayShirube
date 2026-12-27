@@ -1,4 +1,4 @@
-// Server: tests/meeting-prep-server.py
+// Server: tests/meeting-prep-server.py --multi-project
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 (async()=>{
@@ -111,6 +111,29 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await panel.locator("[data-ahead=view0]").count(),0);
     await panel.locator(".ahead-settled summary").click();
     assert.match(await panel.locator(".ahead-settled").innerText(),/対応中・対応済み|Already handled/);
+    // Confirm the scope and additional subscription use before adding another project.
+    await tap("add");
+    await panel.locator("[name=project]").selectOption({label:"West"});
+    await panel.locator("[name=kind]").selectOption("compare");
+    await panel.locator("[name=brief]").fill("West demo");
+    await panel.locator("[name=workdays]").uncheck();
+    await panel.locator("[name=at]").fill("00:00");
+    await next.click();
+    await pick("decided.md").check();
+    await pick("request.md").check();
+    await next.click();
+    await panel.locator("[data-ahead=allow]").waitFor();
+    assert.match(await panel.innerText(),/2件の大枠|2 projects/);
+    if(process.env.MULTI_SHOT)await panel.screenshot({path:process.env.MULTI_SHOT});
+    await page.setViewportSize({width:390,height:800});
+    assert(await fits());
+    if(process.env.MULTI_NARROW)await panel.screenshot({path:process.env.MULTI_NARROW});
+    await tap("allow");
+    await panel.locator("[data-ahead=stop1]").waitFor();
+    assert.match(await panel.innerText(),/West/);
+    await tap("stop1");
+    await panel.locator("[data-ahead=stop1]").waitFor({state:"detached"});
+    assert.equal(await panel.locator("[data-ahead=stop0]").count(),1);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

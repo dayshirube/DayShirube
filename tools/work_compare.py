@@ -31,6 +31,31 @@ SELECT = "目標を入力し、比べる記録を2件から5件まで選んで�
 UNREADABLE = "秘密の値を含まない16,000文字以内の資料を選んでください。"
 
 
+DUPLICATE = "この大枠ではすでに記録を比べています。設定を変えるには、今の設定を停止してください。"
+PLAN_REQUIRED = "複数の大枠を見回るには、AI付きプランと対応するCloudへの接続が必要です。"
+
+
+def projects(rules):
+    """The oldest remaining comparison keeps its original single-project access."""
+    return [r["project"]["id"] for r in rules.values() if r["kind"] == KIND]
+
+
+def can_expand(view):
+    check = view.get("multiple_comparisons")
+    try:
+        return check is not None and check() is True
+    except (ValueError, OSError, RuntimeError):
+        return False
+
+
+def check_project(rules, project, view):
+    current = projects(rules)
+    if project["id"] in current:
+        raise ValueError(DUPLICATE)
+    if current and not can_expand(view):
+        raise ValueError(PLAN_REQUIRED)
+
+
 def check_scope(brief, sources):
     if (not brief.strip() or not isinstance(sources, list) or not 2 <= len(sources) <= MAX_SOURCES
             or not all(isinstance(s, str) for s in sources) or len(set(sources)) != len(sources)):
