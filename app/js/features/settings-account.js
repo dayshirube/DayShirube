@@ -515,7 +515,7 @@ async function accountDialog(devices, fallback) {
   dlg.className = "ask acct-dialog";
   dlg.setAttribute("aria-label", title);
   dlg.innerHTML = `<div class="acct-dialog-body"><div class="panel-head"><h2>${title}</h2>
-    <button type="button" class="btn sm" data-close>${tr("閉じる")}</button></div>
+    ${closeBtn("data-close", { escKey: true })}</div>
     <div data-content aria-live="polite">${loadingShape("lines")}</div></div>`;
   document.body.appendChild(dlg);
   dlg.addEventListener("close", () => dlg.remove(), { once: true });
