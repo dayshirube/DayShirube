@@ -237,6 +237,8 @@ If several entries share a password, the number is shown above the list. Press *
 
 > **If you forget your passphrase, no one can open the vault.** Write it down and keep it somewhere safe. To be ready for a PC failure, also keep the file from … → **Export backup** somewhere else.
 
+In the Windows app, choose … → **How to open** and enter your passphrase to enable Windows Hello. Use your passphrase again after 14 days or if you cancel verification. Press the key on an HTTPS page in the web panel to add or select a login for that site. Submit the form yourself.
+
 In the Mac app, you can also do the following. The Dev items need the development version of the app and its Chrome extension, whose buttons are partly in Japanese for now.
 
 | To do this | Do this |

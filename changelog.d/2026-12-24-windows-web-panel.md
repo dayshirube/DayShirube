@@ -1,0 +1,1 @@
+- Open chat web tabs in an isolated Windows WebView2 profile and support approved website assistance.

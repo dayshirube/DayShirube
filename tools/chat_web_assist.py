@@ -12,7 +12,7 @@ DESCRIPTION = (
     " For an explicitly requested Chrome task on Mac Dev, use chrome-browse with url (exact public HTTPS origin), "
     "optional value (public search phrase), steps (up to four exact visible read-only link or disclosure labels). "
     "One approval covers this sequence in a tab the person selects via Browse. Never use for sign-in, remote access, changes or secrets. "
-    " For websites in the DayShirube Mac app use this tool instead of a desktop browser host. "
+    " For websites in the DayShirube desktop app use this tool instead of a desktop browser host. "
     "web-open takes url (public HTTPS URL without query, fragment, credentials or secrets). "
     "web-look takes url (exact HTTPS origin only) and reads this chat's tab with that site. "
     "Opening, reading and filling go on out of sight while the person is in another chat or app: do not ask them to come. "

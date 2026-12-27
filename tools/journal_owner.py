@@ -361,6 +361,9 @@ def launch(ws, argv, claude=False, codex=None, **kwargs):
 
     The returned process has a `guard` when Codex runs unwrapped; its approvals must then go through it.
     """
+    if os.name == "nt" and (claude or codex is not None or (kwargs.get("env") or {}).get("DAYSHIRUBE_OUTSIDE_TOKEN")):
+        import windows_build
+        windows_build.configure(kwargs)
     if not enabled(ws):
         proc = subprocess.Popen(argv,**kwargs)
         proc.guard = None

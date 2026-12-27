@@ -105,8 +105,8 @@ Buttons and text in a reply can go straight into your next request.
 | Answer a question with choices | Press a button at the end of the reply, or type your own answer |
 | Hand over the next step | Under "Shall I take care of the next step?", press a button, check what will change, then press **Go ahead** |
 | Check a pack while you keep working | In a desktop chat, ask “Read the bookkeeping journal in the background.” After you approve screen access, AI reads the pack without switching chats or moving your cursor. This works for packs without network permission. AI cannot type or save in the background. |
-| Have AI operate a screen | In a desktop chat with Claude Code or Codex, ask “open the calendar on the right.” Approve screen access once per request, even in unrestricted mode. If you are in another chat or screen, AI does not move you: it waits until you press “Open” on the notice or open that chat. In the Mac app, AI can open, read and fill a Web tab in the background once you approve. AI can read the screen, click and type. A pointer marked “AI” shows where it clicks. Before a save or an approval, AI lights up each field it filled, shows the value before and after, and waits at the final button. If it is right, you press it. You can also correct a field right there. |
-| Get help with a website on Mac | Ask AI to open the site and find a field. Allowing it to open a page also lets it reread that site during this request. Each new opening, field entry and highlight requires approval. Sign in and submit the form yourself. |
+| Have AI operate a screen | In a desktop chat with Claude Code or Codex, ask “open the calendar on the right.” Approve screen access once per request, even in unrestricted mode. If you are in another chat or screen, AI does not move you: it waits until you press “Open” on the notice or open that chat. In the Windows and Mac apps, AI can open, read and fill a Web tab in the background once you approve. AI can read the screen, click and type. A pointer marked “AI” shows where it clicks. Before a save or an approval, AI lights up each field it filled, shows the value before and after, and waits at the final button. If it is right, you press it. You can also correct a field right there. |
+| Get help with a website on Windows or Mac | Ask AI to open the site and find a field. Allowing it to open a page also lets it reread that site during this request. Each new opening, field entry and highlight requires approval. Page text may contain personal information. The site may receive text as soon as it is entered. Sign in and submit the form yourself. |
 | Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place is outlined and marked **Press here**, and the instruction appears next to it. Press the outlined button to go on, or **Next** when there is only something to read or fill in. The card shows the step you are on, and **Stop the guide** ends it |
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
@@ -179,7 +179,7 @@ When Claude has read web pages or mail in a chat, you get an approval card befor
 - **Outside text** at the top right of the chat shows what was read.
 - **Allow in this chat** stops asking about the same operation to the same destination. Undo it under **Remembered approvals** in [Settings → AI](#/settings?tab=ai), where you can also turn this check off.
 - Some operations can’t be detected, and the check works only with Claude.
-- Writing outside the work folder is also confirmed with a card. Only when a password has to be typed, use **…** → **Copy command to resume in Mac Terminal**.
+- Writing outside the work folder is also confirmed with a card. Only when a password has to be typed, open **…** and choose **Copy command to resume in PowerShell** on Windows or **Copy command to resume in Mac Terminal** on Mac.
 
 ## Check before asking people to review
 
@@ -288,6 +288,7 @@ To see where to click, ask Dev to show the search box in Chrome. Approve the req
 - **Terminal** opens a shell in the chat’s working folder on this PC. On Windows it opens PowerShell. Close the terminal tab to end the session.
 
 - **Bookmarks**: press ☆ in the bar at the top.
+- **Passwords** (Windows app) — Set a passphrase in the Passwords pack. Press the key in the web panel to add or select a login for the current HTTPS site. You submit the form yourself.
 - **Passwords** (Mac app): after you sign in, you’re asked whether to save it. Next time, use the key button and Touch ID. Passwords stay in the Mac’s keychain and are never given to AI.
 - **Clear sign-ins** (Mac app): remove them site by site under **Site data**.
 

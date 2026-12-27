@@ -114,6 +114,29 @@ const CAPTURE = script('PW_CAPTURE_JS'), FILL = script('PW_FILL_JS');
       '<input type="password" autocomplete="new-password" hidden>',
       '<input type="password" autocomplete="new-password" readonly>',
     ]) assert.equal(await form(html), undefined, html);
+    // Exercise the actual isolated-world Windows script on a synthetic HTTPS page.
+    const cs = fs.readFileSync(path.join(__dirname, '..', 'tools', 'windows_desktop', 'DesktopVault.cs'), 'utf8');
+    const code = cs.match(/const string script = @"([\s\S]+?)";/)[1];
+    const site = 'https://test.invalid/login';
+    await page.route(site, route => route.fulfill({contentType:'text/html', body:'<body></body>'}));
+    await page.goto(site);
+    const winFill = (url = site) => page.evaluate(([script, url]) =>
+      new Function('return ' + script)()({url, user:'test', pw:'example'}), [code, url]);
+    await page.setContent('<form><input id="login"><input id="secret" type="password"></form>');
+    assert.equal(await winFill(site + '?changed'), false);
+    assert.equal(await winFill(), true);
+    assert.deepEqual(await page.evaluate(() => [login.value, secret.value]), ['test','example']);
+    assert.equal(await winFill(), false);
+    for (const html of [
+      '<form action="https://elsewhere.invalid"><input type="password"></form>',
+      '<input value="other"><input type="password">',
+      '<input type="password" autocomplete="new-password">',
+      '<input type="password" style="opacity:0">',
+      '<input type="password"><input type="password">',
+    ]) {
+      await page.setContent(html);
+      assert.equal(await winFill(), false, html);
+    }
     console.log('web-passwords ok');
   } finally { await browser.close(); }
 })().catch((e) => { console.error(e); process.exit(1); });

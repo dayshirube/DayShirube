@@ -12,12 +12,18 @@ export async function installed() {
   } catch { return false; }
 }
 
+export async function prepareSpeech() {
+  const result = await fetch(endpoint, { method: "POST", headers, body: '{"action":"prepare"}' });
+  if (!result.ok) throw Error("Voice setup unavailable");
+  return result.json();
+}
+
 export function warmQwen(profile) {
   fetch(endpoint, { method: "POST", headers, body: JSON.stringify({action:"warmup", profile}) }).catch(() => {});
 }
 
-async function* frames(text, rate, signal, profile, fast) {
-  const response = await fetch(endpoint, { method: "POST", headers, signal, body: JSON.stringify({ text, rate, profile, fast: profile ? fast : undefined }) });
+async function* frames(text, rate, signal, profile, fast, voice) {
+  const response = await fetch(endpoint, { method: "POST", headers, signal, body: JSON.stringify({ text, rate, profile, voice, fast: profile ? fast : undefined }) });
   if (!response.ok) throw Error("Local speech unavailable");
   const reader = response.body.getReader(), decoder = new TextDecoder();
   let pending = "", complete = false;
@@ -49,7 +55,7 @@ function paragraphs(lines) {
   return groups;
 }
 
-export async function readQwen(job, rate, profile, fast) {
+export async function readQwen(job, rate, profile, fast, voice) {
   const controller = new AbortController(), signal = controller.signal;
   const ctx = job.turn?.ctx || new Audio();
   job.closeAudio = (cancel = true) => {
@@ -81,7 +87,7 @@ export async function readQwen(job, rate, profile, fast) {
     const estimate = short ? Math.max(1.6, length * 0.24 / rate) : Math.max(3.5, length * 0.23 / rate);
     let start = ctx.currentTime, seconds = 0, playing = false;
     let firstFrame;
-    for await (const samples of frames(text, rate, signal, profile, fast)) {
+    for await (const samples of frames(text, rate, signal, profile, fast, voice)) {
       while (!signal.aborted && next - ctx.currentTime > 5) await new Promise(r => setTimeout(r, 100));
       if (signal.aborted) return;
       // Irodori completes synthesis before sending PCM. No decoder reserve needed.

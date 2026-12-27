@@ -7,22 +7,24 @@ function chatOrigin(x) {
 // 会話の操作を共通メニューにまとめる。
 function chatSessMenu(ss) {
   const items = [];
+  const windows = !!D.bridge?.native_windows;
   if (SERVED && ss && (!ss.agent || ss.agent === "claude")) {
     const sid = ss.active_session || ss.id;
     if (ss.edited) items.push({
       name: tr("変更したファイル {count}件", { count: ss.edited }),
       attrs: `data-aied-session="${esc(sid)}"`,
     });
-    const resume = `cd "${ss.cwd || "~"}" && claude --resume ${sid}`;
+    const ps = (value) => "'" + value.replace(/['‘’‚‛]/g, c => "'" + c) + "'";
+    const resume = windows ? `& { Set-Location -ErrorAction Stop -LiteralPath ${ss.cwd ? ps(ss.cwd) : "$HOME"}; claude --resume ${ps(sid)} }` : `cd "${ss.cwd || "~"}" && claude --resume ${sid}`;
     items.push({
       name: tr("再開コマンドをコピー"),
       attrs: `data-copy="${esc(resume)}" data-copy-msg="${esc(tr("再開コマンドをコピーしました"))}"`,
     });
   }
-  if (ss && chatAppOk() && /^Mac/i.test(navigator.platform)
+  if (ss && chatAppOk() && (windows || /^Mac/i.test(navigator.platform))
       && (ss.agent === "codex" || CH.agents?.some(a => a.id === ss.agent && a.account_provider === "codex"))) {
     items.push({
-      name: tr("Mac のターミナルで続けるコマンドをコピー"),
+      name: windows ? tr("PowerShell で続けるコマンドをコピー") : tr("Mac のターミナルで続けるコマンドをコピー"),
       attrs: `data-codex-resume="${esc(ss.id)}" ${chatLocked() ? "disabled" : ""}`,
     });
   }

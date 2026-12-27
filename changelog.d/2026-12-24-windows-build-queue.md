@@ -1,0 +1,1 @@
+- Serialize heavy Node package scripts in Windows AI chats and lower startup priority when CPU usage is high.

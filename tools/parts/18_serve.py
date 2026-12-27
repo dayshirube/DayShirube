@@ -1735,8 +1735,8 @@ def serve(port: int = 8765) -> None:
                         chat_stop(str(req.get("job") or ""))
                         return self._json(200, {"ok": True})
                     if req.get("action") == "codex-resume-command":
-                        if sys.platform != "darwin" or not self._term_ok():
-                            return self._json(403, {"error": "再開コマンドはこの Mac の画面からコピーしてください"})
+                        if sys.platform not in ("darwin", "win32") or not self._term_ok():
+                            return self._json(403, {"error": "再開コマンドはこの PC の画面からコピーしてください"})
                         return self._json(200, {"command": chat_codex_resume_command(req.get("session"))})
                     if req.get("action") == "claude-payg-ok":   # [Send with pay as you go] (core/claude-payg-ask.js)
                         import claude_billing
@@ -1889,12 +1889,16 @@ def serve(port: int = 8765) -> None:
                         return self._json(200, speakers.add((parse_qs(u.query).get("job") or [""])[0], self.rfile.read(n)))
                     if u.path == "/api/voice/file":   # a file brought along instead of the download (tools/voice_setup.py)
                         self.close_connection = True   # a refused file leaves its body unread
+                        if sys.platform == "win32" and not self._term_ok():
+                            return self._json(403, {"error": "forbidden"})
                         return self._json(200, voice.add_file(self.rfile.read, n))
                     if u.path != "/api/voice":
                         return self._json(404, {"error": "not found"})
                     req = json.loads(self.rfile.read(n) or b"{}")
                     if req.get("action") == "warmup":
                         return self._json(200, {"warmed": voice.warmup() is not None})
+                    if req.get("action") == "prepare" and sys.platform == "win32" and not self._term_ok():
+                        return self._json(403, {"error": "forbidden"})
                     return self._json(200, voice.prepare() if req.get("action") == "prepare" else voice.status())
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})

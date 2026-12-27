@@ -1,6 +1,9 @@
 /* Japanese labels, followed by English and the eight translation columns. */
 "use strict";
 for (const [key, [en, ...rest]] of Object.entries({
+  "高音質の声を準備する（約460 MB）": ["Set up high-quality voices (about 460 MB)","准备高品质语音（约 460 MB）","準備高品質語音（約 460 MB）","고음질 음성 준비 (약 460 MB)","Thiết lập giọng chất lượng cao (khoảng 460 MB)","Preparar voces de alta calidad (aprox. 460 MB)","Preparar vozes de alta qualidade (cerca de 460 MB)","Hochwertige Stimmen einrichten (ca. 460 MB)","Configurer les voix de haute qualité (environ 460 Mo)"],
+  "高音質の声を準備中…": ["Preparing voices…","正在准备语音…","正在準備語音…","음성 준비 중…","Đang chuẩn bị giọng…","Preparando voces…","Preparando vozes…","Stimmen werden eingerichtet…","Préparation des voix…"],
+  "声の準備を再試行": ["Retry voice setup","重试语音设置","重試語音設定","음성 설정 다시 시도","Thử lại thiết lập giọng","Reintentar configuración de voces","Tentar configurar vozes novamente","Stimmen erneut einrichten","Réessayer la configuration des voix"],
   "声と速さ": ["Voice and speed","声音和语速","聲音和語速","음성 및 속도","Giọng và tốc độ","Voz y velocidad","Voz e velocidade","Stimme und Tempo","Voix et vitesse"],
   "自動選択": ["Automatic","自动选择","自動選擇","자동 선택","Tự động","Automática","Automática","Automatisch","Automatique"],
   "声の種類": ["Voice","声音","聲音","음성","Giọng","Voz","Voz","Stimme","Voix"],

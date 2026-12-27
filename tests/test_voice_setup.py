@@ -62,7 +62,7 @@ class VoiceSetupTest(unittest.TestCase):
         self.use(setup.shutil, "which", lambda name: None)
         self.use(setup.platform, "machine", lambda: "AMD64")
         self.use(setup.subprocess, "run", self.run_tool)
-        env = patch.dict(setup.os.environ, {"SystemRoot": str(self.windows)})
+        env = patch.dict(setup.os.environ, {"SystemRoot": str(self.windows), "PATH": ""})
         env.start()
         self.addCleanup(env.stop)
         real = Path.is_file   # a developer's Homebrew whisper-cli must not count

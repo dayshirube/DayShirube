@@ -105,7 +105,7 @@ function viewPcDisk() {
   const pct = Math.round((d.progress || 0) * 100);
   const progress = busy ? `<section class="panel pc-disk-progress" data-pc-disk-progress><span role="status">${tr("調べています… {0}%", { 0: pct })}</span>${barLine(pct)}</section>` : "";
   if (!d.at) return head + `<div class="pc-dashboard">${progress || `<section class="panel">${DSUI.empty({ icon: "search", title: tr("何が容量を使っているか調べます"),
-    body: d.wsl ? tr("1分ほどかかります。") : d.platform === "darwin" ? tr("1分ほどかかります。macOS が、フォルダを読む許可を求めることがあります。") : tr("1分ほどかかります。"), button: { label: tr("内訳を調べる"), data: { pcDiskScan: "" } } })}</section>`}</div>`;
+    body: d.platform === "win32" ? tr("容量の集計には数分かかることがあります。") : d.platform === "darwin" ? tr("1分ほどかかります。macOS が、フォルダを読む許可を求めることがあります。") : tr("1分ほどかかります。"), button: { label: tr("内訳を調べる"), data: { pcDiskScan: "" } } })}</section>`}</div>`;
   const k = d.disk, used = k.used / k.total * 100, grown = d.prev ? k.used - d.prev.used : null;
   const metrics = pcMetrics([
     { l: tr("使用中"), v: pcDiskGb(k.used), sub: tr("全体 {0}", { 0: pcDiskGb(k.total) }), bar: pcBar(used, 90) },

@@ -1,0 +1,1 @@
+- Skip Windows cloud placeholders and junctions during disk inspection and reveal folders in Explorer.

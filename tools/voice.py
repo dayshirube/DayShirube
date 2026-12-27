@@ -6,6 +6,7 @@ whisper-server when available and fall back to whisper-cli.
 """
 from __future__ import annotations
 
+import atexit
 import io
 import json
 import os
@@ -137,22 +138,20 @@ _SRV_LOCK = threading.Lock()
 
 def _server_bin() -> str | None:
     c = cli()
-    p = Path(c).with_name("whisper-server") if c else None
-    return str(p) if p and p.exists() else shutil.which("whisper-server")
+    p = Path(c).with_name("whisper-server.exe" if os.name == "nt" else "whisper-server") if c else None
+    if p and p.is_file():
+        return str(p)
+    if os.name == "nt":
+        from windows_cli import find_executable
+        return find_executable(("whisper-server.exe",))
+    return shutil.which("whisper-server")
 
 
 def _alive(pid: int) -> bool:
-    if os.name == "nt":   # os.kill(pid, 0) would send Ctrl+C there
-        import ctypes
-        kernel = ctypes.windll.kernel32
-        kernel.OpenProcess.restype = ctypes.c_void_p
-        handle = kernel.OpenProcess(0x00100000, False, pid)   # SYNCHRONIZE
-        if not handle:
-            return False
-        try:
-            return kernel.WaitForSingleObject(ctypes.c_void_p(handle), 0) == 0x102   # WAIT_TIMEOUT: still running
-        finally:
-            kernel.CloseHandle(ctypes.c_void_p(handle))
+    # os.kill(pid, 0) terminates a Windows process. Only use our own process handle.
+    if os.name == "nt":
+        proc = _SRV.get("process")
+        return proc is not None and proc.pid == pid and proc.poll() is None
     try:
         os.kill(pid, 0)
         return True
@@ -173,13 +172,20 @@ def _ping(port: int) -> bool:
 def _server_port() -> int | None:
     """動いている whisper-server のポート。無ければ起動する（起動に失敗したら None。whisper-cli で続ける）"""
     with _SRV_LOCK:
-        try:
-            st = json.loads(SERVER_STATE.read_text())
-            if _alive(int(st["pid"])) and _ping(int(st["port"])):
-                _watch(int(st["pid"]))   # serve が起動し直したあとも、使わなくなったら止める
-                return int(st["port"])
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
+        if os.name == "nt":
+            proc = _SRV.get("process")
+            if proc is not None:
+                if proc.poll() is None and _ping(_SRV["port"]):
+                    return _SRV["port"]
+                _stop_windows_server()
+        else:
+            try:
+                st = json.loads(SERVER_STATE.read_text())
+                if _alive(int(st["pid"])) and _ping(int(st["port"])):
+                    _watch(int(st["pid"]))
+                    return int(st["port"])
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
         if time.monotonic() < _SRV.get("retry_at", 0):
             return None
         exe = _server_bin()
@@ -193,13 +199,16 @@ def _server_port() -> int | None:
         threads = str(max(2, min(8, (os.cpu_count() or 4) - 1)))
         proc = subprocess.Popen([exe, "-m", model_path().name, "-l", "ja", "-t", threads, "--host", "127.0.0.1", "--port", str(port), "--public", pub.name],
                                 cwd=MODEL_DIR,   # relative names: Windows builds misread a user folder with non-ASCII letters
-                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, creationflags=NO_WINDOW)
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=os.name != "nt", creationflags=NO_WINDOW)
         for _ in range(120):
             if proc.poll() is not None:
                 _SRV["retry_at"] = time.monotonic() + 30
                 return None
             if _ping(port):
-                SERVER_STATE.write_text(json.dumps({"pid": proc.pid, "port": port}))
+                if os.name == "nt":
+                    _SRV.update(process=proc, port=port)
+                else:
+                    SERVER_STATE.write_text(json.dumps({"pid": proc.pid, "port": port}))
                 _watch(proc.pid)
                 return port
             time.sleep(0.25)
@@ -217,12 +226,28 @@ def _watch(pid: int) -> None:
 def _idle_watch(pid: int) -> None:
     while _alive(pid) and _SRV.get("watch") == pid:
         time.sleep(30)
-        if _SRV["last"] and time.time() - _SRV["last"] > SERVER_IDLE:
+        if _SRV.get("watch") == pid and _SRV["last"] and time.time() - _SRV["last"] > SERVER_IDLE:
             stop_server()
             return
 
 
+def _stop_windows_server() -> None:
+    proc = _SRV.pop("process", None)
+    _SRV.pop("watch", None)
+    if proc is not None and proc.poll() is None:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+
+if os.name == "nt":
+    atexit.register(_stop_windows_server)
+
+
 def stop_server() -> None:
+    if os.name == "nt":
+        with _SRV_LOCK:
+            _stop_windows_server()
+        return
     try:
         st = json.loads(SERVER_STATE.read_text())
         os.kill(int(st["pid"]), signal.SIGTERM)
@@ -313,7 +338,10 @@ def transcribe(wav: bytes, lang: str = "ja", words: list[str] | None = None, pre
 
             return {"text": _recognize(decode_server, prompt, audio_ctx, prev), "sec": round(time.time() - t0, 2)}
         except (OSError, ValueError):   # 常駐が落ちていたら、1回だけの起動で続ける
-            SERVER_STATE.unlink(missing_ok=True)
+            if os.name == "nt":
+                stop_server()
+            else:
+                SERVER_STATE.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix=".voice-", dir=MODEL_DIR) as d:
         f = Path(d) / "in.wav"
         f.write_bytes(wav)

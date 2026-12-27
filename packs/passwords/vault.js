@@ -1,16 +1,17 @@
-/* State of the password ledger: the sealed box, the opened entries, locking, Touch ID and the link to the right-panel Web.
- * Opened entries stay inside this closure. Touch ID and the clipboard are handled by the Mac app (tools/mac_desktop). */
+/* State of the password ledger and its link to the right-panel Web.
+ * Opened entries stay inside this closure. Desktop apps handle local verification and timed clipboard clearing. */
 "use strict";
 const PasswordVault = (() => {
   const { t: tr } = DSUI, B = PasswordBox, MINUTES = [1, 5, 15, 60];
   const V = { generated: null, loaded: false, error: "", box: null, key: null, items: [], timer: 0, until: 0, opening: null, app: false, touch: false, enrolled: false, quickKey: "", quickOn: false };
-  const waits = new Map();   // answers expected from the Mac app: name -> resolve
+  const waits = new Map();   // answers expected from the desktop app: name -> resolve
   let changed = () => {};
 
   const pref = (name, value) => { try { if (value === undefined) return localStorage.getItem(`passwords.${name}`); localStorage.setItem(`passwords.${name}`, value); } catch { /* private mode */ } return null; };
   const minutes = () => { const n = Number(pref("minutes")); return MINUTES.includes(n) ? n : 5; };
   const cancelled = () => Object.assign(new Error("cancel"), { cancel: true });
-  const post = (m) => { try { window.webkit.messageHandlers.dsWeb.postMessage(m); return true; } catch { return false; } };
+  const windows = !!window.dayShirubeWeb;
+  const post = (m) => { try { (window.dayShirubeWeb || window.webkit.messageHandlers.dsWeb).postMessage(m); return true; } catch { return false; } };
   const ask = (message, reply, ms = 120000) => new Promise((resolve) => {
     waits.get(reply)?.(null);
     const timer = setTimeout(() => done(null), ms), done = (v) => { clearTimeout(timer); if (waits.get(reply) === done) waits.delete(reply); resolve(v); };
@@ -53,13 +54,16 @@ const PasswordVault = (() => {
     changed();
   }
   async function enroll(raw) {
-    if (!V.touch || pref("touch") === "off") return;
+    if (!V.touch || pref("touch") === "off" || (windows && pref("touch") !== "on")) return;
     const r = await ask({ op: "vaultEnroll", vault: V.box.id, key: B.b64(raw) }, "vaultEnrolled", 15000);
     V.enrolled = !!r?.ok;
   }
   async function rawByTouch(reason) {
     if (!V.enrolled) return null;
-    const r = await ask({ op: "vaultOpen", vault: V.box.id, reason }, "vaultKey");
+    const ticket = windows ? crypto.randomUUID() : undefined;
+    const r = await ask({ op: "vaultOpen", vault: V.box.id, reason, ticket }, "vaultKey");
+    if (r?.cancelled) throw cancelled();
+    if (windows && r?.ticket !== ticket) return null;
     if (r?.gone) V.enrolled = false;   // fingerprints changed, or two weeks without the passphrase
     return r?.key ? B.bytes(r.key) : null;
   }
@@ -126,9 +130,15 @@ const PasswordVault = (() => {
     raw.fill(0);
   }
   async function setTouch(on) {
-    pref("touch", on ? "on" : "off");
+    if (!on) pref("touch", "off");
     if (!on) { post({ op: "vaultForget", vault: V.box.id }); V.enrolled = false; }
-    else { const raw = await rawByPassphrase(tr("Touch ID で開けるようにする")); try { await enroll(raw); } finally { raw.fill(0); } if (!V.enrolled) throw new Error(tr("Touch ID を登録できませんでした")); }
+    else {
+      const raw = await rawByPassphrase(tr(windows ? "Windows Hello で開けるようにする" : "Touch ID で開けるようにする"),
+        windows ? tr("この Windows ユーザー用に鍵を保存します。14日後にもう一度合言葉が必要です。") : "");
+      pref("touch", "on");
+      try { await enroll(raw); } finally { raw.fill(0); }
+      if (!V.enrolled) { pref("touch", "off"); throw new Error(tr(windows ? "Windows Hello を登録できませんでした" : "Touch ID を登録できませんでした")); }
+    }
     changed();
   }
 
@@ -298,6 +308,29 @@ const PasswordVault = (() => {
         V.generated = {...login, ticket: token};   // Fallback for sites that never trigger the save prompt. Cleared on lock.
         touchTimer(); changed();
         DSUI.toast(tr("入力しました。サイトで手続きを終えたら、保存を確認してください。"));
+        return;
+      }
+      if (windows) {
+        const origin = "https://" + page.host;
+        const choices = forOrigin(V.items, origin);
+        const current = V.key;
+        if (!choices.length) {
+          const result = await DSUI.dialog({title: tr("パスワードを追加"), body: origin, ok: tr("保存"), fields: [
+            {name: "user", label: tr("ID・メールアドレス"), maxlength: 200, autocomplete: "off"},
+            {name: "value", label: tr("パスワード"), type: "password", required: true, maxlength: 5000, autocomplete: "off"}]});
+          lockIfDue();
+          if (result && V.key && V.key === current) await saveLogins([{host:page.host, origin, user:result.user.trim(), pw:result.value}]);
+          return;
+        }
+        const result = await DSUI.dialog({title: tr("パスワードを入力"), body: origin, ok: tr("入力"),
+          fields:[{name:"id", label:tr("アカウント"), type:"select", options:choices.map(x=>({value:x.id,label:[x.title,x.user].filter(Boolean).join(" · ")}))}]});
+        lockIfDue();
+        if (!result || !V.key || V.key !== current) return;
+        const selected = forOrigin(V.items, origin).find(x=>x.id===result.id);
+        if (!selected) return;
+        const reply = await ask({op:"fillWith", id, ticket:page.ticket, host:page.host, user:selected.user || "", pw:selected.value}, "webPwFilled", 5000);
+        if (!reply?.ok) throw new Error(tr("このページでは入力できません"));
+        touchTimer();
         return;
       }
       const list = forHost(page.host), typed = page.user ? list.filter((x) => x.user.toLowerCase() === page.user.toLowerCase()) : [];
@@ -600,8 +633,8 @@ const PasswordVault = (() => {
 
   const host = window.DayShirubeHost ||= {};
   Object.assign(host, {chromePassword, quickOpen, quickGet, passwordBusy: () => chromeBusy || !!chromeDraft});
-  for (const name of ["vaultState", "vaultChromeOpened", "vaultEnrolled", "vaultKey", "webPwHost", "webPwCreated", "webPwTake", "vaultQuick"]) host[name] = (v) => waits.get(name)?.(v || null);
-  host.vaultLock = lock;   // the Mac was locked or went to sleep
+  for (const name of ["vaultState", "vaultChromeOpened", "vaultEnrolled", "vaultKey", "webPwHost", "webPwFilled", "webPwCreated", "webPwTake", "vaultQuick"]) host[name] = (v) => waits.get(name)?.(v || null);
+  host.vaultLock = () => { waits.get("vaultKey")?.({cancelled:true}); lock(); };
   host.webPwKnown = known;
   host.webPwSave = async (m) => {
     try { await saveLogins([m]); DSUI.toast(tr("{0} のパスワードを保存しました", { 0: m.host })); }
@@ -617,7 +650,7 @@ const PasswordVault = (() => {
     openChrome, onChromeRotation: handler => { rotation = handler; },
     onCreate: (f) => { createDialog = f; },
     onChange: (f) => { changed = f; },
-    get state() { return { loaded: V.loaded, error: V.error, exists: !!V.box, open: !!V.key, app: V.app, chrome: V.chrome, touch: V.touch, enrolled: V.enrolled, quickKey: V.quickKey, quickOn: V.quickOn }; },
+    get state() { return { loaded: V.loaded, error: V.error, exists: !!V.box, open: !!V.key, app: V.app, windows, chrome: V.chrome, touch: V.touch, enrolled: V.enrolled, quickKey: V.quickKey, quickOn: V.quickOn }; },
     get items() { return V.items; },
   };
 })();

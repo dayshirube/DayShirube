@@ -54,6 +54,12 @@ flowchart LR
 
 「はじめに」の［あとから設定］で登録したログイン時の自動起動は、現在の Windows ユーザーのスタートアップに記録します。更新時は登録を引き継ぎ、アンインストール時はスタートアップのショートカットも削除します。
 
+## Windows 単体版の追加確認
+
+- テスト用の「パスワード」保管庫を作り、［開き方］で Windows Hello を登録します。再度開くときの本人確認、キャンセル時の合言葉、登録解除、画面を閉じたときのロックを確認します。HTTPS のテストページで、選んだ登録だけが空欄に入り、送信されないことを確認します。
+- 日本語の Windows 単体版では、［声と速さ］→［高音質の声を準備する（約460 MB）］で Supertonic 3 をダウンロードできます。準備が済むと F1〜F5、M1〜M5 の10種類から選んで試聴できます。読み上げる本文は PC 内で処理します。 取得先とハッシュは `tools/windows_speech_assets.json` にあります。通信を止めた後も準備済みの声で再生できることを確認します。
+- 別々の AI チャットから重い npm スクリプトを起動し、先の処理を中止すると次が進むこと、部分テストは待たないことを確認します。CPU 使用率と起動優先度の条件は `docs/agents/architecture.md` にあります。
+
 ## ビルドと署名
 
 Windows 上の開発環境では Python、curl、zstd、NSIS、.NET Framework の C# コンパイラを使います。WSL からも Windows の C# コンパイラと WSL の NSIS を使って組み立てられます。利用者はセットアップを実行するだけです。
@@ -74,6 +80,14 @@ powershell.exe -NoProfile -File tests/windows-setup-smoke.ps1 -Setup dist/window
 - 初期 CI はタグの Windows ビルドと成果物を作ります。明示的に `attach_draft` を選んだタグの実行は `windows-release-review` の下で草稿を作ります。別途その GitHub Environment に承認者を設定してください。
 - 公式サイトの日本語・英語の「Windows 11 x64」ボタンには、公開承認後に `dayshirube/DayShirube` の `releases/latest/download/DayShirube-Setup.exe` を設定します。最新安定版を切り替える前に、同じリリースに Windows の EXE と SHA-256 が揃っていることを確かめます。[公開リリースの一覧](https://github.com/dayshirube/DayShirube/releases)
 - 版と SHA-256 はビルドのソースに、第三者ライセンスは `THIRD_PARTY_NOTICES.md` と添付文書に記録します。SBOM は Python に組み込まれたネイティブ部品と画面の依存物も対象に含める必要があるため、CycloneDX の生成と実体照合を別途行います。
+
+## Windows 単体版で確認する機能
+
+- チャットの右パネルは WebView2 の専用 InPrivate プロファイルで外部サイトを開きます。アプリ本体との通信は起動したローカル画面のみに限ります。許可されたサイトの読み取り・空欄への入力は会話を切り替えても進み、ボタンの強調はその会話を開くまで待ちます。ログインと送信は本人が行います。
+- ［準備する］を押すと、必要に応じて [whisper.cpp の Windows x64 版](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.2) と音声モデルを取得し、SHA-256 を照合します。Windows 版では自分で起動した音声処理のハンドルを使って稼働を確認します。
+- ［PC］のディスク集計では OneDrive の登録先とジャンクション、クラウドのプレースホルダーをたどりません。選んだ場所はエクスプローラーに表示できます。
+- Codex 会話の［…］で PowerShell 用の再開コマンドをコピーできます。作業フォルダとアカウントの設定を子プロセスに渡します。
+- セットアップ中のフォルダ切り替えが一時的に失敗した場合、250 ミリ秒間隔で最大 20 回試みます。失敗が続いた場合は以前の版の復元を試みます。
 
 ## 公開前に確認する項目
 

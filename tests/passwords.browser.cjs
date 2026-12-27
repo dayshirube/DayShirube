@@ -1,5 +1,5 @@
 // node tests/passwords.browser.cjs <playwright-core> <test Chromium or -> [directory for README screenshots]
-// Password ledger in a temporary workspace: passphrase, entries, locking, backup, copying from the memo vault, and the Mac app link (stand-in).
+// Password ledger in a temporary workspace, including stand-ins for both desktop hosts.
 // Outside: a download
 const assert = require("node:assert/strict");
 const {execFileSync, spawn} = require("node:child_process");
@@ -70,6 +70,7 @@ async function availablePort() {
 
     // First run: weak or mismatched passphrases are refused
     await page.goto(origin + "/#/passwords");
+    await page.mouse.move(640, 400);  // Start away from the hover-triggered sidebar.
     await root.locator("[data-pw-setup]").click();
     const marks = () => modal.locator(".pw-rules li").evaluateAll((els) => els.map((e) => e.className || "-").join(" "));   // length, mixed, kinds, same
     for (const [pass, again, want] of [["", "", "- - - -"], ["short", "", "ng ok ng -"], ["123456789012", "1", "ok ng ok ng"], ["aaaaaaaaaaaa", "aaaaaaaaaaaa", "ok ok ng ok"], [PASS, PASS, "ok ok ok ok"]]) {
@@ -80,6 +81,47 @@ async function availablePort() {
     if (shots) await page.screenshot({path: path.join(shots, "setup.png")});
     await fillIn({pass: PASS, again: PASS}); await save(); await closed();
     await root.locator(".ds-empty [data-pw-add]").waitFor();
+
+    // A Windows desktop starts with no cached key. Enrollment requires the passphrase again.
+    const win = await browser.newPage({locale:"ja-JP"});
+    win.setDefaultTimeout(10000);
+    await win.addInitScript(() => {
+      let stored;
+      window.dayShirubeWeb = {postMessage(m) {
+        const host = window.DayShirubeHost;
+        if (m.op === "vaultState") host.vaultState({windows:true,touch:true,enrolled:!!stored});
+        if (m.op === "vaultEnroll") { stored = m.key; host.vaultEnrolled({ok:true}); }
+        if (m.op === "vaultForget") stored = null;
+        if (m.op === "vaultOpen") host.vaultKey({ticket:window.badTicket ? "old" : m.ticket,key:stored});
+      }};
+    });
+    await win.goto(origin + "/#/passwords");
+    await win.mouse.move(640, 400);
+    await win.waitForFunction(() => PasswordVault.state.windows && PasswordVault.state.touch);
+    const enterPass = async () => {
+      await win.locator('.ds-modal [name="pass"]').fill(PASS);
+      await win.locator('.ds-modal [data-r="1"]').click();
+      await win.locator('.ds-modal').waitFor({state:"detached"});
+    };
+    await win.locator("[data-pw-open]").click();
+    await enterPass();
+    await win.waitForFunction(() => PasswordVault.state.open);
+    assert.equal(await win.evaluate(() => PasswordVault.state.enrolled), false);
+    await win.evaluate(() => { PasswordVault.setTouch(true); });
+    await enterPass();
+    await win.waitForFunction(() => PasswordVault.state.enrolled);
+    await win.evaluate(() => PasswordVault.lock());
+    await win.locator("[data-pw-open]").click();
+    await win.waitForFunction(() => PasswordVault.state.open);
+    await win.evaluate(() => { window.badTicket = true; DayShirubeHost.vaultLock(); });
+    await win.locator("[data-pw-open]").click();
+    await win.locator('.ds-modal [name="pass"]').waitFor();
+    assert.equal(await win.evaluate(() => PasswordVault.state.open), false);
+    await enterPass();
+    await win.waitForFunction(() => PasswordVault.state.open);
+    await win.evaluate(() => PasswordVault.setTouch(false));
+    assert.equal(await win.evaluate(() => PasswordVault.state.enrolled), false);
+    await win.close();
 
     // The report is vault-wide, even when opened from a filtered list.
     const safety = root.locator(".pw-safety"), report = root.locator("[data-pw-safety]");
@@ -285,6 +327,7 @@ async function availablePort() {
     // Another window saved meanwhile: refuse instead of overwriting
     const other = await context.newPage();
     await other.goto(origin + "/#/passwords");
+    await other.mouse.move(640, 400);
     await other.locator("[data-pw-open]").click(); await other.locator('.ds-modal [name="pass"]').fill(PASS); await other.locator('.ds-modal [data-r="1"]').click();
     await other.locator(".pw-row").first().waitFor();
     await other.evaluate(() => PasswordVault.put(PasswordVault.entry({title: "別の窓", value: "other-pass"})));

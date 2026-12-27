@@ -63,8 +63,8 @@
     const s = PV.state, item = (act, name, note = "") => ({ attrs: `data-pw-do="${act}"`, name: tr(name), note: note && tr(note) });
     return pickHtml({ label: tr("その他の操作"), icon: "ellipsis", iconOnly: true, down: true, actions: true, cls: "pw-menu", groups: [
       { h: tr("控え"), items: [item("export", "控えを書き出す", "故障や買い替えに備えるファイル"), item("import", "控えを読み込む")] },
-      { h: tr("取り込む"), items: [...(s.app ? [item("keychain", "右パネルで保存したログインを移す")] : []), item("memo", "メモ帳の「🔒 秘密」からコピー")] },
-      { h: tr("開き方"), items: [item("pass", "合言葉を変える"), ...(s.touch ? [item("touch", s.enrolled ? "Touch ID で開くのをやめる" : "Touch ID で開けるようにする")] : []),
+      { h: tr("取り込む"), items: [...(s.app && !s.windows ? [item("keychain", "右パネルで保存したログインを移す")] : []), item("memo", "メモ帳の「🔒 秘密」からコピー")] },
+      { h: tr("開き方"), items: [item("pass", "合言葉を変える"), ...(s.touch ? [item("touch", s.windows ? (s.enrolled ? "Windows Hello で開くのをやめる" : "Windows Hello で開けるようにする") : s.enrolled ? "Touch ID で開くのをやめる" : "Touch ID で開けるようにする")] : []),
         { ...item("minutes", "自動で閉じるまでの時間"), note: tr("{0}分", { 0: PV.minutes() }) },
         ...(s.quickKey ? [{ ...item("quick", s.quickOn ? "どのアプリからも呼び出すのをやめる" : "どのアプリからも呼び出す"), note: s.quickKey }] : [])] },
     ] });
@@ -80,7 +80,7 @@
     if (!s.loaded) return wrap(SERVED ? DSUI.loading("rows") : "");
     if (!s.exists) return wrap(DSUI.welcome({ art: WELCOME_ART, title: tr("合言葉を決めて始めます"), body: tr("ID とパスワードを暗号化して、この PC にしまいます。開けられるのは合言葉を知っている人だけです。"),
       buttons: [{ label: tr("合言葉を決める"), icon: I.shield, data: { "pw-setup": "1" } }] }));
-    if (!s.open) return wrap(DSUI.welcome({ art: WELCOME_ART, title: tr("鍵がかかっています"), buttons: [{ label: tr(s.enrolled ? "Touch ID で開く" : "合言葉で開く"), icon: I.shield, data: { "pw-open": "1" } }] }));
+    if (!s.open) return wrap(DSUI.welcome({ art: WELCOME_ART, title: tr("鍵がかかっています"), buttons: [{ label: tr(s.enrolled ? (s.windows ? "Windows Hello で開く" : "Touch ID で開く") : "合言葉で開く"), icon: I.shield, data: { "pw-open": "1" } }] }));
     if (S.safety && PasswordRotation.active) return wrap(PasswordRotation.view(breach));
     if (S.safety) return wrap(PasswordSafety.view(PV.logins, S.safety, breach));
     return wrap(`<div class="ds-bar">

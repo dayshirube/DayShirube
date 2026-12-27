@@ -36,7 +36,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
       return route.fulfill({ json: { sessions: [], cli: true } });
     });
     let previews = 0;
-    let ready = false, sent = null, calls = 0, warmups = 0, hold = false, heldRoute, previewRoute, delayPreview = false;
+    let ready = false, sent = null, calls = 0, warmups = 0, hold = false, heldRoute, holdPreview;
     await page.route('**/api/voice', (route) => {
       if (route.request().postDataJSON().action === 'warmup') warmups++;
       return route.fulfill({ json: { ready, warmed: true, can_prepare: true, prep: { running: false } } });
@@ -44,7 +44,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await page.route('**/api/voice/transcribe**', (route) => {
       if (new URL(route.request().url()).searchParams.has('preview')) {
         previews++;
-        if (delayPreview) { previewRoute = route; return; }
+        if (holdPreview) { holdPreview(route); return; }
         return route.fulfill({ json: { text: '明日の午前中' } });
       }
       sent = sent || { url: route.request().url(), body: route.request().postDataBuffer() };
@@ -160,12 +160,12 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     await page.keyboard.press('m');
     await page.waitForFunction(() => WHISPER.on);
     sent = null;
-    delayPreview = true;
+    // Playwright can emit the request before the route handler counts it.
+    const pendingCount = previews + 1;
+    const request = new Promise(resolve => { holdPreview = resolve; });
     await page.waitForFunction(() => WHISPER.preview.enabled);
-    const request = page.waitForRequest(r => r.url().includes('preview=1'));
     await feedVoice(page, 1.2);
-    await request;
-    const pendingCount = previews;
+    const previewRoute = await request;
     await feedVoice(page, 2);
     assert.equal(previews, pendingCount, 'a slow preview must never queue a second request');
     await page.evaluate(() => whisperStop(true));
@@ -191,7 +191,7 @@ async function feedVoice(page, voiceSeconds, silenceSeconds = 0) {
     assert.equal(animated.final, '先頭。会議の資料を確認しました。');
     assert.equal(animated.final, animated.draft);
     // A send during recording must include only the editable draft.
-    delayPreview = false;
+    holdPreview = null;
     await ta.fill('送信本文');
     await page.locator('[data-chat-mic]').first().click();
     await page.waitForFunction(() => WHISPER.on && WHISPER.preview.enabled);

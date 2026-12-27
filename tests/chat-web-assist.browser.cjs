@@ -9,6 +9,22 @@ const launch = require("./browser-launch.cjs");
     const origin = process.argv[4] || "http://127.0.0.1:8976";
     const script = fs.readFileSync(require.resolve("../tools/mac_desktop/DayShirube.swift"), "utf8")
       .split('let WEB_ASSIST_JS = #"""')[1].split('"""#')[0];
+    // Windows uses WebView2 for page operations, with no Mac Keychain or Chrome integration.
+    const win = await browser.newPage();
+    await win.addInitScript(() => {
+      window.dayShirubeWeb = { postMessage(m) {
+        if (m.op === "webAssistInfo") DayShirubeHost.webAssistResult({key:m.key, result:{background:true}});
+        if (m.op === "show" && m.nav) DayShirubeHost.webEvent({id:m.id, url:m.url, loading:false});
+      } };
+    });
+    await win.goto(origin + "/#/chat");
+    await win.waitForFunction(() => CH.restored && WEB_NATIVE);
+    assert.equal(await win.evaluate(() => chatWebAssist.background()), true);
+    assert.equal(await win.evaluate(() => webLibNative()), false);
+    assert.equal(await win.evaluate(() => document.documentElement.classList.contains("mac-window")), false);
+    assert.equal(await win.evaluate(() => webPasswordButton(null)), "");
+    await win.close();
+
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));

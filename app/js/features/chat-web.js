@@ -51,7 +51,7 @@ async function webGo(url, { label = "", from = null, wid = "", push = true, mode
   if (W.browser && W.url !== url.href) W.scroll = 0;
   Object.assign(W, { url: url.href, label: label || (W.browser ? "" : W.label) || "", mode, info: null, read: null, title: "", creation: null, seq: (W.seq || 0) + 1 });
   const seq = W.seq;
-  if (typeof webNativeOk === "function" && webNativeOk(url)) {   // Mac アプリ: 実物のページを、アプリが右パネルに重ねて出す（chat-web-native.js）
+  if (typeof webNativeOk === "function" && webNativeOk(url)) {   // The desktop app overlays the native page on the right panel.
     W.info = { native: true }; W.read = null; W.mode = "native";
     webRender(wid, "native", from); return;
   }

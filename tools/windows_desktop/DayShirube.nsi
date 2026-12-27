@@ -106,6 +106,25 @@ Function WebViewVersion
   ${EndIf}
 FunctionEnd
 
+; A scanner can still have a handle to a freshly extracted file.
+; Retry only the directory rename and keep the existing rollback path.
+!macro SwapDirectory Source Target
+  StrCpy $R9 20
+  ${Do}
+    ClearErrors
+    Rename "$INSTDIR\${Source}" "$INSTDIR\${Target}"
+    ${IfNot} ${Errors}
+      ${ExitDo}
+    ${EndIf}
+    IntOp $R9 $R9 - 1
+    ${If} $R9 == 0
+      SetErrors
+      ${ExitDo}
+    ${EndIf}
+    Sleep 250
+  ${Loop}
+!macroend
+
 Section "$(CoreName)"
   SectionIn RO
   Call WebViewVersion
@@ -128,7 +147,7 @@ Section "$(CoreName)"
   ${IfNot} ${FileExists} "$INSTDIR\app\DayShirube.exe"
   ${AndIf} ${FileExists} "$INSTDIR\previous\DayShirube.exe"
     ClearErrors
-    Rename "$INSTDIR\previous" "$INSTDIR\app"
+    !insertmacro SwapDirectory previous app
     IfErrors failed
   ${EndIf}
   RMDir /r "$INSTDIR\incoming"
@@ -143,11 +162,11 @@ Section "$(CoreName)"
   ${If} ${FileExists} "$INSTDIR\app\DayShirube.exe"
     RMDir /r "$INSTDIR\previous"
     ClearErrors
-    Rename "$INSTDIR\app" "$INSTDIR\previous"
+    !insertmacro SwapDirectory app previous
     IfErrors failed
   ${EndIf}
   ClearErrors
-  Rename "$INSTDIR\incoming" "$INSTDIR\app"
+  !insertmacro SwapDirectory incoming app
   IfErrors restore
 
   CreateShortCut "$SMPROGRAMS\${APP_LABEL}.lnk" "$INSTDIR\app\DayShirube.exe" "" "$INSTDIR\app\DayShirube.exe"
@@ -162,7 +181,7 @@ Section "$(CoreName)"
   WriteRegStr HKCU "${APP_KEY}" "InstallerLanguage" "$LANGUAGE"
   Goto done
 restore:
-  Rename "$INSTDIR\previous" "$INSTDIR\app"
+  !insertmacro SwapDirectory previous app
 failed:
   MessageBox MB_OK|MB_ICONSTOP "$(InstallFailed)" /SD IDOK
   SetErrorLevel 5

@@ -240,12 +240,13 @@ In icon view and on narrow screens, tabs in collapsed sections remain available.
 
 ## Write and listen by voice
 
-Speak into the microphone and your words appear in the message box.
+Speak into the microphone and your words appear in the message box. On Windows 11 x64, choose **Set up** to enable high-accuracy voice input.
 
-- **Write by voice**: press the microphone, speak, and press it again to stop. Press **Set up** the first time to use high-accuracy recognition that runs on your PC, so your voice never leaves it (a one-time download of about 570 MB). You can also set it up under **Accurate voice input** in [Settings → AI](#/settings?tab=ai). Before sending, check that everything was captured.
+- **Write by voice**: press the microphone, speak, and press it again to stop. Press **Set up** the first time to use high-accuracy recognition that runs on your PC, so your voice never leaves it (a one-time download of the 570 MB model and any required components). You can also set it up under **Accurate voice input** in [Settings → AI](#/settings?tab=ai). Before sending, check that everything was captured.
 - **Teach it words**: ask in the chat, giving the correct spelling.
 - **Polish the text**: after recording, press **Polish text** → **Generate an AI revision**. This sends the transcript to the AI you connected.
 - **Listen**: press the speaker under a reply. Change the voice in **Voice and speed**. It uses voices on your PC and sends nothing out.
+  - With the Windows app set to Japanese, open **Voice and speed** to download Supertonic 3 (about 460 MB). You can preview ten voices and adjust the speed. Speech is generated on your PC.
   - You can also have replies read aloud automatically, one sentence at a time, while they are still being written. Turn it on in **Voice and speed**. Press the square next to the microphone or Esc to stop reading that reply. If you switch to another chat, the paragraph being read continues to its end, and the name of its chat appears beside the square.
 - Press the speaker at the top of a chat to get a two or three sentence summary of it so far, shown and read aloud. It helps when you return to a chat after a while. Press it again to close the summary. Each summary uses a little of your AI allowance.
 

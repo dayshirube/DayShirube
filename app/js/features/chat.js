@@ -35,6 +35,7 @@ const chatTa = (i = CH.ap) => $(`.chat-input[data-pane="${i}"]`);
 const paneOfMsgs = (msgs) => CH.panes.findIndex((x) => x.msgs === msgs);
 // パックには選んだ一窓だけを表示する。裏の別ペインに届いた返事は未読にする。
 function chatVisible(i) {
+  if (typeof route !== "function") return false; // Polling can start before the deferred router loads.
   if (route() === "chat") return i === undefined || i >= 0;
   const el = document.querySelector("[data-compact-chat] .chat-main");
   return !!el && $("#view")?.dataset.route === route() && (i === undefined || i === Number(el.dataset.pane));

@@ -1,0 +1,1 @@
+- Reuse the Windows preview’s installed speech tools with the shared voice setup and keep Windows Hello available in the updated password vault.

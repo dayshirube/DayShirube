@@ -1,10 +1,11 @@
-/* Bridge — 右パネルの Web を、Mac アプリが重ねる本物のページで出す
- * 素の JS（ビルド不要）。chat-web.js の次に読み込む。Mac アプリの窓（WKWebView の dsWeb）の中でだけ動く。ブラウザでは何もしない。
- * 右パネルには場所だけ置き（.chat-web-native）、その位置・大きさをアプリへ送る。アプリが2枚目の WKWebView を重ねる。
- * ログインも検索（Google）も、埋め込みを断るサイトも、そのまま使える。設計: docs/screens.md「右パネルの Web（Mac アプリ）」。 */
+/* Desktop Web panels use WKWebView on macOS and a separate WebView2 on Windows.
+ * Loaded after chat-web.js. Ordinary browsers have no native bridge.
+ * Send the placeholder bounds to the host so it can overlay the native page.
+ * See docs/screens/chat/web.md for sign-in, search and sites that disallow frames. */
 "use strict";
 
-const WEB_NATIVE = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.dsWeb);
+const webNativeBridge = window.webkit?.messageHandlers?.dsWeb || window.dayShirubeWeb;
+const WEB_NATIVE = !!webNativeBridge;
 const WEB_SEARCH_NATIVE = "https://www.google.com/search?hl=ja&q=";
 // DayShirube 自身（同じ出どころ）は今までどおり枠で出す。ほかの http(s) はアプリが重ねる
 const webNativeOk = (url) => WEB_NATIVE && /^https?:$/.test(url.protocol) && url.origin !== location.origin;
@@ -30,8 +31,8 @@ function webNativeNotices() {
 }
 
 if (WEB_NATIVE) {
-  document.documentElement.classList.add("mac-window");
-  const post = (m) => { try { window.webkit.messageHandlers.dsWeb.postMessage(m); } catch { /* アプリが閉じている */ } };
+  if (window.webkit?.messageHandlers?.dsWeb) document.documentElement.classList.add("mac-window");
+  const post = (m) => { try { webNativeBridge.postMessage(m); } catch { /* Host is closing. */ } };
   let last = "", lastIds = "";
   const sent = {};   // タブごとに、アプリへ伝えた（アプリが今開いている）アドレス
 
@@ -212,7 +213,7 @@ if (WEB_NATIVE) {
       if (rect.w > 40 && rect.h > 40 && hit && d.contains(hit)) {
         const id = v.dataset.wid, url = v.dataset.url;
         const nav = sent[id] !== url; sent[id] = url;   // 画面がアドレスを変えたときだけ読み直す（ページの中の移動は上書きしない）
-        msg = { op: "show", id, url, nav, rect };
+        msg = { op: "show", id, url, nav, rect, scale: devicePixelRatio };
       }
     }
     if (msg.op === "hide" && webNativeLeft !== null) { webNativeLeft = null; webNativeNotices(); }
