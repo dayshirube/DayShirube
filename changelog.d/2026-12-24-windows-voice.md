@@ -1,1 +1,0 @@
-- Prepare verified whisper.cpp binaries and manage local transcription on Windows x64.

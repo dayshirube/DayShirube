@@ -1,1 +1,0 @@
-- Offer ten optional local Japanese reading voices in the Windows desktop chat.

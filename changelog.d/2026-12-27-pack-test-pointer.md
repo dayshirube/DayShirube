@@ -1,1 +1,0 @@
-- Start pack browser tests away from the sidebar so the first click reaches the intended control.

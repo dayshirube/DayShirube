@@ -1,1 +1,0 @@
-- Retry transient directory rename failures during Windows installation and rollback.

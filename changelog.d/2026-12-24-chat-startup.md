@@ -1,1 +1,0 @@
-- Wait for the router before checking chat visibility during slow desktop startup.

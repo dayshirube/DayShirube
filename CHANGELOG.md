@@ -5,6 +5,18 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- Reuse the Windows preview’s installed speech tools with the shared voice setup and keep Windows Hello available in the updated password vault.
+- Wait for the dictation test to receive the first preview before checking for duplicate requests.
+- Start pack browser tests away from the sidebar so the first click reaches the intended control.
+- Open chat web tabs in an isolated Windows WebView2 profile and support approved website assistance.
+- Prepare verified whisper.cpp binaries and manage local transcription on Windows x64.
+- Unlock the password vault with Windows Hello and fill a selected login in the Windows web panel.
+- Offer ten optional local Japanese reading voices in the Windows desktop chat.
+- Generate PowerShell commands to resume Codex and Claude conversations on Windows.
+- Retry transient directory rename failures during Windows installation and rollback.
+- Skip Windows cloud placeholders and junctions during disk inspection and reveal folders in Explorer.
+- Serialize heavy Node package scripts in Windows AI chats and lower startup priority when CPU usage is high.
+- Wait for the router before checking chat visibility during slow desktop startup.
 - 「業務の先回り」に［記録の食い違いから探す］を追加。決まったことと今の資料をAIが見比べ、まだ登録していない直し漏れを、両方の原文を付けて1日1件まで提案します。資料の書き換えとタスクの登録は自動では行いません。
 - 開発用: まとめて試す `tests/verify.py` で、Node の試験（`tests/*.test.cjs`）も流せるようにし、画面の変更に追いついていなかった試験6本を直した
 - 「毎日のトレンド」の号を、じっくり読む主役1本と短い3本の形に変えました。どの記事も、先に決めたオチで終わります。「次に追う指標」と計算の前提は、本文の横の欄に出ます。

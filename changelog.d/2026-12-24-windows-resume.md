@@ -1,1 +1,0 @@
-- Generate PowerShell commands to resume Codex and Claude conversations on Windows.

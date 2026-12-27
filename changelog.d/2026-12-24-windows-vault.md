@@ -1,1 +1,0 @@
-- Unlock the password vault with Windows Hello and fill a selected login in the Windows web panel.
