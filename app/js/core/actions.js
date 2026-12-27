@@ -195,7 +195,7 @@ function apply(data, animate = true, opts = {}) {
     hydrate(data); renderChrome(); const html = viewHtml(route()); LAST_VIEW = { r: route(), html }; $("#view").innerHTML = html; afterPaint(true); viewAfter(route(), true); bridgeEmit("data");
     if (drawer.classList.contains("open") && drawer.dataset.task && BY_ID[drawer.dataset.task]) openTask(drawer.dataset.task, true);
   };
-  if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(paint);
+  if (animate && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) startScreenTransition(paint);
   else paint();
 }
 // チェック: 弾けるアニメーション → 完了に

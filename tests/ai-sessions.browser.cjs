@@ -159,16 +159,19 @@ const launchChromium = require('./browser-launch.cjs');
     await page.waitForFunction(id => codexChatSettings.get(new URLSearchParams({ session: id }).toString())?.settings?.model === 'GPT-6.2', ids[1], { timeout: 5000 });
     assert.ok(await panel.locator('.chat-box [data-chat-send]').isVisible());
     assert.ok(await panel.locator('.chat-box .chat-add').isVisible());
-    const chatHeight = await panel.locator('.chat-main').evaluate(el => el.getBoundingClientRect().height);
-    assert.ok(chatHeight > 0 && chatHeight < page.viewportSize().height * 0.8);
+    await page.waitForFunction(() => { const { height } = document.querySelector('[data-sc-panel] .chat-main').getBoundingClientRect(); return height > 0 && height < innerHeight * 0.8; });
     assert.equal(new URL(page.url()).hash, '#/ai-sessions');
     assert.equal(await page.evaluate(id => CH.unread.has(id), ids[1]), false);
     await expectCount('unread', 1);
     const linked = [];
     await page.route('**/api/ai-sessions/task', route => { linked.push(route.request().postDataJSON()); route.fulfill({ json: { session: ids[1], task: taskId } }); });
     await addTask();
-    await panel.locator('.sc-taskpick [data-chat-pick]').click();
-    await panel.locator(`[data-sc-task-opt="${taskId}"]`).click();
+    // The sample task goes away and comes back with a data reload, which redraws the menu closed: open it again then.
+    for (let i = 0; !linked.length; i++) {
+      if (!await panel.locator('.sc-taskpick [role="listbox"]').isVisible()) await panel.locator('.sc-taskpick [data-chat-pick]').click();
+      await panel.locator(`[data-sc-task-opt="${taskId}"]`).click({ timeout: 2000 }).catch(error => { if (i > 8) throw error; });
+      for (let k = 0; k < 20 && !linked.length; k++) await page.waitForTimeout(50);
+    }
     await panel.locator('.sc-taskpick .chat-pick-btn b').getByText(taskId).waitFor();
     assert.deepEqual(linked, [{ session: ids[1], task: taskId }]);
     await page.locator(`[data-sd-split][data-sd-open="${ids[0]}"]`).click();
@@ -319,6 +322,9 @@ const launchChromium = require('./browser-launch.cjs');
     const packName = await page.evaluate(() => packDisplayName(D.packs.find(p => p.id === 'ai-sessions')));
     const packCard = page.locator('.pk-row[data-pk-doc="ai-sessions"]');
     await packCard.getByLabel(`「${packName}」のその他の操作`).click();
+    // A repaint keeps this menu open, and only this one: the "…" of every card has no text of its own to tell them apart
+    await page.evaluate(() => render(false));
+    assert.deepEqual(await page.locator('.pk-manage-menu[open]').evaluateAll(menus => menus.map(m => m.closest('[data-pk-doc]').dataset.pkDoc)), ['ai-sessions']);
     await packCard.getByRole('button', { name: '外す' }).click();
     const ask = page.getByRole('dialog').filter({ hasText: `「${packName}」を外しますか？` });
     await ask.getByRole('button', { name: '外す', exact: true }).click();

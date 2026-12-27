@@ -31,7 +31,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><script src="/js/core/key-hin
     const press = async (...keys) => { for (const k of keys) await page.keyboard.press(k); };
     const visit = async (name) => { await page.evaluate(() => window.keyMove?.clear()); await page.goto(origin + "/#/" + name); await page.locator(`#view[data-route="${name}"]`).waitFor(); await page.evaluate(() => scrollTo(0, 0)); };
     const at = () => page.evaluate(() => { const el = keyMove.at; return !el ? "" : el.dataset.task || el.id || el.dataset.route || el.className || el.tagName; });
-    const is = async (selector, why = "") => assert.ok(await page.evaluate((s) => !!keyMove.at?.matches(s), selector), `${why} expected ${selector}, at ${await at()}`);
+    const is = (selector, why = "") => page.waitForFunction((s) => !!keyMove.at?.matches(s), selector).catch(async () => assert.fail(`${why} expected ${selector}, at ${await at()}`));
     const ring = () => page.evaluate(() => { const b = document.querySelector("#keyFrame")?.shadowRoot.lastElementChild.getBoundingClientRect(); return b && { x: b.x, y: b.y, w: b.width, h: b.height }; });
     const start = async () => { await press("ArrowDown"); await page.waitForFunction(() => keyMove.at?.dataset.task === "T-1").catch(async () => assert.fail("starts at the first card, not " + await at())); };
     const shot = (name) => shots && page.screenshot({ path: `${shots}/${name}.png` });
@@ -126,6 +126,7 @@ const PACK = `<!doctype html><meta charset="utf-8"><script src="/js/core/key-hin
 
     // Chat: from the field up and back
     await visit("chat");
+    await page.waitForFunction(() => CH.restored);   // the list of conversations draws the screen again and puts the caret back in the field
     await page.locator(".chat-input").first().waitFor();
     await page.locator(".chat-input").first().focus();
     await press("ArrowUp");

@@ -104,7 +104,7 @@ const launchChromium = require('./browser-launch.cjs');
     }
 
     const finishedSend = page.waitForResponse(response => response.url().endsWith('/api/chat') &&
-      response.request().method() === 'POST' && response.request().postDataJSON().message === '再読み込み中に返事が終わった依頼');
+      response.request().method() === 'POST' && response.request().postDataJSON().message === '再読み込み中に返事が終わった依頼', { timeout: 120000 });   // covers two reloads
     await reloadWithQueue('再読み込み中に返事が終わった依頼', 'done');
     await finishedSend;
     assert.equal(sent.length, 2);

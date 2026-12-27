@@ -182,7 +182,7 @@
           </header>
           <main id="view" class="view"></main>
           <script src="js/core/loading.js"></script><!-- not deferred: it draws while the other files load -->
-          <script>startupShape();</script>
+          <script>window.startupShape?.();</script><!-- absent when a reload cuts the loading short -->
         </section>
       </div>
     </div>

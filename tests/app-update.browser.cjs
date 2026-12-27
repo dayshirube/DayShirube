@@ -255,7 +255,8 @@ async function articles() {
   await page.locator('.rel-rail').getByText('1.11.0', { exact: true }).click();
   await page.locator('.rel-body h2').first().waitFor();
   if (shots) await page.screenshot({ path: shots + '/release-notes.png' });
-  assert.ok(await page.locator('.rel-body img').evaluateAll(async els => (await Promise.all(els.map(el => el.decode().then(() => true, () => false)))).every(Boolean)));
+  // Asked again until it holds: a repaint of the article in between gives up the decoding of the pictures it replaces
+  await page.waitForFunction(async () => (await Promise.all([...document.querySelectorAll('.rel-body img')].map(el => el.decode().then(() => true, () => false)))).every(Boolean));
   await page.goBack();
   await hero.getByText(version, { exact: true }).waitFor();
   await page.locator('[data-set-tab="about"]').click();   // the tab leads back from an article
