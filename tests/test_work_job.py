@@ -142,6 +142,13 @@ class LongDocuments(Base):
         self.put("data/memos/b.md", "い" * 400 + "検索よけを外した" + "う" * 400)
         self.assertIn("検索よけを外した", self.desk.call("grep", json.dumps({"pattern": "検索よけ"})))
 
+    def test_of_many_matches_the_latest_are_shown(self):
+        self.put("data/projects/q.yaml", "".join(f"- {{date: 2026-{m:02}-{d:02}, note: 公開}}\n" for m in (12, 11) for d in range(1, 29)))
+        out = self.desk.call("grep", json.dumps({"pattern": "公開", "path": "data/projects"}))
+        self.assertIn("2026-12-28", out)
+        self.assertNotIn("2026-11-", out)
+        self.assertIn(f"ほかに {56 - work_job.MAX_LINES} 行", out)
+
     def test_too_much_to_hand_over_stops_before_it_is_sent(self):
         self.put("data/docs/plan.md", "行\n" * 31000)
         asked = []
@@ -209,6 +216,15 @@ class Running(Base):
         self.assertEqual([s for s, _ in self.asked], ["find", "find", "make", "check"])
         self.assertIn("data/memos/a.md:1:", self.asked[1][1][2]["output"])
         self.assertEqual(self.asked[2][1]["may_edit"], ["data/docs/plan.md"])
+
+    def test_the_search_is_warned_before_it_is_cut_off(self):
+        sent, spent = [], iter((100, work_job.WRAP_UP_MICROUSD))
+        def ask(stage, given):
+            sent.append(json.dumps(given, ensure_ascii=False))
+            cost = next(spent, None)
+            return found(files=[], edit=[], missing="無い") if cost is None else {"output": [call("list")], "turn": {"cost_microusd": cost}}
+        work_job.run(work_job.Desk(self.ws), JOB, ask)
+        self.assertEqual([work_job.WRAP_UP.strip() in x for x in sent], [False, False, True])
 
     def test_one_repair_and_no_more(self):
         end = self.go(found(), made(edits=[EDIT]), REPAIR, made(edits=[EDIT]), PASS)

@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 PLACES = {"data/daily": "日ごとの計画と記録", "data/docs": "資料", "data/memos": "会議・電話・チャットなどの控え", "minutes": "議事録",
-          "data/projects": "タスク（大枠ごとの YAML）", "data/decisions.yaml": "決めたことの一覧", "data/people.yaml": "関わる人",
+          "data/projects": "タスクと、その日付つきの作業の記録 log（大枠ごとの YAML）。済んだこと・公開したこと・今の状態は、まずここで確かめる", "data/decisions.yaml": "決めたことの一覧", "data/people.yaml": "関わる人",
           "data/recurring.yaml": "固定の会議"}
 TEXT = {".md", ".markdown", ".txt", ".yaml", ".yml", ".csv"}
 EDITABLE = {".md", ".markdown", ".txt"}
@@ -30,8 +30,11 @@ MAX_LOOKS = 30       # the gateway stops a search earlier; this ends the loop if
 REPAIRS = 1
 LONG = 3000          # characters. A longer document that is only consulted is handed over in part: the lines the search
                      # names ("path:120-135"), or else every line it was shown
+WRAP_UP_MICROUSD = 5000   # the gateway ends a search at about twice this. Without a warning it was cut off empty-handed
+WRAP_UP = "\n\n（探すのに使える量の半分を使いました。足りない点だけを確かめ、次の1〜2回のうちに hand_over で渡してください）"
 MAX_HAND = 60000     # characters of all documents together; the gateway takes no more
 WHOLE_ITEM = 25      # lines. A YAML entry up to this size is kept whole around a line that was shown
+DAY = re.compile(r"20\d\d-\d\d-\d\d")
 MASK = "[REDACTED]"
 OUTCOMES = ("done", "nothing", "handback", "changed", "failed")
 GATE = threading.RLock()   # job.json is read by the screen while a job writes it
@@ -151,7 +154,7 @@ class Desk:
             seek = re.compile(pattern)
         except re.error as ex:
             return f"正規表現の誤り: {ex}"
-        hits, more = [], 0
+        hits = []
         for f in self._files(path):
             name = self._name(f)
             if f.suffix.lower() not in TEXT or (glob and not (fnmatch.fnmatch(name, glob) or fnmatch.fnmatch(f.name, glob))):
@@ -162,13 +165,15 @@ class Desk:
                 continue
             for i, line in enumerate(lines, 1):
                 m = seek.search(line[:2000])
-                if m:
-                    if len(hits) < MAX_LINES:   # show the match itself: an entry of a task's log is one long line
-                        cut = max(0, m.start() - 80) if m.end() > 200 else 0
-                        hits.append(f"{name}:{i}:{'…' if cut else ''}{line[cut:cut + 200]}")
-                    else:
-                        more += 1
-        return ("\n".join(hits) or "ありません") + (f"\n（ほかに {more} 行。言葉を絞ってください）" if more else "")
+                if m:   # show the match itself: an entry of a task's log is one long line
+                    cut = max(0, m.start() - 80) if m.end() > 200 else 0
+                    day = DAY.search(line[:80]) or DAY.search(name)
+                    hits.append((day[0] if day else "", f"{name}:{i}:{'…' if cut else ''}{line[cut:cut + 200]}"))
+        more = len(hits) - MAX_LINES
+        if more > 0:   # the latest say how things stand now; a file has them last
+            latest = sorted(range(len(hits)), key=lambda k: (hits[k][0], k))[-MAX_LINES:]
+            hits = [hits[k] for k in sorted(latest)]
+        return ("\n".join(x for _, x in hits) or "ありません") + (f"\n（日付の新しい {MAX_LINES} 行。ほかに {more} 行。言葉か場所を絞ってください）" if more > 0 else "")
 
     def read(self, path: str, offset: int = 1, limit: int = MAX_READ) -> str:
         lines = self._text(self._file(path)).splitlines()
@@ -327,6 +332,8 @@ def run(desk: Desk, job: dict, ask, tell=lambda stage: None) -> dict:
             break
         items += answer["output"] + [{"type": "function_call_output", "call_id": c["call_id"], "output": desk.call(c["name"], c["arguments"])}
                                      for c in answer["output"] if c["type"] == "function_call"]
+        if (answer.get("turn") or {}).get("cost_microusd", 0) >= WRAP_UP_MICROUSD and items[-1]["type"] == "function_call_output":
+            items[-1]["output"] += WRAP_UP
     else:
         return {"outcome": "failed", "message": "資料を探し終えられませんでした", "result": None}
     found = answer["found"]
