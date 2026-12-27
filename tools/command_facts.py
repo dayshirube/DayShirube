@@ -97,6 +97,12 @@ class _Reader:
     def temporary(self, path: str) -> bool:
         if self.unclear(path):
             return False
+        if path == _TEMP_MARK or path.startswith(_TEMP_MARK + "/"):
+            return True
+        # The work folder itself may sit under the temporary folder (a test checkout, a throwaway clone): what is in it is
+        # still the user's work, so it is named rather than called temporary.
+        if self.base and (path == self.base or path.startswith(self.base + "/")):
+            return False
         roots = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders", os.path.normpath(tempfile.gettempdir()))
         return any(path.startswith(root + "/") for root in roots)
 

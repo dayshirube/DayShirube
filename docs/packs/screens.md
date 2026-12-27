@@ -40,7 +40,7 @@ talk:                         # 説明の「話すとこうなる」（3つま�
 routines:                     # 「設定 → 自動」で本人が入れられる AI の仕事（3件まで。書き方は docs/routines.md）
   - {id: today, title: 今日の分を作る, when: {every: daily, at: "07:00"}, done: "data/x/{date}.json", ask: "今日（{date}）の分を作ってください"}
 permissions: [tasks]          # tasks: タスクと大枠を読む / network: 通信（network: に宛先）
-network: [https://api.example.com]
+network: [https://api.example.com]   # 宛先は https のホスト。共用のホストは https://raw.example.com/owner/repo/ のように「/」で終わるパスまで書くと、その下だけに絞れる
 ```
 
 ```html

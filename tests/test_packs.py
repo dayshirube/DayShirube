@@ -303,6 +303,21 @@ class Packs(unittest.TestCase):
         self.assertTrue(self.by_id()["hello-pack"]["enabled"])
         self.assertEqual(packs.shelved(self.ws), [])
 
+    def test_network_entry_can_name_a_path_on_a_shared_host(self):
+        packs.add(self.ws, str(FIXTURE))
+        manifest = self.ws / "packs" / "hello-pack" / "pack.yaml"
+        manifest.write_text(manifest.read_text(encoding="utf-8").replace("permissions: [tasks]", "permissions: [tasks, network]")
+                            + "network:\n  - https://api.example.com\n  - https://raw.example.com/owner/repo/\n"
+                            + "  - https://raw.example.com/no-slash\n  - https://x.example.com/a;script-src *;/\n"
+                            + "  - https://x.example.com/../\n  - https://x.example.com/a?b/\n", encoding="utf-8")
+        p = self.by_id()["hello-pack"]
+        self.assertEqual(p["network"], ["https://api.example.com", "https://raw.example.com/owner/repo/"],
+                         "an origin or an origin with a path ending in /; nothing that could change the policy")
+        packs.set_enabled(self.ws, "hello-pack", True, confirm=True)
+        csp = packs.frame_file(self.ws, "hello-pack", "index.html")[2]
+        self.assertIn("connect-src https://api.example.com https://raw.example.com/owner/repo/;", csp)
+        self.assertNotIn("script-src *", csp)
+
     def test_local_pack_needs_confirm(self):
         p = packs.add(self.ws, str(FIXTURE))
         self.assertFalse(p["official"])
