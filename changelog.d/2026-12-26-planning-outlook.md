@@ -1,1 +1,0 @@
-- Suggest estimates from similar work, find open slots for long-term goals, and simulate deadline completion with explicit data limits.
