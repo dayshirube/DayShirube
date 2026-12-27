@@ -69,6 +69,64 @@ def collect(start: dt.date, end: dt.date, claude_homes: list[Path], codex_homes:
     return sorted((at, text) for text, at in seen.items())
 
 
+_IMAGE = re.compile(r"\[Image:[^\]]*\]")
+MIN_REQUEST = 6
+REQUEST_CHARS = 120
+
+
+def _used_skill(content) -> bool:
+    return isinstance(content, list) and any(
+        isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill" for c in content)
+
+
+def _requests(f: Path):
+    """(time, text) of each request in one Claude Code record that was answered without a skill, and the folder it started in."""
+    folder, waiting, out = None, None, []
+    with f.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if waiting and '"name":"Skill"' in line or '"type":"user"' in line:
+                try:
+                    o = json.loads(line)
+                except ValueError:
+                    continue
+                content = (o.get("message") or {}).get("content")
+                if o.get("type") == "assistant" and _used_skill(content):
+                    waiting = None
+                if o.get("type") != "user" or o.get("isMeta") or o.get("isSidechain"):
+                    continue
+                folder = folder or o.get("cwd")
+                text, at = _text(content), _local(o.get("timestamp") or "")
+                if not text or not at:   # a tool result: still the same request
+                    continue
+                if waiting:
+                    out.append(waiting)
+                origin = o.get("origin")
+                written = not isinstance(origin, dict) or origin.get("kind") in (None, "human")
+                text = _IMAGE.sub(" ", _clean(text, False)).strip() if written and o.get("promptSource") != "system" else ""
+                usable = MIN_REQUEST <= len(text) <= MAX_CHARS and not text.startswith(("<", "/", "[Request"))
+                waiting = (at, text) if usable else None
+    return folder, [*out, waiting] if waiting else out
+
+
+def requests(start: dt.date, end: dt.date, claude_home: Path) -> dict[str, list[tuple[dt.datetime, str]]]:
+    """What was asked of Claude Code without using a skill, by the folder of the conversation, each text once a day."""
+    since = dt.datetime.combine(start, dt.time()).timestamp()
+    found: dict[str, dict] = {}
+    for f in (claude_home / "projects").glob("*/*.jsonl"):
+        try:
+            if f.stat().st_mtime < since:
+                continue
+            folder, rows = _requests(f)
+        except OSError:
+            continue
+        for at, text in rows:
+            if folder and start <= at.date() <= end:
+                key = (at.date(), text)
+                seen = found.setdefault(str(folder), {})
+                seen[key] = min(at, seen.get(key, at))
+    return {folder: sorted((at, redact(text)[:REQUEST_CHARS]) for (_, text), at in seen.items()) for folder, seen in found.items()}
+
+
 def digest(items: list[tuple[dt.datetime, str]]) -> str:
     """A readable selection. On a busy day the longer messages stay: that is where people explain themselves."""
     days: dict[dt.date, list] = {}

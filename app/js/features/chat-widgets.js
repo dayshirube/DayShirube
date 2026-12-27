@@ -32,17 +32,20 @@ function cwLooseFence(text) {
     : part.replace(CW_LOOSE, (all, kind, json) => { try { JSON.parse(json); } catch { return all; } return "```" + kind + "\n" + json + "\n```"; })).join("");
 }
 
-// True while a reply that is still arriving ends inside a code block that has not been closed yet.
-function cwFenceOpen(text) {
-  let fence = "";
+// Share fence detection between the streaming source and both preview renderers.
+function cwOpenFence(text) {
+  let open = null, offset = 0;
   for (const line of String(text || "").split("\n")) {
+    offset += line.length + 1;
     const [, mark, rest] = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line) || [];
     if (!mark) continue;
-    if (!fence) { if (mark[0] === "~" || !rest.includes("`")) fence = mark; }
-    else if (mark.startsWith(fence) && !rest.trim()) fence = "";
+    if (!open) {
+      if (mark[0] === "~" || !rest.includes("`")) open = { mark, offset, lang: rest.trim().split(/\s+/)[0].toLowerCase() };
+    } else if (mark.startsWith(open.mark) && !rest.trim()) open = null;
   }
-  return !!fence;
+  return open;
 }
+function cwFenceOpen(text) { return !!cwOpenFence(text); }
 // Mark the block being written, so that the finished ones can be drawn before the whole reply ends
 function cwMarkWriting(root, text) {
   if (cwFenceOpen(text)) [...root.querySelectorAll("pre")].at(-1)?.setAttribute("data-writing", "");
@@ -185,10 +188,11 @@ function cwHtml(lang, src) {
 }
 
 // 型（compare・timeline・stats）を描く。チャットと資料（docs-widgets.js）で共通。act はチャットの返事のときだけ true
-function cwFill(box, lang, src, errHint, act = false) {
+function cwFill(box, lang, src, errHint, act = false, draft = false) {
   if (lang === "diagram") {
     const diagram = document.createElement("ds-diagram");
     diagram.dataset.source = src;
+    if (draft) diagram.dataset.draft = "";
     box.replaceChildren(diagram);
     return;
   }
@@ -203,8 +207,8 @@ function cwFill(box, lang, src, errHint, act = false) {
 }
 // wait: the block is still being written. The choice buttons appear only once the whole reply has ended.
 function cwMount(wrap, lang, src, wait) {
-  const box = wrap.querySelector(".cw"); if (!box || wait) return;
-  cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai:not(.live)"));
+  const box = wrap.querySelector(".cw"); if (!box || (wait && !(lang === "diagram" && src.trim()))) return;
+  cwFill(box, lang, src, tr("。「コード」で中身を見られます"), !!wrap.closest(".chat-msg.ai:not(.live)"), wait);
   cwMarkChosen(box, wrap.closest(".chat-msg"));
   if (lang === "refs") cwRefLinks(box, wrap.closest(".chat-msg"));
 }
@@ -262,14 +266,16 @@ const CW_HOST = {
   pickButton: (text) => `<button type="button" class="btn sm chat-choice cw-pick" data-chat-choice="${esc(text)}" title="${esc(text)}">${tr("これにする")}</button>`,
   // 枠からの下書きを、その返事の窓の入力欄に入れる
   async draft(frame, text) {
-    const msg = frame.closest(".chat-msg.ai"), pane = frame.closest(".chat-main[data-pane]");
+    const owner = () => frame.closest(".chat-msg.ai") || (typeof chatVisual !== "undefined" && chatVisual.sourceMessage(frame));
+    const msg = owner(), pane = msg && msg.closest(".chat-main[data-pane]");
     if (!msg || !pane) { toast(tr("チャットの返事の中でだけ使えます"), "warn"); return; }
     if (cwNextUser(msg)) { toast(tr("いちばん新しい返事の中でだけ使えます"), "warn"); return; }
     const i = +pane.dataset.pane;
-    chatActivate(i);
-    const ta = chatTa(i); if (!ta) return;
-    const cur = ta.value.trim();
+    await chatActivate(i);
+    const ta = chatTa(i); if (!ta || CH.ap !== i) return;
+    const original = ta.value, cur = original.trim();
     if (cur && cur !== text && !(await askOk(tr("入力欄の文を置き換えますか？") + "\n\n" + text))) return;
+    if (CH.ap !== i || !frame.isConnected || owner() !== msg || cwNextUser(msg) || chatTa(i) !== ta || ta.value !== original) return;
     ta.value = text;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
     ta.focus();
@@ -288,7 +294,7 @@ function cwTheme(root) {
   return `:root{${root}}
 *{box-sizing:border-box}html,body{margin:0;background:transparent}
 body{font:14px/1.6 var(--font);color:var(--ink);padding:2px}
-h1,h2,h3{margin:0 0 8px;line-height:1.3}h1{font-size:20px}h2{font-size:17px}h3{font-size:15px}
+h1,h2,h3{margin:0 0 8px;line-height:1.3}h1{font-size:20px}h2{font-size:18px}h3{font-size:16px}
 p{margin:0 0 8px}.sub{color:var(--ink-3);font-size:12px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
@@ -301,16 +307,51 @@ table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--li
 // 枠の中身の HTML。外から読み込ませない（画像・書体は data: だけ）。フォームの送信も止める（枠に allow-forms を付けず、form-action も 'none'）。
 // DayShirube の画面やデータには届かない（枠に allow-same-origin を付けない）。枠の中での移動は CSP では止められないので、cwFrame で移ったら枠を消す
 // 枠の中には DayShirube.draft(文) だけを用意する（押した直後かどうかの印を一緒に送る。受け取る側で確かめる）
-function cwDoc(src, root) {
+function cwDoc(src, root, controls = "") {
   const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
   const api = `<script>window.DayShirube=Object.freeze({draft(t){parent.postMessage({cwDraft:String(t??"").slice(0,${CW_DRAFT_MAX}),act:!!(navigator.userActivation&&navigator.userActivation.isActive)},"*")}})<\/script>`;
   const fit = `<script>(()=>{const s=()=>parent.postMessage({cwH:Math.ceil(document.documentElement.getBoundingClientRect().height)},"*");
 new ResizeObserver(s).observe(document.documentElement);addEventListener("load",s);s();})()<\/script>`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}">
-<style>${cwTheme(root)}</style>${api}</head><body>${src}${fit}</body></html>`;
+<style>${cwTheme(root)}</style>${api}</head><body>${controls}${src}${fit}</body></html>`;
 }
+// Runs inside the sandbox. Retain ordinary calculation controls only. No text,
+// credentials, hidden inputs, files, DOM fragments or executable state cross out.
+function chatVisualControls() {
+  const controls = () => Array.from(document.querySelectorAll("input,select")).filter(el =>
+    ["range", "number", "checkbox", "radio", "color", "date", "month", "time", "select-one"].includes(el.type)).slice(0, 100);
+  const field = el => ["checkbox", "radio"].includes(el.type) ? "checked" : el.type === "select-one" ? "selectedIndex" : "value";
+  let restoring = false;
+  function save(event) {
+    if (restoring || !event.isTrusted || !controls().includes(event.target)) return;
+    const data = controls().map(el => [el.type, el[field(el)]]);
+    parent.postMessage({ cwFields: JSON.stringify(data) }, "*");
+  }
+  addEventListener("input", save, true);
+  addEventListener("change", save, true);
+  addEventListener("message", e => {
+    if (e.source !== parent || typeof e.data?.cwRestore !== "string") return;
+    let data;
+    try { data = JSON.parse(e.data.cwRestore); } catch { return; }
+    const list = controls();
+    if (!Array.isArray(data) || list.length !== data.length) return;
+    restoring = true;
+    try {
+      for (const [i, el] of list.entries()) {
+        const pair = data[i], prop = field(el);
+        if (!Array.isArray(pair) || pair[0] !== el.type || typeof pair[1] !== typeof el[prop] || el[prop] === pair[1]) continue;
+        el[prop] = pair[1];
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    } finally { restoring = false; }
+  });
+}
+
 function cwFrame(box, src) {
-  const doc = cwDoc(src);
+  const visual = typeof chpLoadVisual === "function" && box.closest(".chat-log .chat-msg.ai, .visual-body");
+  const saved = visual && typeof chatVisual !== "undefined" && chatVisual.saved(box.querySelector("iframe.cw-frame") || box);
+  const doc = cwDoc(src, undefined, visual ? `<script>(${chatVisualControls.toString()})()<\/script>` : "");
   const f = document.createElement("iframe");
   f.className = "cw-frame";
   f.setAttribute("sandbox", "allow-scripts");
@@ -321,7 +362,11 @@ function cwFrame(box, src) {
   // 2回目の読み込み = 枠の中でほかのページへ移った（外へ文を持ち出せる道）。枠を消して知らせる
   let loads = 0;
   f.addEventListener("load", () => {
-    if (++loads < 2) return;
+    if (++loads < 2) {
+      const fields = visual && typeof chatVisual !== "undefined" && (chatVisual.saved(f) ?? saved);
+      if (fields && f.isConnected) f.contentWindow.postMessage({ cwRestore: fields }, "*");
+      return;
+    }
     const n = document.createElement("div"); n.className = "cpv-err";
     n.textContent = tr("この画面がほかのページへ移ろうとしたので止めました");
     f.replaceWith(n);
@@ -340,8 +385,10 @@ const CW_LAST_DRAFT = new WeakMap();
 let CW_ASKING = false;   // 下書きの確認を出している間は、次を受け付けない
 addEventListener("message", (e) => {
   const d = e.data; if (!d || typeof d !== "object") return;
-  if (typeof d.cwH !== "number" && typeof d.cwDraft !== "string") return;
+  const fields = typeof chatVisual !== "undefined" && typeof d.cwFields === "string";
+  if (!fields && typeof d.cwH !== "number" && typeof d.cwDraft !== "string") return;
   const f = [...document.querySelectorAll("iframe.cw-frame")].find((x) => x.contentWindow === e.source); if (!f) return;
+  if (fields) { chatVisual.remember(f, d.cwFields); return; }
   if (typeof d.cwH === "number") { f.style.height = Math.max(60, Math.min(d.cwH + 4, 1600)) + "px"; return; }
   // 下書き: その枠の中で押した直後だけ・1秒に1回・500字まで・空は無視。
   // 押したかは枠の申告（偽れる）ではなく、この画面の側で確かめる。「押された」の印は画面全体で1つなので、

@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 GROUPS = (
-    ("Claude Code", re.compile(r"(^|/)claude(\s|$)|@anthropic-ai/claude-code")),
+    ("Claude Code", re.compile(r"(^|/)claude(\s|$)|@anthropic-ai/claude-code|/ccd-cli/\d")),
     ("Codex", re.compile(r"(^|/)codex(\s|$)|@openai/codex")),
     ("DayShirube（serve）", re.compile(r"tasks\.py\s+serve(\s|$)")),
 )

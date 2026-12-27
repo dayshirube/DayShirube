@@ -19,6 +19,7 @@ function chatChoicesParse(text) {
 // chatReplyHtml から呼ぶ。流している途中は押せない形で出す
 function chatChoicesDom(root, complete) {
   if (complete) chatPlainChoices(root);
+  chatOffersDom(root, complete);
   for (const code of root.querySelectorAll("pre > code.language-choices")) {
     const { ask, opts } = chatChoicesParse(code.textContent);
     if (!opts.length) continue;

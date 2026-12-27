@@ -56,6 +56,8 @@ def work():
 class Rules(unittest.TestCase):
     def test_interrupts(self):
         self.assertEqual(midday.parse_interrupts(["60:trouble", "15"]), [{"min": 60, "kind": "trouble"}, {"min": 15, "kind": "other"}])
+        changed = midday.parse_interrupts(["60:meeting-change", "30:hours-change"])
+        self.assertIn("割り込み 60分・会議の変更 / 割り込み 30分・勤務時間の変更", midday.change_line(NOON, changed, [], []))
         for bad in ("0:trouble", "x:trouble", "30:A社", "999:other", "²:other"):
             with self.assertRaises(ValueError):
                 midday.parse_interrupts([bad])
@@ -131,6 +133,16 @@ class Replan(unittest.TestCase):
         carried = tasks._carry_ids(FRI, {"A-1"})
         self.assertEqual(carried[:2], ["A-4", "A-2"])   # tomorrow: nearest due date first, and what was moved is there
         self.assertLessEqual({x["id"] for x in r["sent"]}, set(carried))
+
+    def test_waiting_task_leaves_the_plan(self):
+        r = tasks.midday_build([], {}, [], NOON, {"A-4": "田中さん"})
+        self.assertNotIn("A-4", [b["task"] for b in r["blocks"]] + [x["id"] for x in r["sent"]] + r["unsaid"])
+        with patch.object(tasks, "set_status", return_value={}) as st:
+            tasks.midday_apply([], {}, [], NOON, {"A-4": "田中さん"})
+        st.assert_called_once_with("A-4", "waiting", note=midday.MARK, waiting_for="田中さん")
+        for args in ((["A-4"], {}), ([], {"A-4": 30})):   # waiting and finished or left at once
+            with self.assertRaises(ValueError):
+                tasks.midday_build(*args, [], NOON, {"A-4": ""})
 
     def test_moved_work_still_counts_as_planned(self):
         now = lambda: next(x for x in tasks.plan_health(FRI, 1)["rows"])["planned"]

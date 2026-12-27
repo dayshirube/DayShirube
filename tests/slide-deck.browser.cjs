@@ -1080,12 +1080,12 @@ async function availablePort() {
     await root.locator("[data-act=settings]").click();
     await page.getByRole("dialog").getByRole("button", { name: "このスライドを消す" }).click();
     await page.getByRole("button", { name: /消す|OK|削除/ }).last().click();
-    await root.getByText("まだスライドがありません").waitFor();
+    await root.getByText("伝えたいことを、スライドに").waitFor();
     await shot("empty");
     await root.locator("[data-act=draft]").click();
     const draft = page.locator("#screenChat textarea").last();
     await draft.waitFor();
-    assert.match(await draft.inputValue(), /まず構成案/);
+    assert.match(await draft.inputValue(), /材料（資料・メモ・タスク）：/);
     await shot("draft");
 
     // English, in a new browser: the headless shell runs as one process and holds one context

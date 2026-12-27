@@ -1,6 +1,7 @@
 """標準パックの画面と AI の CLI から同じクローゼットを開く。"""
 import sys
 
+import wardrobe_finish
 import wardrobe_store
 
 
@@ -9,7 +10,13 @@ def wardrobe_get(query=None):
 
 
 def wardrobe_save(req):
-    return wardrobe_store.save(ROOT, req)
+    state = wardrobe_store.save(ROOT, req)
+    wardrobe_finish.prune(ROOT)   # pictures made from a photo go away with it
+    return state
+
+
+def wardrobe_finish_act(req):
+    return wardrobe_finish.act(ROOT, req, APP / "packs" / "wardrobe" / "assets")
 
 
 def wardrobe_cli(argv):
@@ -20,9 +27,10 @@ def wardrobe_cli(argv):
                         help="list は服とコーデの一覧、apply は標準入力の JSON で更新")
     args = parser.parse_args(argv[2:])
     try:
-        state = wardrobe_store.save(ROOT, json.load(sys.stdin)) if args.operation == "apply" else wardrobe_store.load(ROOT)
+        state = wardrobe_save(json.load(sys.stdin)) if args.operation == "apply" else wardrobe_store.load(ROOT)
         # AI は服の台帳と写真の有無だけで作業できる。
-        rows = [{**{k: v for k, v in item.items() if k != "photo"}, "hasPhoto": bool(item["photo"])}
+        rows = [{**{k: v for k, v in item.items() if k not in ("photo", "backPhoto")},
+                 "hasPhoto": bool(item["photo"]), "hasBackPhoto": bool(item.get("backPhoto"))}
                 for item in state["items"]]
         summary = {"revision": state["revision"], "items": rows, "looks": state["looks"],
                    "photoAngles": list(state["photos"])}
@@ -33,7 +41,9 @@ def wardrobe_cli(argv):
     return 0
 
 
-pack_register("wardrobe", get={"/api/wardrobe": wardrobe_get},
-              post={"/api/wardrobe": wardrobe_save},
-              jpeg={"/api/pack-image/wardrobe": lambda q: wardrobe_store.image(ROOT, (q.get("id") or [""])[0])},
+pack_register("wardrobe", get={"/api/wardrobe": wardrobe_get,
+                   "/api/wardrobe/finish": lambda q: wardrobe_finish.status(ROOT)},
+              post={"/api/wardrobe": wardrobe_save, "/api/wardrobe/finish": wardrobe_finish_act},
+              jpeg={"/api/pack-image/wardrobe": lambda q: wardrobe_store.image(ROOT, (q.get("id") or [""])[0]),
+                    "/api/pack-image/wardrobe-finish": lambda q: wardrobe_finish.image(ROOT, (q.get("id") or [""])[0])},
               cli={"wardrobe": wardrobe_cli})

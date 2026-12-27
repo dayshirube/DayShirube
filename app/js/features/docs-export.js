@@ -11,6 +11,7 @@ async function docExportBody(src, { forPrint = false } = {}) {
   const diagrams = src.querySelectorAll("ds-diagram");
   body.querySelectorAll("ds-diagram").forEach((el, i) => el.replaceWith(diagrams[i].portable()));
   body.querySelectorAll(".code-copy,.mm-tools,.md-img-tools").forEach((x) => x.remove());
+  docProofStrip(body);
   mathPortable(body);   // MathML needs no fonts or styles of ours
   if (typeof cmapImagesInto === "function") await cmapImagesInto(body, src);   // 地図は画像に（chat-map.js）
   // タスクの札・パスのボタンは、受け取った側では押せないので文字に戻す（docs-widgets.js）

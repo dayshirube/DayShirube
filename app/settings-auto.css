@@ -5,9 +5,9 @@
 .auto-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
 .auto-when .chat-pick-menu { width: 170px; }
 .auto-at { display: inline-flex; align-items: center; gap: 6px; }
-.auto-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 6px 0; font-size: calc(12.5px * var(--fs, 1)); overflow-wrap: anywhere; }
+.auto-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 6px 0; font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
 .auto-bad { color: var(--danger, #c92a2a); }
 .auto-bad svg { width: 14px; height: 14px; vertical-align: -2px; margin-inline-end: 4px; }
-.auto-more summary { cursor: pointer; width: fit-content; padding: 4px 0; color: var(--ink-2); font-size: calc(12.5px * var(--fs, 1)); }
+.auto-more summary { cursor: pointer; width: fit-content; padding: 4px 0; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
 .auto-more > .set-chat-picks { margin: 6px 0; }
-.auto-ask { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: calc(12.5px * var(--fs, 1)); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 4px 0; }
+.auto-ask { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: calc(13px * var(--fs, 1)); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 4px 0; }

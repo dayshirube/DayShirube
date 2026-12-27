@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 import sys
 import tempfile
@@ -34,6 +35,18 @@ class BootstrapperSignatureTest(unittest.TestCase):
     def test_rejects_other_signer(self):
         with self.assertRaises(ValueError):
             self.check("Valid", "CN=Microsoft Corporation Example, O=Example, C=US")
+
+
+class ChecksumFile(unittest.TestCase):
+    def test_the_line_ends_with_lf_on_windows_too(self):
+        def windows_write_text(path, text, encoding=None, **_):
+            return path.write_bytes(text.replace("\n", "\r\n").encode(encoding))
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(Path, "write_text", windows_write_text):
+            setup = Path(d) / "DayShirube-Setup.exe"
+            setup.write_bytes(b"installer")
+            line = windows_installer.checksum(setup).read_bytes()
+        self.assertEqual(line, hashlib.sha256(b"installer").hexdigest().encode() + b"  DayShirube-Setup.exe\n")
 
 
 if __name__ == "__main__":

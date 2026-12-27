@@ -18,7 +18,7 @@ function memoPageMenu(m) {
   const menuId = "memo-page-menu-" + id;
   const label = esc(tr("{0}のページ操作", { 0: m.title }));
   return `<button type="button" class="memo-page-more" popovertarget="${menuId}" aria-label="${label}" title="${label}">${I.ellipsis}</button>
-    <div class="memo-page-menu" id="${menuId}" popover aria-label="${label}">
+    <div class="more-menu memo-page-menu" id="${menuId}" popover aria-label="${label}">
       <button type="button" class="chat-pick-opt" data-memo-child="${id}" autofocus>${I.plus}<b>${tr("子ページを作る")}</b></button>
     </div>`;
 }
@@ -102,36 +102,11 @@ document.addEventListener("click", (e) => {
   chatPickClose(); const c = MEMO.cur; c.parent = o.dataset.memoParent || ""; memoChanged("parent", c.parent); render(false);
 });
 document.addEventListener("click", async (e) => {
-  const button = e.target.closest?.(".memo-page-more");
-  if (button) {
-    const menu = document.getElementById(button.getAttribute("popovertarget"));
-    const rect = button.getBoundingClientRect();
-    menu.style.right = `${Math.max(8, document.documentElement.clientWidth - rect.right)}px`;
-    const below = rect.bottom + 60 < window.innerHeight;
-    menu.style.top = below ? `${rect.bottom + 4}px` : "auto";
-    menu.style.bottom = below ? "auto" : `${window.innerHeight - rect.top + 4}px`;
-    return;
-  }
   const child = e.target.closest?.("[data-memo-child]");
   if (!child || !memoById(child.dataset.memoChild)) return;
-  child.closest(".memo-page-menu").hidePopover();
   await memoNew(child.dataset.memoChild);
 });
 
-document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  const menu = document.querySelector(".memo-page-menu:popover-open");
-  if (!menu) return;
-  e.preventDefault();
-  e.stopPropagation();
-  menu.hidePopover();
-  menu.previousElementSibling.focus({ preventScroll: true });
-}, true);
-document.addEventListener("scroll", (e) => {
-  if (e.target === document || e.target.matches?.(".memo-list, #view")) {
-    document.querySelector(".memo-page-menu:popover-open")?.hidePopover();
-  }
-}, true);
 
 // 本文の下: 子ページ・このページへのリンク
 function memoRelHtml(c) {

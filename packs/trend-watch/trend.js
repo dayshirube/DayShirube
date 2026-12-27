@@ -348,6 +348,11 @@
     document.head.append(s);
   }
 
+  // The picture of the first screen: an issue is one long read and three more, four in all
+  const WELCOME_ART = `<svg viewBox="0 0 480 320" preserveAspectRatio="xMidYMid meet">
+    <g class="wa-1"><g transform="translate(48 40)"><rect class="wa-paper" width="222" height="240" rx="16"/><path class="wa-soft" d="M16 0h190a16 16 0 0 1 16 16v96H0V16A16 16 0 0 1 16 0z"/><path class="wa-stroke" stroke-width="4" d="M22 88l36-20 32 8 38-38 30 14 42-34"/><circle class="wa-warm" cx="200" cy="18" r="7"/><rect class="wa-ink" x="20" y="132" width="164" height="11" rx="5.5"/><rect class="wa-ink" x="20" y="152" width="112" height="11" rx="5.5"/><rect class="wa-line" x="20" y="180" width="180" height="7" rx="3.5"/><rect class="wa-line" x="20" y="196" width="168" height="7" rx="3.5"/><rect class="wa-line" x="20" y="212" width="124" height="7" rx="3.5"/></g></g>
+    <g class="wa-2"><g transform="translate(290 40)"><rect class="wa-paper" width="146" height="66" rx="12"/><rect class="wa-violet" x="12" y="12" width="42" height="42" rx="9"/><rect class="wa-ink" x="66" y="18" width="58" height="7" rx="3.5"/><rect class="wa-line" x="66" y="33" width="62" height="6" rx="3"/><rect class="wa-line" x="66" y="45" width="46" height="6" rx="3"/></g></g><g class="wa-3"><g transform="translate(290 127)"><rect class="wa-paper" width="146" height="66" rx="12"/><rect class="wa-good" x="12" y="12" width="42" height="42" rx="9"/><rect class="wa-ink" x="66" y="18" width="46" height="7" rx="3.5"/><rect class="wa-line" x="66" y="33" width="62" height="6" rx="3"/><rect class="wa-line" x="66" y="45" width="46" height="6" rx="3"/></g></g><g class="wa-4"><g transform="translate(290 214)"><rect class="wa-paper" width="146" height="66" rx="12"/><rect class="wa-warm" x="12" y="12" width="42" height="42" rx="9"/><rect class="wa-ink" x="66" y="18" width="54" height="7" rx="3.5"/><rect class="wa-line" x="66" y="33" width="62" height="6" rx="3"/><rect class="wa-line" x="66" y="45" width="46" height="6" rx="3"/></g></g></svg>`;
+
   window.TREND = {
 
     async index(list) {
@@ -358,7 +363,8 @@
         app.innerHTML = '<div class="ds-empty">既読と感想を読み込めません。画面を開き直してください。</div>';
         return;
       }
-      if (!S.list.length) { app.innerHTML = '<div class="ds-empty"><h2>毎日のトレンド</h2><p>仕事、興味、世の中、寄り道。毎号4つの記事を出典や図と一緒に読めます。</p><button type="button" class="ds-btn primary" data-make>最初の号を AI に頼む</button></div>'; return; }
+      if (!S.list.length) { app.innerHTML = DSUI.welcome({ art: WELCOME_ART, title: "毎日のトレンド", body: "仕事、興味、世の中、寄り道。毎号4つの記事を出典や図と一緒に読めます。",
+        buttons: [{ label: "最初の号を AI に頼む", icon: "plus", data: { make: "" } }] }); return; }
       open(S.list[0].date);
     },
 

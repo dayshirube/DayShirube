@@ -9,7 +9,7 @@ const screenPoint = (() => {
   const MAX = 3, SHOW_MS = 9000;
   const SPEC = /^#point:(?:(\d{4}-\d{2}-\d{2})\/)?([\w:-]{1,40})$/;   // the AI often leaves the day out
   const PLACES = {
-    now: "#now-card", goals: ".hero .goals", timeline: ".tl-panel", focus: "#sec-focus", load: ".cap-panel",
+    now: ".now-card", goals: ".hero .goals", timeline: ".tl-panel, .personal-timeline-panel", focus: "#sec-focus", load: ".cap-panel",
     waiting: "#sec-waiting", over: '.stat[data-jump="over"]',
   };
   let shown = null;   // { items: [{ spec, n, ring }], layer, until, raf }

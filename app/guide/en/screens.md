@@ -11,9 +11,9 @@ If you can’t find a screen, turn it on with the slider icon at the bottom of t
 ```scene
 {"title": "Screens you’ll use most", "steps": [
   {"label": "Not sure what to do", "text": "What should I do now? picks the one thing to start", "go": "#/today",
-   "shot": "images/today.png", "at": [3.7, 10.4, 50, 4.9]},
+   "shot": "images/today.png", "at": [81.8, 59.9, 14.2, 4.3]},
   {"label": "Past the due date", "text": "Triage suggests new dates, so you can choose them all at once", "go": "#/today",
-   "shot": "images/today.png", "at": [84.8, 56.2, 6.9, 4.1]},
+   "shot": "images/today.png", "at": [85.1, 46.8, 6.4, 4.2]},
   {"label": "See everything", "text": "Drag a card on the Board to change its status", "go": "#/board",
    "shot": "images/board.png", "at": [27.2, 15.4, 21.6, 25]},
   {"label": "Write it down", "text": "After writing a note, Suggest tasks picks out the to-dos", "go": "#/memo",
@@ -48,9 +48,18 @@ Today’s schedule and what’s coming up.
 
 **Today**
 
+- On desktop, a long-term goal with no time this week may have a suggested slot. Select the time to review it and choose **Apply to schedule** to add it.
+- Under Workload, open **Schedule-based forecast** to see if tasks fit by each deadline. Simulations require ten completed tasks with estimates and scheduled time per project. For missing estimates, check how much more work would exceed available time.
+
 - Press an empty slot to add an event. Press an event to edit it.
 - When a block begins, press **Start work**. A chat opens in the task’s work folder.
-- **One-minute review** records what you finished: press **Done** for each task. If tomorrow has no plan, it can draft one too. On a PC, it appears when editing is on.
+- On PC, automatic drafts wait until connected Google and ICS calendars have been checked. Free time is recalculated after the calendars refresh.
+- When starting a task would leave too little time for another commitment, you can see what to finish first. Cancel to keep the current status.
+- Look for **Suggested work for AI** in workload warnings or task details. Select **Review request** to edit the draft. The AI only starts when you send it.
+- On a PC, turn on editing in the work schedule. On a day with a plan, choose **Replan afternoon** from **…** beside the current block. Mark only what changed as done, waiting, or minutes left. Review the shortfalls and carryovers before applying. **Undo** restores the schedule and task statuses together.
+- Interruption minutes go in the log. Reserve a new time range or set an earlier cutoff for this proposal. Move existing meetings on the timeline first.
+- Focus blocks show the start of your resume note. During gaps, a suggestion can take you up to five minutes before the next event. A stop time indicates partial work. In a new chat, choose 5, 15, or 30 minutes for more suggestions.
+- **One-minute review** records what you finished: press **Done** for each task. If tomorrow has no plan, it can draft one too. On a PC with editing on, it is under **…** beside the current block, and moves out next to it near the end of the day.
 - You can also add events by telling the chat the date, time and title. Events outside working hours go to personal time.
 - Press the activity beside an event to open the AI chats from that time.
 
@@ -79,7 +88,7 @@ How tasks are going, and the people you work with.
 
 When adding or editing a task, select **Deadline** to pick a date. Choose **Today** for the current date or **No deadline** to clear it. Select the month and year at the top to jump to another month. Saturdays are blue; Sundays and holidays are red. On a computer, other date fields open the same calendar. Time fields open a list: select the hour, then the minute. For a minute between the five-minute steps, type it in the field. The − and + buttons adjust the estimate in 15-minute steps.
 
-Tasks with no estimate get a suggestion from similar finished work. Press it to use it (when the same project has at least two finished tasks with recorded time).
+When the estimate is blank, suggestions use the scheduled time of completed tasks in the same project, preferring similar titles. With at least two records, you can see the count and range and select the median.
 
 ![A suggested estimate based on finished tasks](images/estimate-suggestion.png)
 
@@ -140,6 +149,18 @@ On Mac and in the Windows app, press **Monitoring off** on the PC screen to turn
 When the disk is running low, open **Disk** in PC and press **Measure**. The largest places are listed in order, and you can go into folders to find the cause. **Ask how to free space** hands that list to the AI, which looks into it and suggests what to clear. Only what you choose is deleted. Press the pin, **Keep**, on a place you never want to clear and it is left out. After the first time, the disk is measured once a week, and you are notified when space runs low or usage jumps.
 
 ![Launcher, with buttons for often-used apps and sites](images/launcher.png)
+
+Paste text or a URL into **Actions**, or drop images and files. Choose an action and review the material and reusable instructions separately. **Create draft** saves attachments on this PC and prepares a chat request. You decide when to send it.
+
+Choose **Design with AI** in the editor to prepare a chat request. Select **Reuse next time** on the reply to review the proposed procedure before saving it.
+
+Use **Reuse next time** to name a procedure. The current material stays out of the template. Pin, edit, copy or remove it in **My actions**. **Preview** shows an example request. If you selected a follow-up, review the answer in **History** and choose what to pass to the next request.
+
+**More actions → Draft a weekly report** runs locally without AI. Choose a day and time under **Settings → Automatic**. Reports summarize seven days of work logs and remain in **History** for 30 days.
+
+Use **Work sets** to group apps, sites, registered files and folders, screens and chats. Select **Load skills** to include instructions you can read. Drag selected items or use the arrows to change their order.
+
+Choose a task and a set, add any extra materials and a note, then select **Pause and save**. Use **Resume work** to review what to open. Returning to a chat sends no message. **Suggest or organize with AI** drafts a request. Use **Review work set** in the reply to check the suggestion and save a new set.
 
 ![Load history on a Mac. An example of the graph and the processes when the alert came](images/pc-load-history.png)
 
@@ -208,8 +229,12 @@ Take the tour, or ask AI right there.
 
 Hide screens you don’t use, and group the ones you open now and then.
 
-- **Group**: drop one tab onto another to make a **tab group**.
-- **Hide or reorder**: use the slider icon at the bottom of the sidebar.
+- **Collapse a section** by clicking its heading, such as Work or Notes, in the desktop sidebar. Click again to expand it. This browser remembers which sections you closed.
+- **Create a group** by hovering over a heading and clicking the **+** on its right. Select at least two tabs and choose **Save**. Tabs from that section come first. You can also select tabs from other sections or drag one tab onto another in the sidebar.
+- **Open a group** by clicking its folder and choosing a screen. The number shows how many tabs you can open. Use **Edit group** to rename it, change its tabs or ungroup them.
+- **Hide screens** using the slider icon at the bottom of the sidebar. You can also choose **Create tab group** there.
+
+In icon view and on narrow screens, tabs in collapsed sections remain available.
 
 ![A “Now and then” group opened to show the screens inside](images/sidebar-tab-groups.png)
 

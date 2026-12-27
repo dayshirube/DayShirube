@@ -55,10 +55,10 @@ class Prepush(unittest.TestCase):
         self.assertIn("b.md:1", hits[0])
 
     def test_only_reserved_hosts_pass_as_example_addresses(self):
-        for address in ("user@host.example.org", "a@b.c.example.com", "example.org@127.0.0.1"):
+        for address in ("user@host.example.org", "a@b.c.example.com", "example.org@127.0.0.1", "user@git.example"):
             self.assertTrue(prepush.SAFE_EMAIL.search(address), address)
         # Joined here so that this check does not find them in this file.
-        for name, host in (("real", "notexample.org"), ("real", "example.org.corp.test"), ("real", "my-example.com"),
+        for name, host in (("real", "notexample.org"), ("real", "example.org.corp.test"), ("real", "my-example.com"), ("real", "corp.my-example"), ("real", "git.example.test"),
                            ("real", "127.0.0.1"), ("example.org", "127.0.0.10"), ("example.org", "corp.test")):
             self.assertFalse(prepush.SAFE_EMAIL.search(f"{name}@{host}"), (name, host))
 
@@ -112,6 +112,27 @@ class Prepush(unittest.TestCase):
         _, problems = prepush.fold()
         self.assertIn("未コミットの変更", problems[0])
 
+    def test_a_commit_made_during_the_checks_is_not_pushed(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        remote = Path(self.tmp.name) / "remote.git"
+        git(self.d, "init", "-q", "--bare", str(remote))
+        git(self.d, "remote", "add", "origin", str(remote))
+        git(self.d, "push", "-q", "-u", "origin", "main")
+        self.commit("checked.md", "checked\n")
+        checked = git(self.d, "rev-parse", "HEAD").strip()
+
+        def tests():
+            self.commit("later.md", "later\n")
+            return []
+
+        out = io.StringIO()
+        with patch.object(prepush, "syntax", return_value=[]), patch.object(prepush, "unit_tests", tests), contextlib.redirect_stdout(out):
+            self.assertEqual(prepush.run(push=True), 0)
+        self.assertEqual(git(remote, "rev-parse", "main").strip(), checked)
+        self.assertIn("1 件は送りません", out.getvalue())
+
     def test_find_node_outside_path_prefers_newest_nvm(self):
         """PATH に node が無くても、nvm の中の新しい版を使う（版の数字で比べる。v9 より v22）。無ければ None。"""
         from unittest import mock
@@ -145,6 +166,23 @@ class SandboxedTests(unittest.TestCase):
             self.assertIn("--push", prepush.unit_tests()[0])
         with patch.object(prepush, "can_listen", return_value=True), patch.object(prepush.subprocess, "run", return_value=done):
             self.assertEqual(prepush.unit_tests(), [])
+
+    def test_unit_tests_run_against_a_new_workspace(self):
+        import os
+        from unittest.mock import patch
+        seen = {}
+
+        def run(cmd, **kwargs):
+            home = Path(kwargs["env"]["BRIDGE_HOME"])
+            seen.update(home=home, ready=(home / "data/profile.yaml").is_file())
+            return subprocess.CompletedProcess(cmd, 0, "", "OK")
+
+        with tempfile.TemporaryDirectory() as own, patch.dict(os.environ, BRIDGE_HOME=own), \
+             patch.object(prepush, "can_listen", return_value=True), patch.object(prepush.subprocess, "run", run):
+            self.assertEqual(prepush.unit_tests(), [])
+            self.assertNotEqual(seen["home"], Path(own))
+        self.assertTrue(seen["ready"])
+        self.assertFalse(seen["home"].exists())
 
 
 class ScratchReads(unittest.TestCase):

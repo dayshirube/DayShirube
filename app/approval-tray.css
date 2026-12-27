@@ -16,14 +16,14 @@
 .approve-tray-card.next :is(footer, code, .approve-why, .approve-say small, .approve-facts small) { display: none; }
 .approve-tray-card.next .approve-tray-body > :not(:first-child), .approve-tray-card.next .approve-facts li:not(:first-child) { display: none; }
 .approve-tray-card.leaving { position: fixed; z-index: 75; margin: 0; box-sizing: border-box; pointer-events: none; animation: none; }
-.approve-tray-more { align-self: center; margin: 0; padding: 3px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); box-shadow: 0 2px 6px rgb(0 0 0 / .12); }
+.approve-tray-more { align-self: center; margin: 0; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); box-shadow: 0 2px 6px rgb(0 0 0 / .12); }
 #approvalTray [data-chat-approve] { transition: opacity .2s; }
 #approvalTray.settling [data-chat-approve] { opacity: .4; }
 .approve-tray-card header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .approve-tray-card header b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
 .approve-tray-card header .btn { flex: none; background: transparent; box-shadow: none; color: var(--ink-2); }
 .approve-tray-body { display: grid; gap: 10px; max-height: 46vh; overflow-y: auto; }
-.approve-tray-body code { padding: 7px 10px; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: calc(12px * var(--fs, 1)) ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; }
+.approve-tray-body code { padding: 7px 10px; border-radius: 10px; background: var(--surface-2); color: var(--ink); font: calc(12px * var(--fs, 1)) ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; }
 .approve-tray-card footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .approve-tray-card footer .btn { min-height: 34px; justify-content: center; }
 .approve-tray-card footer .chat-approve-command { margin-inline-end: auto; background: transparent; box-shadow: none; color: var(--ink-2); }

@@ -54,7 +54,7 @@
 .rl-aw-finished time { margin-left: 3px; font-variant-numeric: tabular-nums; font-size: calc(11px * var(--fs, 1)); font-weight: 550; }
 .rl-ed-scroll .rl-aw-book-title h3 {
   margin: 5px 0 3px;
-  font: 600 clamp(23px, 3.4vw, 33px)/1.35 "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  font: 600 clamp(24px, 3.4vw, 36px)/1.35 "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
@@ -86,7 +86,7 @@
 .rl-aw-full summary > small { display: block; text-decoration: underline; text-underline-offset: 3px; }
 .rl-aw-full[open] > summary > span { display: none; }
 .rl-aw-fields { display: grid; gap: 16px; }
-.rl-aw-fields .rl-ed-field > span:first-child, .rl-aw-prose h4 { font-weight: 650; font-size: calc(15px * var(--fs, 1)); }
+.rl-aw-fields .rl-ed-field > span:first-child, .rl-aw-prose h4 { font-weight: 650; font-size: calc(16px * var(--fs, 1)); }
 .rl-aw-fields textarea {
   background: var(--surface);
   border-color: var(--aw-rule);
@@ -114,7 +114,7 @@
   .rl-aw-heading { grid-template-columns: 68px minmax(0, 1fr); gap: 16px; min-height: 125px; padding: 16px 20px; }
   .rl-aw-cover-stage .rl-cover { --rl-cover-width: 57px; }
   .rl-aw-stats { margin-top: 7px; }
-  .rl-ed-scroll .rl-aw-book-title h3 { font-size: calc(22px * var(--fs, 1)); }
+  .rl-ed-scroll .rl-aw-book-title h3 { font-size: calc(24px * var(--fs, 1)); }
   .rl-aw-with-memory { grid-template-columns: minmax(0,1fr); gap: 17px; }
   .rl-aw-memories { padding: 0 0 14px; border-inline-end: 0; border-bottom: 1px solid var(--aw-rule); }
   .rl-aw-prose { order: -1; }

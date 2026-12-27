@@ -11,10 +11,10 @@
 .gf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 8px 8px; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
 .gf-head .btn { flex: none; }
 .gf-head svg { width: 14px; height: 14px; }
-.gf-hit { display: grid; gap: 2px; width: 100%; padding: 12px; border: 0; border-radius: 12px; color: var(--ink); background: none; font: inherit; text-align: start; cursor: pointer; }
+.gf-hit { display: grid; gap: 2px; width: 100%; padding: 12px; border: 0; border-radius: 10px; color: var(--ink); background: none; font: inherit; text-align: start; cursor: pointer; }
 .gf-hit:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .gf-hit:focus-visible { outline: 0; background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.gf-hit b { font-size: calc(15px * var(--fs, 1)); }
+.gf-hit b { font-size: calc(16px * var(--fs, 1)); }
 .gf-where { color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
 .gf-text { color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.6; overflow-wrap: anywhere; }
 .gf-hit mark { padding: 0 1px; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--accent) 24%, transparent); }

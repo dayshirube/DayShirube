@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent
@@ -23,8 +24,8 @@ import release  # noqa: E402
 
 # 例・置き場の名前として本体に書いてよいユーザー名
 PLACEHOLDER_USERS = {"user", "username", "you", "name", "me", "shared", "guest", "someone", "example", "<user>", "your-name"}
-# Reserved example hosts and their subdomains. The loopback form is a URL such as https://example.org@127.0.0.1/, not an address.
-SAFE_EMAIL = re.compile(r"^noreply@|@(([\w-]+\.)*example\.(com|org|net)|users\.noreply\.github\.com)$|^example\.(com|org|net)@127\.0\.0\.1$", re.I)
+# Reserved example hosts and their subdomains, and the reserved .example top-level domain (RFC 2606). The loopback form is a URL such as https://example.org@127.0.0.1/, not an address.
+SAFE_EMAIL = re.compile(r"^noreply@|@(([\w-]+\.)*example\.(com|org|net)|([\w-]+\.)+example|users\.noreply\.github\.com)$|^example\.(com|org|net)@127\.0\.0\.1$", re.I)
 PUBLIC_EMAIL_PATHS = {"security@dayshirube.com": {"SECURITY.md", "tools/prepush.py"}}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 HOME_PATH = re.compile(r"(?:/Users|/home)/([A-Za-z0-9._-]+)")
@@ -234,7 +235,11 @@ def can_listen() -> bool:
 
 def unit_tests() -> list[str]:
     sandboxed = not can_listen()
-    r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"], capture_output=True, text=True, cwd=APP)
+    with tempfile.TemporaryDirectory() as tmp:   # a new workspace, as tests/verify.py uses: never the user's own data
+        home = Path(tmp) / "workspace"
+        shutil.copytree(APP / "template/workspace", home)
+        r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"],
+                           capture_output=True, text=True, cwd=APP, env={**os.environ, "BRIDGE_HOME": str(home)})
     if r.returncode == 0:
         # The skipped tests (local ports, nested sandbox) must still run before a push
         return ["サンドボックスの中なので、ポートなどを使うテストを飛ばしました。サンドボックスの外で流してください"
@@ -263,9 +268,10 @@ def run(*, tests: bool = True, push: bool = False) -> int:
     for p in problems:
         print("✗ " + p)
         ok = False
-    ahead = git("rev-list", "--count", f"{base}..HEAD").strip()
+    head = git("rev-parse", "HEAD").strip()   # push exactly this commit: another chat may commit while the tests run
+    ahead = git("rev-list", "--count", f"{base}..{head}").strip()
     print(f"・push するコミット: {ahead} 件")
-    for row in git("log", "--format=%h %s", f"{base}..HEAD").splitlines()[:20]:   # 題名の一覧（ほかの会話のコミットが混ざっていないかを見るため）
+    for row in git("log", "--format=%h %s", f"{base}..{head}").splitlines()[:20]:   # 題名の一覧（ほかの会話のコミットが混ざっていないかを見るため）
         print("    " + row)
     for label, hits in (("個人の情報の混入", personal_info(base)), ("公開しないパスの混入", private_paths(base)), ("構文", syntax()), *((("単体テスト", unit_tests()),) if tests else ())):
         if hits:
@@ -280,7 +286,11 @@ def run(*, tests: bool = True, push: bool = False) -> int:
         print(f"・未コミットの変更が {len(dirty)} 件あります（push には含まれません）: " + "、".join(list(dirty)[:6]) + (" ほか" if len(dirty) > 6 else ""))
     print("→ push してよい" if ok else "→ push しないでください（✗ を直してからもう一度）")
     if ok and push:   # one command for the check and the push, so it takes one approval
-        r = subprocess.run(["git", "-C", str(APP), "push"], text=True)
+        later = git("rev-list", "--count", f"{head}..HEAD").strip()
+        if later != "0":
+            print(f"・確認の途中で増えたコミット {later} 件は送りません（次の push で確認します）")
+        remote, branch = base.split("/", 1)
+        r = subprocess.run(["git", "-C", str(APP), "push", remote, f"{head}:refs/heads/{branch}"], text=True)
         print("→ push しました" if r.returncode == 0 else "✗ push できませんでした（上の git の出力を見てください）")
         return r.returncode
     return 0 if ok else 1

@@ -161,12 +161,14 @@ function chatReplyHtml(body, cwd, complete) {
   template.innerHTML = mdHtml(source, renderer && { renderer });
   if (!complete) cwMarkWriting(template.content, source);   // chat-widgets.js
   chatReplyImages(template.content, cwd);
+  if (complete && typeof chatPictures !== "undefined") chatPictures.decorate(template.content);
   chatMediaLinks(template.content, (src) => chatLocalFile(src, cwd), complete);
   if (typeof chatChoicesDom === "function") chatChoicesDom(template.content, complete);   // 選択肢のボタン（chat-choices.js）
   if (typeof screenPoint !== "undefined") screenPoint.decorate(template.content, complete);   // places on the Today screen (screen-point.js)
   if (typeof chatGuide !== "undefined") chatGuide.dom(template.content, complete);   // guides that light up a place (chat-guide.js)
   if (typeof chatSecret !== "undefined") chatSecret.dom(template.content, complete);   // the field for a token (chat-secret.js)
   chatChecklists(template.content);
+  chatReveal.tables(template.content);
   if (typeof chatDelegateDom === "function") chatDelegateDom(template.content, complete);   // AI からの依頼カード（chat-delegate-card.js）
   if (complete && typeof chatReview !== "undefined" && route() === "chat") chatReview.decorate(template.content);
   if (complete && typeof packForkProposalDom === "function") packForkProposalDom(template.content);

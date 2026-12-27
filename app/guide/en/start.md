@@ -37,6 +37,54 @@ PC load monitoring and phone connections stay active when you close the window i
 
 To launch DayShirube when you sign in to Windows, select **Set up later** on the setup completion screen, then **Start at login**. The app opens minimized and is available from the taskbar. Use **Remove startup shortcut** on the same screen to turn this off.
 
+### Let AI prepare drafts when tasks match your rules
+
+On your computer, open Today in work mode and turn on editing. From **…** beside the current block, choose **Prepare work ahead** and then **Add**. Select a project and tasks. For example, draft a polite follow-up when a reply is due, or turn recent accomplishments into a release note. Leave the request blank to use the suggested draft.
+
+Choose an assistant and a start time, then select **Preview tasks**. **Allow AI prep** also covers future matches. While DayShirube is running on this computer, it can use your subscription allowance once a day after the chosen time. The assistant receives today’s date, your request and up to six task titles, statuses and committed deadlines.
+
+![Review the current matches and the information sent to AI](images/work-ahead.png)
+
+Open **AI drafts** to review the text and its sources. Copy what you need before discarding the draft. DayShirube does not send it to anyone or change your tasks. It waits while a draft for that rule is pending or its sources are unchanged. **Stop** keeps existing drafts and prevents future preparation.
+
+### Let AI choose which task to prepare
+
+In **Prepare work ahead**, choose **Let AI find work to prepare**. Select a project, assistant and time, then **Preview tasks**. **Allow AI prep** also covers future tasks in this project. It leaves your other rules unchanged.
+
+At most once a day after the chosen time on this computer, AI compares up to six tasks. It receives today’s date, the titles, statuses, committed deadlines and the reason each task was shortlisted. If nothing looks useful, the rule shows **Skipped this time**. This still uses your subscription allowance.
+
+![Why AI chose to prepare a product demo and the resulting checklist](images/work-discovery.png)
+
+Open the task title on Today to see the assistant’s reasoning, draft and source. It can prepare a work plan, checklist, questions or message. It never sends a draft to anyone. **Stop** prevents further preparation and keeps existing drafts.
+
+**Accept draft** helps the assistant learn which tasks and formats you prefer. For **Reject draft**, choose the task, the format, or both. For example, if you liked the task but did not need a message, choose **Wrong draft format**. Copying or discarding a draft has no effect on preferences.
+
+![Acceptances and rejections by task signal and draft format](images/work-preferences.png)
+
+**Preferences and history** shows trends from your last 20 decisions for this project. Preferences never lower the priority of tasks overdue or due by tomorrow. Decisions and drafts stay on this PC. AI receives candidate details and preference trends on future runs.
+
+Use **Open** in the history to copy an accepted draft. **Undo decision** returns it to pending drafts. **Reset preferences** keeps your history and drafts and starts learning again with your next decision.
+
+### Get new task suggestions based on your preferences
+
+In **Preferences and history**, choose **New task suggestions**. Pick an assistant and time, preview what will be shared and allow preparation. This uses your subscription allowance separately from existing settings.
+
+DayShirube looks at your last 20 decisions in this project. It finds an accepted discovery draft whose source task is still eligible and whose task category or draft format matches your preferences. Without a match, it skips the AI call. At most once a day after the chosen time, AI can propose one related task or skip.
+
+![A suggestion to gather feedback after a product demo](images/work-ideas.png)
+
+Each suggestion shows the source and preferences used. **Accept draft** saves it in history. **Add task** opens an editable form with the title and project filled in. Only **Add** registers the task. DayShirube checks matching titles in the project, including completed tasks. Reworded or edited titles can still lead to duplicates.
+
+### Prepare for a meeting in advance
+
+On your computer, open Today in work mode and turn editing on. From **…** beside the current block, open **Prepare a meeting**. Choose **Set up AI prep** for a meeting, then choose the project, assistant, lead time, minutes per demo and minimum Q&A time. Nothing runs until you select **Allow AI prep**. For a weekly meeting you can also choose to repeat it.
+
+![Choosing the project, assistant, lead time and demo and Q&A durations](images/meeting-ahead.png)
+
+While DayShirube is running on this computer, the selected assistant receives the meeting name and up to eight completed task titles. This uses your subscription allowance. Review the suggested questions and timing before accepting the draft or putting it on hold. Nothing goes to attendees.
+
+**Stop** in the meeting list prevents future runs and discards a pending reply. It cannot recall data already sent to the assistant. Existing drafts stay available. You can still prepare manually if time runs out or no suitable tasks are found.
+
 ## Talk to AI, or do it on screen
 
 | When you want to | Use |

@@ -8,7 +8,8 @@ Usage:
   tasks.py slides page <id> <page>       # print one page (the id of a page, or its number)
   tasks.py slides page <id> <page> --set '{"message": "...", "body.items.1.text": "..."}'
                                          # change only these fields of the page; null removes one, "-" reads the JSON from stdin
-  tasks.py slides check <id>             # validate and refresh the index (run after every edit)
+  tasks.py slides material <id> [word ...]   # read deck.sources at once: numbered lines with numbers, or with the words
+  tasks.py slides check <id>             # validate, compare the numbers with their origin (refs), refresh the index
   tasks.py slides review <id>            # read-only preflight, story and handoff
   tasks.py slides build <id> [--out P]   # write the .pptx (needs Node.js; the first run downloads from registry.npmjs.org)
   tasks.py slides build <id> --app keynote|google|powerpoint   # extra copy "<title>（Keynote用）.pptx" etc. in that app's font
@@ -41,9 +42,12 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-import page_history
-
 HERE = Path(__file__).resolve().parent
+sys.path.append(str(HERE.parents[3] / "tools"))   # doc_text, codenotes
+
+import page_history
+import proof
+
 WS = Path(os.environ.get("BRIDGE_HOME") or Path.cwd())
 FILES = WS / "data" / "slide-deck"         # media/ and brands/: the person's pictures, backed up with data/
 STORE = WS / "data" / "pack-store" / "slide-deck" / "group-decks"
@@ -172,6 +176,9 @@ def problems(rec: dict, *, draft: bool = False) -> list[str]:
                 out.append(f"{where}: unknown icon '{ic}' (find one with: slides icons <word>)")
         if s.get("kind") == "image" and (s.get("body") or {}).get("layout", "fit") not in LAYOUTS:
             out.append(f"{where}: image layout must be one of {sorted(LAYOUTS)}")
+        refs = s.get("refs")
+        if refs is not None and not (isinstance(refs, list) and all(isinstance(r, dict) and (r.get("text") or r.get("at")) for r in refs)):
+            out.append(f"{where}: refs must be a list of objects with text or at")
         for c in s.get("comments") or []:
             if not c.get("id") or not isinstance(c.get("text"), str):
                 out.append(f"{where}: comment needs id and text")
@@ -429,7 +436,14 @@ def cmd_review(args) -> int:
         issues.append("notes exceed the time budget at 300 chars/min")
     for issue in issues:
         print("△", issue)
+    for line in proof.report(d, WS):
+        print(line)
     print(f"Preflight: {len(slides)} slides, {len(issues)} to review. Verify sources and rendered slides separately.")
+    return 0
+
+
+def cmd_material(args) -> int:
+    print(proof.material_report(load(args[0])["deck"], WS, args[1:]))
     return 0
 
 
@@ -445,13 +459,15 @@ def cmd_check(args) -> int:
     save(args[0], rec)
     for w in warnings(rec):
         print("△", w)
+    for line in proof.report(rec["deck"], WS):
+        print(line)
     open_comments = sum(1 for s in rec["deck"].get("slides") or [] for c in s.get("comments") or [] if not c.get("done"))
     print(f"✓ {args[0]}: {rec['index']['count']} slides, status {rec['index']['status']}, open comments {open_comments}")
     return 0
 
 
 DRAWN = ("kind", "title", "message", "takeaway", "source", "note", "body", "canvas", "credit")   # what the picture shows
-PAGE_FIELDS = {*DRAWN, "notes", "question", "comments"}
+PAGE_FIELDS = {*DRAWN, "notes", "question", "comments", "refs"}
 
 
 def find_page(slides: list, name: str) -> int:
@@ -540,6 +556,9 @@ def cmd_page(args) -> int:
     for w in warnings(rec):
         if re.match(rf"slide {at + 1}\b", w):
             print("△", w)
+    for line in proof.report(deck, WS):
+        if line.startswith(f"△ slide {at + 1}:"):
+            print(line)
     print(f"✓ {args[0]} {page_id} (slide {at + 1}): {', '.join(changes)}. The screen shows it; the .pptx changes with the next build.")
     return 0
 
@@ -928,7 +947,7 @@ def cmd_photo(args) -> int:
 
 
 def main() -> int:
-    cmds = {"list", "path", "page", "check", "review", "build", "thumbs", "icons", "photos", "photo", "brand"}
+    cmds = {"list", "path", "page", "check", "review", "build", "thumbs", "icons", "photos", "photo", "brand", "material"}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         print(__doc__)
         return 2
@@ -949,7 +968,7 @@ def main() -> int:
     if cmd == "path":
         print(rec_path(args[0]))
         return 0
-    return {"page": cmd_page, "check": cmd_check, "review": cmd_review, "build": cmd_build, "thumbs": cmd_thumbs, "photo": cmd_photo}[cmd](args)
+    return {"page": cmd_page, "material": cmd_material, "check": cmd_check, "review": cmd_review, "build": cmd_build, "thumbs": cmd_thumbs, "photo": cmd_photo}[cmd](args)
 
 
 if __name__ == "__main__":

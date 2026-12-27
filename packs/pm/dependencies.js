@@ -45,7 +45,7 @@ function pmDependencyPanel(open) {
   });
   const byDate = ({ task }) => pmStart(task) || task.dueD || Infinity;
   waiting.sort((a, b) => Number(b.risk) - Number(a.risk) || byDate(a) - byDate(b));
-  return `<section class="panel pm-card pm-deps"><h3>${tr("前提課題と期限への影響")}</h3>
+  return `<section class="panel pm-card pm-deps${waiting.length ? "" : " quiet"}"><h3>${tr("前提課題と期限への影響")}</h3>
     ${waiting.map(({ task, entries, risk }) => `<div class="pm-dep-impact">
       <div class="pm-dep-heading">${pmDependencyLink(task.id)} ${pmDependencyDate(task)}
         ${risk ? `<span class="pm-bad">${tr("要確認")}</span>

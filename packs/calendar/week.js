@@ -20,17 +20,18 @@ function viewWeek() {
   const wh = P.work_hours || { start: "09:00", end: "17:30" };
   const dayLen = hm(wh.end) - hm(wh.start) - (P.lunch ? hm(P.lunch.end) - hm(P.lunch.start) : 0);
 
+  // Beside the title, so that the days start one row higher
+  const tools = SERVED ? `<div class="head-tools week-tools">
+    <button class="btn sm week-weekends" type="button" data-week-weekends aria-pressed="${showWeekends}"${weekWeekendSaving ? ' aria-disabled="true"' : ""}>${tr("土日を表示")}</button>
+    ${googleCalendarRangeBar(googleCalendar)}
+    ${icsControls(icsCalendar)}
+  </div>` : "";
   return `
-  ${calendarHeader("week", `<h1>${label} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${md_(firstDay)} – ${md_(lastDay)}</span></h1>`, `
+  ${calendarHeader("week", `<h1>${label} <span class="muted" style="font-size:calc(18px * var(--fs, 1));font-weight:500">${md_(firstDay)} – ${md_(lastDay)}</span></h1>${tools}`, `
       ${DSUI.iconButton("left", tr("前の週"), { data: { week: "-1" } })}
       <button class="btn" data-week="0">${tr("今週")}</button>
       ${DSUI.iconButton("right", tr("次の週"), { data: { week: "1" } })}
   `)}
-  ${SERVED ? `<div class="head-tools week-tools">
-    <button class="btn sm week-weekends" type="button" data-week-weekends aria-pressed="${showWeekends}"${weekWeekendSaving ? ' aria-disabled="true"' : ""}>${tr("土日を表示")}</button>
-    ${googleCalendarRangeBar(googleCalendar)}
-    ${icsControls(icsCalendar)}
-  </div>` : ""}
   <div class="week${showWeekends ? " with-weekends" : ""}">
     ${days.map((d, i) => {
       const blocks = weekScheduleBlocks(d);

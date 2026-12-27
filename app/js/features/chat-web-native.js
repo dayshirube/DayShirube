@@ -11,7 +11,26 @@ const webNativeOk = (url) => WEB_NATIVE && /^https?:$/.test(url.protocol) && url
 
 let webNativeBehind = null;   // (id, url): load a page for the AI without showing it (chat-web-assist.js)
 
+// The native page draws above HTML, so notices move into the room on its left.
+// Returns the notices that have no such room; the page is shortened around those.
+const WEB_NOTICES = "#toast:not(.orb-hint), .toast-ghost, #topNotices > *";
+let webNativeLeft = null;   // left edge of the page on screen, null when there is none
+function webNativeNotices() {
+  const room = webNativeLeft === null ? 0 : webNativeLeft - 24, beside = room >= 300;
+  const chat = beside && document.querySelector(".chat-main.on, .chat-main")?.getBoundingClientRect();
+  if (beside) document.body.style.setProperty("--notice-max", `${Math.round(room)}px`);
+  else document.body.style.removeProperty("--notice-max");
+  const all = [...document.querySelectorAll(WEB_NOTICES)];
+  for (const el of all) {
+    if (!beside) { el.style.removeProperty("--notice-x"); continue; }
+    const half = el.offsetWidth / 2, mid = chat?.width ? chat.left + chat.width / 2 : webNativeLeft / 2;
+    el.style.setProperty("--notice-x", `${Math.round(Math.max(12 + half, Math.min(mid, webNativeLeft - 12 - half)))}px`);
+  }
+  return beside || webNativeLeft === null ? [] : all;
+}
+
 if (WEB_NATIVE) {
+  document.documentElement.classList.add("mac-window");
   const post = (m) => { try { window.webkit.messageHandlers.dsWeb.postMessage(m); } catch { /* アプリが閉じている */ } };
   let last = "", lastIds = "";
   const sent = {};   // タブごとに、アプリへ伝えた（アプリが今開いている）アドレス
@@ -178,6 +197,16 @@ if (WEB_NATIVE) {
           }
         }
       }
+      webNativeLeft = rect.x;
+      for (const el of webNativeNotices()) {
+        if (el.id === "toast" ? !el.classList.contains("show") : !el.closest("#topNotices")) continue;
+        // Layout positions, not the animated ones: the page must not resize on every frame.
+        const half = el.offsetWidth / 2, x = el.offsetLeft;
+        if (x + half <= rect.x || x - half >= rect.x + rect.w) continue;
+        const y = el.offsetTop + (el.id === "toast" ? 0 : el.parentElement.offsetTop), end = rect.y + rect.h;
+        if (el.id === "toast") { if (y - 8 < end) { rect.h = y - 8 - rect.y; rect.radius = 0; } }
+        else if (y + el.offsetHeight + 8 > rect.y) { rect.y = y + el.offsetHeight + 8; rect.h = end - rect.y; }
+      }
       // メニューやダイアログが右パネルにかぶっているときは隠す（真ん中の点が右パネルの中でなければ、何かが上にある）
       const hit = document.elementFromPoint(rect.x + rect.w / 2, rect.y + Math.min(rect.h / 2, 120));
       if (rect.w > 40 && rect.h > 40 && hit && d.contains(hit)) {
@@ -186,6 +215,7 @@ if (WEB_NATIVE) {
         msg = { op: "show", id, url, nav, rect };
       }
     }
+    if (msg.op === "hide" && webNativeLeft !== null) { webNativeLeft = null; webNativeNotices(); }
     const s = JSON.stringify(msg);
     if (s !== last) { last = s; post(msg); }
     requestAnimationFrame(webNativeTick);

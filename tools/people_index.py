@@ -131,3 +131,35 @@ def last_minutes(names: list[str], minutes: list[dict], today: dt.date | None = 
         return {"date": m["date"], "title": m.get("title") or p.stem, "path": str(p),
                 **{k: got.get(k, [])[:LAST_ITEMS] for k, _ in SECTIONS}}
     return None
+
+
+def past_homework(names, minutes, today=None):
+    """Unverified items, not promises: being an attendee does not imply ownership."""
+    import hashlib
+    names = [n for n in names if n and len(n) >= 2]
+    until = (today or dt.date.today()).isoformat()
+    seen, items = set(), []
+    for m in sorted(minutes, key=lambda m: m.get("date") or "", reverse=True):
+        if not m.get("date") or m["date"] > until:
+            continue
+        path = Path(m.get("path") or "")
+        text = m.get("text", "")
+        if not text or len(text) >= 6000:
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+        title = m.get("title") or path.stem
+        if not (any(n in title or n in path.stem for n in names) or any(
+                ATTEND_RE.search(line) and any(n in line for n in names) for line in text.splitlines())):
+            continue
+        sections = minutes_sections(text)
+        for section, kind in (("todos", "give"), ("waits", "wait")):
+            for item in sections.get(section, []):
+                key = (kind, re.sub(r"\s+", "", item["text"]).rstrip("。."), tuple(sorted(item["tasks"])))
+                if key in seen:
+                    continue
+                seen.add(key)
+                origin = hashlib.sha256(f"{path}:{key}".encode()).hexdigest()[:24]
+                items.append(dict(**item, kind=kind, date=m["date"], title=title, path=str(path), origin=origin))
+    return items

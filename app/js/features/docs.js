@@ -7,7 +7,7 @@
 const DOCS = { list: null, rev: "", checking: null, branches: new Map(), loading: false, stack: [], mermaid: null };
 // Small pictures fill in by themselves, so they do not count as a wait (packWait in actions.js)
 const apiGet = (path) => /-(icon|thumb)\b/.test(path) ? apiGetAnswer(path) : packWait(apiGetAnswer(path));
-const apiGetAnswer = async (path) => { const r = await fetch(path, { headers: { "X-Focus": "1" } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; };
+const apiGetAnswer = async (path) => { const r = await fetch(path, { headers: { "X-Focus": "1" } }); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error ? tr(String(j.error)) : r.status), { raw: j.error }); return j; };
 // 一覧はサーバーが覚えている（tools/parts/12_docs.py の docs_api）。最初はそれをすぐもらい、古ければ裏で確かめ直す
 async function loadDocs() {
   if (DOCS.loading || DOCS.list || !SERVED) return;
@@ -557,7 +557,45 @@ function docFileUrl(path) {
   const rooted = path.replace(/\\/g, "/");
   return "/doc-file" + (rooted.startsWith("/") ? "" : "/") + rooted.split("/").map(encodeURIComponent).join("/");
 }
-async function openDoc(path, { push = true, from = null, focus = true } = {}) {
+function withTaskDocuments(action) {
+  if (!SERVED || !D?.packs?.some(p => p.enabled && p.routes?.includes("docs"))) return;
+  import("./task-documents.js").then(({ taskDocuments }) => action(taskDocuments)).catch(error => console.warn("Task documents unavailable", error));
+}
+
+// The task drawer is replaced on every refresh, including same-task edits.
+document.addEventListener("DOMContentLoaded", () => {
+  const mount = () => {
+    const task = BY_ID[drawer.dataset.task];
+    const after = drawer.querySelector(".d-next")?.closest(".d-sec") || drawer.querySelector(".task-top");
+    if (!task || !after || drawer.querySelector("[data-task-documents]")) return;
+    withTaskDocuments(refs => {
+      if (!after.isConnected || drawer.dataset.task !== task.id) return;
+      const slot = document.createElement("div");
+      slot.dataset.taskDocuments = task.id;
+      after.after(slot);
+      return refs.show(task, slot);
+    });
+  };
+  new MutationObserver(mount).observe(drawer, { attributes: true, attributeFilter: ["data-task"] });
+  mount();
+});
+
+async function openDoc(path, opts = {}) {
+  const source = opts.from;
+  const pane = source?.closest?.(".chat-main[data-pane]");
+  const task = source && drawer.contains(source) ? drawer.dataset.task :
+    pane ? CH.panes[Number(pane.dataset.pane)]?.task : opts.referenceTask;
+  const before = DOCS.cur;
+  await openDocContent(path, opts);
+  if (!docShown() || DOCS.cur?.path !== path || DOCS.cur === before) return;
+  const bar = drawer.querySelector(".mdoc-bar");
+  withTaskDocuments(refs => {
+    if (task) refs.change(task, path, { read: Date.now() });
+    if (bar?.isConnected) refs.attach(bar, path);
+  });
+}
+
+async function openDocContent(path, { push = true, from = null, focus = true } = {}) {
   const current = chatPanelOpening();
   if (typeof docEditLeaveOk === "function" && !(await docEditLeaveOk())) return;   // 編集中で保存していなければ確かめる
   if (!current()) return;
@@ -577,7 +615,8 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
   const tree = treeRows ? `<aside id="mdocTree" class="mdoc-tree${chapter ? " nb-chapter-tree" : ""}" ${treeOn ? "" : "hidden"}><span class="mdoc-rz" data-rz="tw" title="${tr("ドラッグで幅を変える（ダブルクリックで元の幅）")}"></span><div class="mdoc-tree-h">${esc(chapter ? chapter.s.title : cd.root)}</div>${treeRows}</aside>` : "";
   const isHtml = /\.html?$/i.test(path), isDrawio = isDrawioPath(path);
   const isImg = !isDrawio && /\.(svg|png|jpe?g|gif|webp)$/i.test(path);   // 画像（SVG も <img> で出すのでスクリプトは動かない）
-  const isOffice = typeof isOfficePath === "function" && isOfficePath(path);   // PowerPoint・Word（office-view.js）
+  const isSheet = isSheetPath(path);   // sheet-view.js
+  const isOffice = isSheet || typeof isOfficePath === "function" && isOfficePath(path);   // PowerPoint・Word（office-view.js）
   let isCode = cd?.kind === "code";
   const isPdf = /\.pdf$/i.test(path), pdfSib = !isPdf && /\.(md|markdown)$/i.test(path) && docsIndexed(path.replace(/\.(md|markdown)$/i, ".pdf"));
   const skillPanel = () => route() === "toolbox" && path.endsWith("/SKILL.md")
@@ -600,14 +639,14 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
     const art = drawer.querySelector(".mdoc-img"); if (art) docImgTools(art);
     DOCS.cur = { path, text: "" }; docTreeMark(path, treeTop); docBarWatch(); return;
   }
-  if (isOffice) { await officeShow(path, cd, shell); drawer.scrollTop = 0; docTreeMark(path, treeTop); docBarWatch(); return; }
+  if (isOffice) { await (isSheet ? sheetShow : officeShow)(path, cd, shell); drawer.scrollTop = 0; docTreeMark(path, treeTop); docBarWatch(); return; }
   const loading = drawer.querySelector(".mdoc");
   const stillOpen = () => loading.isConnected && drawer.classList.contains("open");
   let j;
   try { j = await apiGet("/api/md?path=" + encodeURIComponent(path)); }
   catch (e) {
     if (stillOpen()) {
-      const message = route() === "toolbox" && path.endsWith("/SKILL.md") && e.message.includes("登録フォルダの外")
+      const message = route() === "toolbox" && path.endsWith("/SKILL.md") && String(e.raw || e.message).includes("登録フォルダの外")
         ? tr("この手順書を開けませんでした。更新前のサーバーが動いている場合は、進行中のチャットが終わってからもう一度開いてください。")
         : e.message;
       openDrawer(shell(`<div class="readonly-note">${I.alert}<span>${esc(message)}</span></div>`), true);
@@ -656,6 +695,7 @@ async function openDoc(path, { push = true, from = null, focus = true } = {}) {
   if (typeof nbPagerMount === "function") nbPagerMount(path);   // 学習ノートの章なら、ページをめくる帯（notebook.js）
   docToc(body);
   docBarWatch();
+  docProof(body, path, bodyText);   // the numbers in the text open the material they came from (doc-proof.js)
   const mm = [...body.querySelectorAll("pre > code.language-mermaid")];
   if (mm.length) {
     try {
@@ -715,7 +755,8 @@ const fixSvgXml = (x) => x.replace(/&nbsp;/g, "&#160;").replace(/<br>/g, "<br/>"
 // Mermaid を画像用に描画し直す（htmlLabels を切る＝foreignObject なし。あると canvas に描けない）。常に明るい配色
 async function mermaidExportSvg(src, container) {
   const m = await loadMermaid();
-  m.initialize({ ...(DOCS.mmCfg || { startOnLoad: false, securityLevel: "strict" }), theme: "default", htmlLabels: false, flowchart: { htmlLabels: false, padding: 12, wrappingWidth: 420 } });
+  m.initialize({ ...(DOCS.mmCfg || { startOnLoad: false, securityLevel: "strict" }), theme: "default", htmlLabels: false, flowchart: { htmlLabels: false, padding: 12, wrappingWidth: 420 },
+    themeCSS: ".edgeLabel rect { opacity: 1 !important; fill: #fff !important; }" });   // the line must not show through its words
   // 文字のラベルでは HTML の文字参照（&nbsp; など）がそのまま出るので、文字に直す。折り返し幅は画面の図に近づける
   src = mmPlainSrc(src);
   try { const id = "mmx" + Math.random().toString(36).slice(2, 8); const { svg } = await m.render(id, src, container); document.getElementById(id)?.remove(); document.getElementById("d" + id)?.remove(); return svg; }
@@ -794,7 +835,7 @@ function docFigDialog(pngs) {
   const dlg = document.createElement("dialog"); dlg.className = "ask fig-dlg";
   dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("図を個別にコピー")}</h3>
     ${closeBtn('value="ok"', { cls: "", escKey: true, submit: true })}</header>
-    <div class="sub" style="font-size:calc(12.5px * var(--fs, 1));line-height:1.7">${tr("貼り付けた本文に図が入らなかった場合は、下から図をコピーし、本文の「（図n）」の位置に貼り付けてください。")}</div>
+    <div class="sub" style="font-size:calc(13px * var(--fs, 1));line-height:1.7">${tr("貼り付けた本文に図が入らなかった場合は、下から図をコピーし、本文の「（図n）」の位置に貼り付けてください。")}</div>
     <div class="fig-list">${pngs.map((g, i) => `<button type="button" class="btn" data-fig="${i}"><img src="${g.dataUrl}" alt=""><span>${tr("図{0} をコピー", { 0: i + 1 })}</span></button>`).join("")}</div></form>`;
   dlg.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-fig]"); if (!b) return;

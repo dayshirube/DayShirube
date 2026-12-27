@@ -53,19 +53,16 @@ class ApproveAlways(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.b.approve_always("r1", 0)
 
-# 発言を読み、承認の窓口に Bash の許可を問い合わせ、答えを result に書く（tests/test_chat_approve.py と同じ偽の claude）
+# 発言を読み、標準出力で Bash の許可を問い合わせ、答えを result に書く（tests/test_chat_approve.py と同じ偽の claude）
 FAKE = r"""#!/usr/bin/env python3
-import json, os, sys
-from urllib.request import Request, urlopen
+import json, sys
+def ask(name, inp, rid="ask-1"):
+    print(json.dumps({"type": "control_request", "request_id": rid, "request": {"subtype": "can_use_tool", "tool_name": name, "input": inp}}), flush=True)
+    reply = json.loads(sys.stdin.readline())["response"]
+    assert (reply["subtype"], reply["request_id"]) == ("success", rid), reply
+    return reply["response"]
 first = json.loads(sys.stdin.readline())
-config = json.loads(sys.argv[sys.argv.index("--mcp-config") + 1])["mcpServers"]["dayshirube_approval"]
-def rpc(method, params):
-    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    req = Request(config["url"], data, {k: os.path.expandvars(v) for k, v in config["headers"].items()})
-    with urlopen(req, timeout=8) as r:
-        return json.load(r)["result"]
-call = rpc("tools/call", {"name": "ask", "arguments": {"tool_name": "Bash", "input": {"command": "git push"}}})
-r = json.loads(call["content"][0]["text"])
+r = ask("Bash", {"command": "git push"})
 print(json.dumps({"type": "result", "is_error": False, "session_id": "s1", "result": r["behavior"] + ":" + first["message"]["content"][-1]["text"]}), flush=True)
 sys.stdin.read()
 """

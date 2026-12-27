@@ -83,8 +83,8 @@ class ChatScreenTest(unittest.TestCase):
         self.assertIn("op", tools[0]["inputSchema"]["properties"])
         approvals = chat_approve.Approvals(lambda e: None)
         self.addCleanup(approvals.close)
-        config = json.loads(approvals.launch_options()[0][3])["mcpServers"]
-        self.assertEqual(sorted(config), ["dayshirube_approval", "dayshirube_screen"])
+        config = json.loads(approvals.launch_options()[0][-1])["mcpServers"]
+        self.assertEqual(sorted(config), ["dayshirube_screen"])
         self.assertTrue(config["dayshirube_screen"]["url"].endswith("/screen"))
 
     def test_asks_once_then_returns_what_the_screen_answered(self):

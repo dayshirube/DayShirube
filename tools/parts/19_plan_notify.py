@@ -288,6 +288,8 @@ def plan_events(day: dt.date) -> list[dict]:
         bad = [r for r in c["rows"] if r["level"] != "ok"][:1]
         load = (say("{mark} {date}まで 見積 {need}h ／ 空き {free}h", mark=say(CAP_MARK[bad[0]["level"]]), date=server_text.short_date(language, bad[0]["due"]),
                     need=bad[0]["need_h"], free=bad[0]["free_h"]) if bad else say("負荷は収まっています"))
+        if c.get("external", {}).get("pending"):
+            load = say("外部予定は未確認です")
         ids = server_text.joined(language, dict.fromkeys(x for b in rest for x in re.split(r"\s*/\s*", b["task"])))
         ev.append({"at": at, "key": "midday", "title": say("午後の見直し"), "prio": 2,
                    "body": (say("午後の作業: {ids}", ids=ids) + "\n" if rest else "") + load})

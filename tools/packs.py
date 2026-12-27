@@ -105,6 +105,10 @@ FRAME_SHARED_REF = re.compile(rb"""(\b(?:src|href)\s*=\s*)(["'])(""" + _SHARED_A
 # Pages only name pack-ui.js, so these go in just before that.
 FRAME_UI_SCRIPT = re.compile(rb"""<script\b[^>]*\bsrc\s*=\s*["']/pack-ui\.js["'][^>]*>""", re.I)
 URL_RE = re.compile(r"^https://[a-z0-9.-]+(:\d+)?$")
+# Packs that shipped always-on before workspaces recorded their own choice (record_legacy_choice). Do not add to this list:
+# a pack bundled later must stay off until the user picks it.
+LEGACY_DEFAULTS = frozenset({"ai-sessions", "basics", "calendar", "documents", "engineer", "learning", "pc", "pm",
+                             "reading-log"})
 
 
 def _state(ws: Path) -> dict:
@@ -1213,6 +1217,24 @@ def initialize_workspace(ws: Path) -> None:
             starter = ["basics", "calendar", "browser"]
             _save_state(ws, {"installed_official": starter, "enabled": [],
                              "welcome": {pid: {"ready": True} for pid in starter}, "forks": {}})
+
+
+def record_legacy_choice(ws: Path) -> bool:
+    """Write down the choice of a workspace older than data/packs.yaml's installed_official when it is linked to this app.
+
+    Without a record every standard pack counts as chosen, so packs bundled since would all appear after an update.
+    Keep the packs that were always on and those that already hold records; the rest can be added from the pack screen."""
+    with state_lock(ws):
+        d = _state(ws)
+        if (ws / ".bridge/packs-initialized").exists() or d.get("_invalid") or "installed_official" in d:
+            return False
+        store = ws / "data/pack-store"
+        used = {p.name.removesuffix(".json") for p in store.iterdir()} if store.is_dir() else set()
+        direct = _selections(ws, d)[0]
+        d["installed_official"] = sorted(direct & (LEGACY_DEFAULTS | used))
+        d.pop("disabled", None)
+        _save_state(ws, d)
+        return True
 
 
 def _save_state(ws: Path, state: dict) -> None:

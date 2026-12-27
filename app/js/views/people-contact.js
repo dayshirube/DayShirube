@@ -60,7 +60,7 @@ const contactAgo = (d) => { if (!d) return tr("記録なし"); const n = Math.ro
 const isFaded = (x) => { const d = lastContact(x); return !!d && (TODAY - d) / 864e5 >= (P.people_fade_days || 365); };
 
 // Soonest meeting first, then the most recent contact; people you lost touch with stay last
-const bySoon = (xs) => { const at = new Map(xs.map((x) => [x, nextMeet(x)?.d])); return byRecent(xs).sort((a, b) => (at.get(a) || 9e15) - (at.get(b) || 9e15)); };
+const bySoon = (xs, summaries) => { const at = new Map(xs.map((x) => [x, (summaries ? summaries.get(x).nm : nextMeet(x))?.d])); return byRecent(xs).sort((a, b) => (at.get(a) || 9e15) - (at.get(b) || 9e15)); };
 
 // 今の状態: 待ち（相手の番）・渡す（自分の番）・一緒の作業の件数と、関わる大枠
 function personState(x) {
@@ -99,3 +99,134 @@ function timelineList(evs, empty) {
 }
 const personTimelineHtml = (x, remote = []) => timelineList([...personFuture(x), ...contactsOf(x), ...remoteEvents(remote).filter((e) => !PT_WORK.has(e.kind))], tr("直近{0}日のやりとりはまだありません", { 0: PT_DAYS }));
 const personWorkHtml = (x, remote = []) => timelineList([...relatedWork(x), ...remoteEvents(remote).filter((e) => PT_WORK.has(e.kind))], tr("関係する作業はまだありません"));
+
+// Existing task state remains authoritative, even if several minutes mention it.
+function followupTasks(x, linked) {
+  const st = personState(x), out = [];
+  for (const t of st.waits) { const w = waitInfo(t); out.push(psTask(t, `<b>${tr("聞く")}</b>${esc(t.waiting_for || t.title)}`, w?.days != null ? tr("{0}日待ち", { 0: w.days }) : "", w?.nudge ? "is-hot" : "")); }
+  for (const t of st.gives.filter((t) => !st.waits.includes(t))) out.push(psTask(t, `<b>${tr("渡す")}</b>${esc(t.title)}`, t.dueD ? md_(t.dueD) : "", t.dueD && t.dueD < TODAY ? "is-hot" : ""));
+  for (const id of linked) {
+    const t = BY_ID[id];
+    if (t && isActive(t) && !st.waits.includes(t) && !st.gives.includes(t))
+      out.push(psTask(t, esc(t.title), t.dueD ? md_(t.dueD) : esc(id)));
+  }
+  return out;
+}
+
+function followupPromises(x, j) {
+  const tasks = followupTasks(x, j.linked || []);
+  const manual = (j.followups || []).filter((r) => !r.linked && r.state === "open" && ["give", "wait"].includes(r.kind));
+  return [...(tasks.length ? [psList(tasks, "pf-tasks ps-plain")] : []), ...manual.map(followupRow)];
+}
+
+function followupHistory(x, j) {
+  return (j.homework || []).map((r) => {
+    const data = { text: r.text, source: r.date + " · " + r.title, origin: r.origin };
+    return `<div class="pf-row"><button type="button" class="sa-row ps-min-head" data-sa-doc="${esc(r.path)}">${esc(data.source)}</button>
+      <div>${esc(r.text)}</div><div class="pf-actions">
+      ${followupButton("track", "自分の番", { ...data, kind: "give" })}
+      ${followupButton("track", "相手の番", { ...data, kind: "wait" })}
+      ${followupButton("dismiss", "見送る", { ...data, kind: r.kind })}</div></div>`;
+  });
+}
+
+// Ignore ambiguous names and cyclic links even in a hand-edited roster.
+// A project report recipient or a job title is not a supervisor.
+function peopleHierarchy() {
+  const roster = new Map(), direct = new Map();
+  for (const x of PEOPLE) if (x.key) roster.set(x.key, roster.has(x.key) ? null : x);
+  for (const x of PEOPLE) {
+    const keys = new Set(asNames(x.managers).map(pkey));
+    direct.set(x, roster.get(x.key) === x ? [...keys].map(k => roster.get(k)).filter(Boolean) : []);
+  }
+  function reaches(person, target) {
+    const stack = [person], seen = new Set();
+    while (stack.length) {
+      const x = stack.pop();
+      if (x === target) return true;
+      if (seen.has(x)) continue;
+      seen.add(x);
+      stack.push(...direct.get(x));
+    }
+    return false;
+  }
+  const managers = new Map(), reports = new Map(PEOPLE.map(x => [x, []]));
+  for (const [person, parents] of direct) {
+    const valid = parents.filter(m => !reaches(m, person));
+    managers.set(person, valid);
+    for (const manager of valid) reports.get(manager).push(person);
+  }
+  return { managers, reports, roster, reaches };
+}
+
+// Index groups rather than every pair. Even a large team costs one entry per member.
+// Resolve names before filtering: hiding one of two namesakes must not resolve an ambiguity.
+function peopleMapIndex() {
+  const names = new Map(), byMember = new Map(PEOPLE.map(x => [x, []]));
+  for (const x of PEOPLE) for (const raw of [x.name, ...x.aliases]) {
+    const key = pkey(raw);
+    if (key) names.set(key, names.has(key) && names.get(key) !== x ? null : x);
+  }
+  function group(kind, label, members, id = "") {
+    const people = new Set(members.filter(Boolean));
+    const record = { kind, label, people, id };
+    for (const x of people) byMember.get(x).push(record);
+  }
+  const resolve = (...fields) => fields.flatMap(asNames).map(n => names.get(pkey(n)));
+  const selected = p => !state.proj.size || state.proj.has(p.id);
+  for (const t of TASKS) if (selected(t.project) && isActive(t)) {
+    group("task", t.title, resolve(t.people, t.assignee, t.deliver_to), t.id);
+  }
+  for (const p of PROJECTS) if (selected(p) && p.status !== "done") {
+    group("project", p.name || p.id, resolve(p.members, p.report_to), p.id);
+  }
+  // Other sources have no project attribution.
+  if (state.proj.size) return byMember;
+  for (const [report, managers] of peopleHierarchy().managers) for (const manager of managers) {
+    const record = { kind: "manager", manager, report, people: new Set([manager, report]),
+      label: manager.name + " → " + report.name };
+    byMember.get(manager).unshift(record);
+    byMember.get(report).unshift(record);
+  }
+  const teams = new Map();
+  for (const x of PEOPLE) {
+    const team = String(x.team || "").trim();
+    if (!team) continue;
+    if (!teams.has(team)) teams.set(team, []);
+    teams.get(team).push(x);
+  }
+  for (const [team, members] of teams) group("team", team, members);
+  const since = addDays(TODAY, -89);
+  for (let d = TODAY; d >= since; d = addDays(d, -1)) {
+    for (const m of meetingsFor(d)) {
+      if (m.off || (+d === +TODAY && m.e > nowMin()) || asNames(m.attendees).length < 2) continue;
+      group("meeting", [iso(d), m.title].filter(Boolean).join(" · "), resolve(m.attendees));
+    }
+  }
+  for (const c of D.contacts || []) {
+    const d = pd(c.date);
+    if (d && d >= since && d <= TODAY && asNames(c.who).length > 1) {
+      group("talk", iso(d) + " · " + tr(TALK_KINDS[c.kind] || "その他"), resolve(c.who));
+    }
+  }
+  return byMember;
+}
+
+function peopleConnections(index, list, centerKey, kind) {
+  const visible = new Set(list);
+  const records = x => index.get(x).filter(r => !kind || r.kind === kind);
+  const shared = r => {
+    let n = 0;
+    for (const x of r.people) if (visible.has(x) && ++n === 2) return true;
+    return false;
+  };
+  const center = list.find(x => x.key === centerKey) || list.find(x => records(x).some(shared)) || list[0];
+  const edges = new Map();
+  for (const r of records(center)) for (const other of r.people) {
+    if (other === center || !visible.has(other)) continue;
+    if (!edges.has(other)) edges.set(other, { other, reasons: [] });
+    edges.get(other).reasons.push(r);
+  }
+  const links = [...edges.values()].sort((a, b) => b.reasons.length - a.reasons.length || a.other.name.localeCompare(b.other.name));
+  return { center, links };
+}

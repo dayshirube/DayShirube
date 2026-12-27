@@ -8,6 +8,7 @@ const launchChromium = require('./browser-launch.cjs');
   try {
     const origin = process.argv[4] || 'http://127.0.0.1:8976';
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    await page.addInitScript(() => localStorage.setItem('focus-chat-tune', '1'));   // the AI pickers start folded without conversations
     page.setDefaultTimeout(15000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

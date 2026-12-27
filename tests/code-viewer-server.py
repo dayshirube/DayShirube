@@ -58,6 +58,32 @@ daily.mkdir(exist_ok=True)
     '    title: 副業の原稿作業\n    task: null\n',
     encoding='utf-8',
 )
+if '--git-branch' in sys.argv:   # the work folder is on a branch that is behind main and conflicts with it (code-branch.browser.cjs)
+    import subprocess
+
+    def git(*args):
+        subprocess.run(['git', '-C', str(work), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', *args],
+                       check=True, capture_output=True)
+
+    def put(subject, **files):
+        for name, text in files.items():
+            (work / 'src' / f'{name}.tf').write_text(text)
+        git('add', '.')
+        git('commit', '-q', '-m', subject)
+
+    network = 'resource "azurerm_virtual_network" "main" {\n  name          = "example"\n  address_space = ["10.0.0.0/16"]\n}\n'
+    git('init', '-q', '-b', 'main')
+    put('Start', network=network, variables='variable "region" {\n  default = "japaneast"\n}\n')
+    git('checkout', '-q', '-b', 'widen-network')
+    put('Widen the network', network=network.replace('/16', '/12'))
+    put('Add an output', outputs='output "network_id" {\n  value = azurerm_virtual_network.main.id\n}\n', dev='x = 1\n')
+    (work / 'src/dev.tfvars').write_text('region = "japanwest"\n')
+    git('add', '.')
+    git('commit', '-q', '-m', 'Add variables')
+    git('checkout', '-q', 'main')
+    put('Change the same line', network=network.replace('10.0', '10.1'))
+    git('checkout', '-q', 'widen-network')
+    (work / 'src/variables.tf').write_text('variable "region" {\n  default = "japanwest"\n}\n')
 os.environ['BRIDGE_HOME']=str(workspace)
 if '--start-folders' in sys.argv:
     os.environ['HOME'] = str(root)

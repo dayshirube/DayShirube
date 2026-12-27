@@ -51,8 +51,13 @@ const launchChromium = require("./browser-launch.cjs");
     assert.equal(await page.locator(".chat-work").count(), 0, "the task band is merged into the chat header");
     assert.equal(await work.locator(".chat-work-id").textContent(), "MISC-1");
     assert.equal(await work.locator(".chat-where-title b").textContent(), "幅の狭いチャットに表示する長い名前のタスク");
-    const button = await idleFinish.boundingBox();
-    const unwork = await work.locator("[data-chat-unwork]").boundingBox();
+    // Capture both sizes in the same render, even when the chat refreshes.
+    const [button, unwork] = await work.evaluate(el =>
+      ["[data-chat-endwork]", "[data-chat-unwork]"].map(selector => {
+        const { width, height } = el.querySelector(selector).getBoundingClientRect();
+        return { width, height };
+      }));
+    assert.ok(button.width > 0 && button.height > 0);
     assert.ok(button.width === unwork.width && button.height === unwork.height,
       `finish and unlink buttons share a size: ${button.width}x${button.height}px`);
     const title = work.locator(".chat-where-title b");
