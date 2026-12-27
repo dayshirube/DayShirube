@@ -56,8 +56,10 @@ async function run() {
       await page.waitForFunction(() => document.querySelector('[data-gs-step="1"]').getAttribute("aria-selected") === "true", null, { timeout: 9000 });
       await page.waitForTimeout(2600);
       await snap(page, "start-photo");
-      const ring = await scene.locator(".gs-shot.on .gs-ring").boundingBox(), stage = await scene.locator(".gs-stage").boundingBox();
-      assert.ok(ring.x >= stage.x && ring.y >= stage.y && ring.x + ring.width <= stage.x + stage.width && ring.y + ring.height <= stage.y + stage.height, "the part to look at stays inside the stage");
+      await page.waitForFunction(() => {   // the part to look at ends up inside the stage
+        const box = (part) => document.querySelector("[data-guide-scene] " + part)?.getBoundingClientRect(), ring = box(".gs-shot.on .gs-ring"), stage = box(".gs-stage");
+        return ring?.width && ring.left >= stage.left && ring.top >= stage.top && ring.right <= stage.right && ring.bottom <= stage.bottom;
+      });
       await tab(2).click();
       assert.match(await scene.locator("[data-gs-play]").innerText(), /続きを見る/);
       assert.equal(await scene.locator("[data-gs-open]").getAttribute("href"), "#/memo");

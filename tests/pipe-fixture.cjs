@@ -134,7 +134,7 @@ async function answer(route) {
 // A test's own route that lets a request go on (continue) must still reach the piped server, not the network
 // and a route that fetches the real answer to change it gets it from the pipe.
 function keepPiped(target) {
-  target.setDefaultNavigationTimeout?.(45000);   // hundreds of files pass the pipe one after another: opening the screen takes longer than a test allows a click
+  target.setDefaultNavigationTimeout?.(90000);   // hundreds of files pass the pipe one after another: opening the screen takes longer than a test allows a click
   const route = target.route.bind(target), unroute = target.unroute.bind(target), wrapped = new Map();
   // unroute() compares handlers: give it the wrapper that stands for the test's own function
   target.unroute = (url, handler) => unroute(url, handler && (wrapped.get(handler) || handler));

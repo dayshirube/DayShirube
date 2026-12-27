@@ -210,7 +210,8 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await progressValue(), '1');
     assert.equal(await sky(), introSky);
     assert.equal(await page.locator('.sidebar').isVisible(), false);
-    assert.ok((await page.getByRole('progressbar').boundingBox()).y >= 0, 'the next step starts with progress in view');
+    // The next step starts with progress in view
+    await page.waitForFunction(() => document.querySelector('[role=progressbar]').getBoundingClientRect().top >= 0);
     assert.equal(await go('next').isDisabled(), true);
     assert.equal(await page.locator('[data-start-form=basics]').count(), 0);
     assert.deepEqual(authChecks, []);

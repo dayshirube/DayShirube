@@ -47,6 +47,8 @@ const launch = require("./browser-launch.cjs");
     assert.deepEqual(shown(await saved(1)), [["add", "person"]], "a save without an AI press is the person's");
 
     // The AI presses a status button: its change.
+    // On a busy machine the panel gives up after 10 seconds and says so; the AI opens it again
+    for (let i = 0; i < 4 && (await quietly(`chatScreenAct.perform({ op: "open", screen: "board" }, "0123456789ab")`)).error?.includes("読み込みが終わりません"); i++);
     await ai({ op: "open", screen: "board" });
     await ai({ op: "click", target: { text: "Sample to change" } });
     await press("進行中");

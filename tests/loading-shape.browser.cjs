@@ -24,7 +24,9 @@ const launch = require("./browser-launch.cjs");
         const shape = document.querySelector("#view .skel"), ghost = document.querySelector("body > .skel-ghost");
         if (shape) {
           const opacity = +getComputedStyle(shape).opacity;
-          if (opacity < window.seen.last - .05) window.seen.dips++;   // a repaint must not blink
+          // A repaint must not blink. Another kind of shape is a new wait inside the content that has come, and starts invisible
+          if (shape.dataset.skel === window.seen.kind && opacity < window.seen.last - .05) window.seen.dips++;
+          window.seen.kind = shape.dataset.skel;
           window.seen.start ||= performance.now();
           if (document.querySelector(".wait-mark") && performance.now() - window.seen.start < 700) window.seen.early++;
           window.seen.last = opacity; window.seen.most = Math.max(window.seen.most, opacity);

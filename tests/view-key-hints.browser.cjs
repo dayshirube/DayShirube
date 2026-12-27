@@ -45,6 +45,12 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await boardTop(), beforeDrag, "Keycaps should not shift the board during a drag");
     await page.keyboard.press("Escape");
     await page.mouse.up();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator("#drawer.open").count(), 0, "letting go after Esc does not open the card");
+    await card.click();   // the next press works as usual
+    await page.locator("#drawer.open").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#drawer.open").waitFor({ state: "hidden" });
     await check(/で列/, ["↑", "↓", "←", "→", "Enter"]);
 
     await page.goto(origin + "/#/today");

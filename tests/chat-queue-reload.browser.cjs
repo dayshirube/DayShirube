@@ -94,12 +94,12 @@ const launchChromium = require('./browser-launch.cjs');
       await queue(text);
       await page.locator('#nav a[data-route="packs"]').press('Enter');
       await page.locator('.pk-tabs').waitFor();
-      // Change the old job's state when the new document is requested.
-      await page.route(url => url.pathname === '/', route => {
+      // Change the old job's state once the new document has replaced the old one: the old page would start to send the text
+      // and be cut off, and a text that may have been sent goes back to the field instead.
+      page.once('framenavigated', () => {
         done = phase === 'done';
         missing = phase === 'missing';
-        return route.continue();
-      }, { times: 1 });
+      });
       await page.reload();
     }
 

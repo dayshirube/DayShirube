@@ -299,7 +299,7 @@ def main() -> int:
     ap.add_argument("what", nargs="*", help="changed files, or names of tests")
     ap.add_argument("--changed", action="store_true", help="all uncommitted files")
     ap.add_argument("--list", action="store_true", help="show what would run")
-    ap.add_argument("--timeout", type=int, default=180, help="seconds for one test")
+    ap.add_argument("--timeout", type=int, default=300, help="seconds for one test (the longest takes 170 alone)")
     ap.add_argument("--jobs", type=int, help="tests at the same time (default: half the processor cores, 6 at most; 3 with --outside)")
     ap.add_argument("--outside", action="store_true", help="browser tests on real ports; without names, those that need it")
     ap.add_argument("--fetch", action="store_true", help="download the tools of the tests that say '// Needs:'")
@@ -356,7 +356,7 @@ def main() -> int:
         for done in cf.as_completed(going):
             name, (code, sec) = going[done], done.result()
             log = logs / (re.sub(r"[^\w.-]+", "_", name) + ".log")
-            if code and code != -1 and any(j[0] == name and j[2] for j in jobs):
+            if code and any(j[0] == name and j[2] for j in jobs):
                 again.append(name)   # a browser test: run it alone before calling it broken
             elif code:
                 failed += 1

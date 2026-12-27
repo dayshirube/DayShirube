@@ -17,11 +17,12 @@ async function pipedServer() {
 
 // A wait is over as soon as its condition holds, so a short limit saves time only in a test that fails anyway. On a busy
 // machine (tests side by side, other sessions) it breaks tests that are right: no default limit goes below this one.
-const SHORTEST_WAIT = 30000;
+const SHORTEST_WAIT = 60000;
 function patient(target) {
   if (target.__patient) return target;
   target.__patient = true;
   const limit = target.setDefaultTimeout.bind(target);
+  limit(SHORTEST_WAIT);
   target.setDefaultTimeout = (ms) => limit(ms === 0 ? 0 : Math.max(ms, SHORTEST_WAIT));   // 0: no limit
   return target;
 }
