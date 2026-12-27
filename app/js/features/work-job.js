@@ -8,7 +8,10 @@ const workJob = (() => {
   const STAGE = { find: "資料を探しています…", make: "見本を作っています…", check: "検査しています…" };
   const STATE = { done: "できました", nothing: "今は変える必要がありません", handback: "確認が必要です", changed: "作業中に資料が変わりました", failed: "最後まで終わりませんでした", stopped: "途中で止めました" };
   const TINT = { done: "good", nothing: "calm", stopped: "calm" };
-  const NEW_WORK = /作成|作る|下書き|文面|案内|まとめる|draft|write|prepare/i;
+  // The first choice only. Words for correcting win, because the thing to correct is often called a draft or a report.
+  const CORRECT = /直す|直し|修正|訂正|更新|反映|合わせ|そろえ|変更|見直|改訂|update|correct|fix|revise|align/i;
+  const NEW_WORK = /作成|作る|つくる|書く|下書き|まとめる|draft|write|prepare|create/i;
+  const firstKind = (t) => { const text = `${t.title} ${t.next_action || ""}`; return !CORRECT.test(text) && NEW_WORK.test(text) ? "new" : "edit"; };
   const name = (path) => path.split("/").pop();
   const first = (text) => text.trim().split("\n")[0];
   // The server adds file names after ": " to some messages.
@@ -80,7 +83,7 @@ const workJob = (() => {
 
   // ---- The dialog ----
   function dialog(id, title, hint, body, foot) {
-    document.querySelector(".wj-dialog")?.close();
+    for (const old of document.querySelectorAll(".wj-dialog")) { old.close(); old.remove(); }   // `close` is reported later: two would be on the page
     const dlg = document.createElement("dialog");
     dlg.className = "qr-dialog wj-dialog";
     dlg.setAttribute("aria-labelledby", "wjTitle");
@@ -113,7 +116,7 @@ const workJob = (() => {
   /* `again`: the row whose result was not enough. */
   function compose(id, again = null) {
     const t = BY_ID[id], data = seen[id], kept = !again && drafts[id];
-    const kind = again?.kind || kept?.kind || (NEW_WORK.test(`${t.next_action || ""} ${t.title}`) ? "new" : "edit");
+    const kind = again?.kind || kept?.kind || firstKind(t);
     const pick = (value, title, text) => `<label class="wj-kind"><input type="radio" name="kind" value="${value}" ${kind === value ? "checked" : ""}><span><b>${title}</b><small>${text}</small></span></label>`;
     const { dlg, form, acts } = dialog(id, tr(again ? "足りない資料を伝えてやり直す" : "秘書に任せる"), esc(t.title), `
       ${again ? `<label class="wj-field"><b>${tr("足りなかった資料・直したいこと")}</b><textarea name="more" rows="3" maxlength="600" required></textarea></label>`

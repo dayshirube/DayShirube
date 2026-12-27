@@ -38,13 +38,24 @@ const launchChromium = require('./browser-launch.cjs');
 
       apply({ ...D, projects: [{ id: 'web', name: '出店', status: 'active', tasks: [
         { id: 'WEB-1', title: '開店の計画をそろえる', next_action: '開始日を議事録と合わせる', status: 'doing', priority: 'mid' },
-        { id: 'WEB-2', title: '終わった仕事', status: 'done', priority: 'mid' }] }] }, false);
+        { id: 'WEB-2', title: '終わった仕事', status: 'done', priority: 'mid' },
+        { id: 'WEB-3', title: '東店の案内の下書きを直す', status: 'todo', priority: 'mid' },
+        { id: 'WEB-4', title: '開店のお知らせを作る', status: 'todo', priority: 'mid' }] }] }, false);
       openTask('WEB-1');
     });
     const box = page.locator('[data-work-job="WEB-1"]'), dlg = page.locator('.wj-dialog');
     const last = () => sent[sent.length - 1];
     await box.locator('[data-wj=ask]').waitFor();
     await shot('1-task');
+
+    // The first choice follows the words of the task. Correcting a draft is correcting.
+    for (const [id, kind] of [['WEB-3', 'edit'], ['WEB-4', 'new']]) {
+      await page.evaluate(task => openTask(task), id);
+      await page.locator(`[data-work-job="${id}"] [data-wj=ask]`).click();
+      assert.equal(await dlg.locator('[name=kind]:checked').inputValue(), kind, id);
+      await dlg.locator('[data-wj=close]').click();
+    }
+    await page.evaluate(() => openTask('WEB-1'));
 
     // The first request: nothing goes out before the agreement. The wording follows the kind until it is edited.
     await box.locator('[data-wj=ask]').click();
