@@ -335,6 +335,7 @@ class Desk:
             copy = Path(d).resolve() / self.folder.name
             # Copied inside the sandbox too: what tests cannot read (keys, .git) is left out of the copy.
             run = code_sandbox.Run()
+            # -c (clone on APFS) exists only in the macOS cp; elsewhere a plain recursive copy.
             run(["/bin/cp", "-cR" if sys.platform == "darwin" else "-R", str(self.folder), str(copy)], Path(d), writable=[Path(d)], readable=[self.folder],
                 env=code_sandbox.environment(Path(d).resolve()), seconds=30)
             if not copy.is_dir():
