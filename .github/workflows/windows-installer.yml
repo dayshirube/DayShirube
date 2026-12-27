@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       attach_draft:
-        description: Attach a tagged Windows build to a draft GitHub Release
+        description: Attach a tagged Windows build to the tag's GitHub Release (a new draft if there is none)
         type: boolean
         default: false
 
@@ -73,7 +73,7 @@ jobs:
         with:
           name: windows-x64
           path: artifacts
-      - name: Attach to draft only
+      - name: Attach to the tag's release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -81,4 +81,10 @@ jobs:
           set -euo pipefail
           cd artifacts/windows
           sha256sum --check DayShirube-Setup.exe.sha256
-          gh release create "$RELEASE_TAG" DayShirube-Setup.exe DayShirube-Setup.exe.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+          # The Mac release is usually published first, so add the Windows files to it.
+          # No --clobber: a file that is already there stops the job instead of being replaced.
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" DayShirube-Setup.exe DayShirube-Setup.exe.sha256 --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" DayShirube-Setup.exe DayShirube-Setup.exe.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+          fi

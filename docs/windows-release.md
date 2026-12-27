@@ -71,7 +71,7 @@ powershell.exe -NoProfile -File tests/windows-setup-smoke.ps1 -Setup dist/window
 - 公開試験版は実機で確認した EXE と SHA-256 を GitHub Releases のプレリリースに添付します。公式サイトの日英ページにはその版のタグを含む EXE と SHA-256 のリンクを掲載します。公開後に両ページのリンクと取得したファイルを照合します。
 - Authenticode を導入したら、許可する署名証明書の SHA-256 を `DAYSHIRUBE_UPDATE_CERT_SHA256` に設定してアプリをビルドします。更新に使うセットアップを署名・タイムスタンプし、署名後の最終ファイルからチェックサムを作り直します。実行直前にも SHA-256 と署名を再検証します。証明書の交代時は新旧の SHA-256 をカンマ区切りで含めた版を先に配ります。
 - 未署名の試験版では、更新の詳細と公式リリースページへのリンクを表示します。署名付きインストーラーを用意した段階で、検証から再起動までを通しで確認します。
-- 初期 CI はタグの Windows ビルドと成果物を作ります。明示的に `attach_draft` を選んだタグの実行は `windows-release-review` の下で草稿を作ります。別途その GitHub Environment に承認者を設定してください。
+- 初期 CI はタグの Windows ビルドと成果物を作ります。明示的に `attach_draft` を選んだタグの実行は `windows-release-review` の下で、そのタグのリリースがあれば `DayShirube-Setup.exe` と `.sha256` を足し、なければ草稿を作ります。公開済みのリリースに足すと、Windows 版の自動更新がすぐにその版を見つけます。同じ名前のファイルが既にあるときは置き換えずに止まります。別途その GitHub Environment に承認者を設定してください。
 - 公式サイトの日本語・英語の「Windows 11 x64」ボタンには、公開承認後に `dayshirube/DayShirube` の `releases/latest/download/DayShirube-Setup.exe` を設定します。最新安定版を切り替える前に、同じリリースに Windows の EXE と SHA-256 が揃っていることを確かめます。[公開リリースの一覧](https://github.com/dayshirube/DayShirube/releases)
 - 版と SHA-256 はビルドのソースに、第三者ライセンスは `THIRD_PARTY_NOTICES.md` と添付文書に記録します。SBOM は Python に組み込まれたネイティブ部品と画面の依存物も対象に含める必要があるため、CycloneDX の生成と実体照合を別途行います。
 
