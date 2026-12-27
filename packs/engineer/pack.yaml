@@ -2,7 +2,7 @@ id: engineer
 category: work
 name: チケット管理
 description: 外部のチケットの起票文・番号・進捗コメントをタスクにまとめる
-version: 3
+version: 4
 icon: "M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 9h.01M14 12h.01M14 15h.01"
 routes: [jira]
 customize: {name: true, description: true}
