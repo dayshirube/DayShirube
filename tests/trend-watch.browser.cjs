@@ -84,7 +84,7 @@ async function run() {
     });
     await page.goto(origin + "/#/trend-watch");
     const fr = page.frameLocator('iframe[data-pack-frame="trend-watch"]');
-    await fr.locator(".tw-cover").first().waitFor();
+    await fr.locator(".tw-cover").first().waitFor({ timeout: 45000 });   // the app and the frame load hundreds of files
     const covers = await fr.locator(".tw-cover").count();
     assert.ok(covers >= 3, "今日の記事が3件以上ある");
     await fr.locator(".tw-story h2").waitFor();

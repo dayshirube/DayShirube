@@ -145,11 +145,18 @@ async function checkPixels(page, sentImage) {
         await page.mouse.move(to.x, to.y, { steps: 5 });
         await page.mouse.up();
       };
-      const thumbBox = await thumb.boundingBox();
       assert.equal(await thumb.locator("xpath=..").getByRole("button").count(), 1);
       // The former edit and remove corners are both part of the preview button.
-      const hit = (x, y) => mobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
-      await hit(thumbBox.x + 8, thumbBox.y + thumbBox.height - 8);
+      // Aim inside the button, not at window coordinates: the input is drawn again while the chat is still loading.
+      const hit = async (right, bottom) => {
+        const size = await (await page.waitForFunction(() => {
+          const r = document.querySelector('[data-chat-image-preview="0"]')?.getBoundingClientRect();
+          return r?.width > 16 && r.height > 16 && { width: r.width, height: r.height };
+        })).jsonValue();
+        const position = { x: right ? size.width - 8 : 8, y: bottom ? size.height - 8 : 8 };
+        await (mobile ? thumb.tap({ position }) : thumb.click({ position }));
+      };
+      await hit(false, true);
       await preview.locator("img").waitFor();
       assert.equal(await dialog.count(), 0);
       assert.ok(await close.evaluate(button => document.activeElement === button));
@@ -174,7 +181,7 @@ async function checkPixels(page, sentImage) {
       }
       await preview.waitFor({ state: "detached" });
       await waitForThumbFocus();
-      await hit(thumbBox.x + thumbBox.width - 8, thumbBox.y + 8);
+      await hit(true, false);
       assert.equal(await edit.locator("svg").count(), 1);
       await activate(edit);
       await canvas.waitFor();

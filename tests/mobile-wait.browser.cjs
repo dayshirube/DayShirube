@@ -17,36 +17,46 @@ const launch = require("./browser-launch.cjs"), startFixture = require("./mobile
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "ja-JP", colorScheme: process.env.SCHEME || "light" });
     page.setDefaultTimeout(10000);
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-    let wait = 0;
+    // The answers wait until the test lets them go: with a fixed delay, a busy machine looked for the mark after it had gone.
+    let gate = null, release = () => {};
+    const hold = () => { gate = new Promise((open) => { release = () => { gate = null; open(); }; }); };
     await page.route(/\/api\/((mobile-)?pack-store|status|chat)/, async (route) => {
-      if (wait) await new Promise((done) => setTimeout(done, wait));
+      await gate;
       await (/api\/status/.test(route.request().url()) ? route.fulfill({ status: 500, json: { error: "fixture" } }) : route.continue()).catch(() => {});
     });
     await page.goto(`${fx.origin}/m.html`); await page.locator('.m-tabs [data-tab="tasks"]').click(); await page.waitForTimeout(500);
     const mark = page.locator("body > .wait-mark");
     const press = (selector, url, body) => page.evaluate(([s, u, b]) => { document.querySelector(s).dispatchEvent(new Event("change", { bubbles: true })); api(u, b).catch(() => {}); }, [selector, url, body]);
 
-    wait = 1500;
+    hold();
     await press("#m-view", "/api/status", { id: "X-1", status: "done" });
     await mark.getByText("保存中…").waitFor();
     const at = await page.evaluate(() => ({ mark: document.querySelector(".wait-mark").getBoundingClientRect().bottom, tabs: document.querySelector(".m-tabs").getBoundingClientRect().top }));
     assert.ok(at.mark <= at.tabs, JSON.stringify(at));
     if (shots) await page.screenshot({ path: path.join(shots, "mobile-wait-task.png") });
+    release();
     await mark.waitFor({ state: "detached" });
 
     // The chat, and a press on the tabs, stay as they were
     await page.waitForTimeout(400);
+    hold();
     await press("#m-view", "/api/chat"); await page.waitForTimeout(900); assert.equal(await mark.count(), 0, "the chat has its own marks");
-    await page.waitForTimeout(1500);
+    release();
+    await page.waitForTimeout(400);
+    hold();
     await press(".m-tabs", "/api/status", {}); await page.waitForTimeout(900); assert.equal(await mark.count(), 0, "a press outside the screen");
-    await page.waitForTimeout(900);
+    release();
+    await page.waitForTimeout(400);
 
     // A pack's frame
     await page.evaluate(() => { mSwitchTab("pack:wait-probe:wait-probe"); });
     const frame = page.frameLocator("iframe.m-pack-frame");
+    await frame.locator("#save").waitFor();
+    hold();
     await frame.locator("#save").click();
     await frame.locator(".wait-mark").getByText("保存中…").waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, "mobile-wait-pack.png") });
+    release();
     await frame.locator(".wait-mark").waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
     console.log("mobile-wait: ok");
