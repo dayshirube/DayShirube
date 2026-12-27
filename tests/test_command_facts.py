@@ -84,6 +84,16 @@ class CommandFactsTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertNotIn("read", said(command))
 
+    def test_a_work_folder_under_the_temporary_folder_keeps_its_file_names(self):
+        with tempfile.TemporaryDirectory() as work:
+            work = os.path.realpath(work)
+            self.assertEqual(said("curl -s https://example.com/x -o out.html", work),
+                             {"write": ["out.html"], "network": ["example.com から読む"]})
+            self.assertEqual(said("echo x > docs/a.md", work), {"write": ["docs/a.md"]})
+            self.assertEqual(said('D=$(mktemp -d); touch $D/a; rm -rf "$D"', work),
+                             {"delete": ["一時ファイル"], "write": ["一時ファイル"]})
+            self.assertEqual(said("rm -rf /tmp/claude/work", work), {"delete": ["一時ファイル"]})
+
     def test_settings_of_the_computer_stand_out(self):
         self.assertIn("!write", said("echo x >> ~/.zshrc"))
         self.assertIn("!write", said(f"cp a.plist {HOME}/Library/LaunchAgents/a.plist"))
