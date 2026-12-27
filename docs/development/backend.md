@@ -80,6 +80,7 @@
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
 | `task_sync.py`・`task_sync_file.py`・`task_sync_gate.py` | 選んだ大枠のタスクだけを Cloud の入口で PC 間にそろえる（試作）。1回分の同期・YAML の書き換え・入口とのやり取り。[しくみ](../commands/task-sync.md) |
+| `task_sync_desk.py` | 上の同期を「設定 → アカウント」の画面に見せる形にし、ボタンの操作を受ける（`/api/task-sync`） |
 | `work_job.py` | 仕事を1件 Cloud に任せるときの PC 側（試作）。読める場所の制限、写しへの反映、元の資料の変化の確認、成果の保存。[しくみ](../commands/work-job.md) |
 | `work_job_desk.py` | タスクの画面から任せた仕事。裏での実行・停止、元の資料への反映、元に戻す。[しくみ](../commands/work-job.md) |
 | `hooks/` | Claude Code のフック |

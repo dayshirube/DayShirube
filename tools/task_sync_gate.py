@@ -153,14 +153,14 @@ class Shared:
         with self.locked():
             client = self.client(project)
             client.start()
-            return client.sync()
+            return self._synced(project, client)
 
     def join(self, project):
         self._unit(project)
         with self.locked():
             client = self.client(project)
             client.join()
-            return client.sync()
+            return self._synced(project, client)
 
     def leave(self, project):
         """Stop on this PC only. The file stays."""
@@ -184,7 +184,13 @@ class Shared:
             if name not in client.state["held"].get(task, {}):
                 raise Paused("nothing_to_choose")
             done = client.resolve(task, name, choice, seen)
-            return {**client.sync(), "again": not done}
+            return {**self._synced(project, client), "again": not done}
+
+    def _synced(self, project, client):
+        """Sync one project now and note the result next to those of the last round."""
+        done = client.sync()
+        self._remember({**self.status().get("projects", {}), project: {"ok": True, **done, "changed": True}})
+        return done
 
     def next_id(self, project):
         """The number for a task about to be added, or None for the usual "largest + 1"."""

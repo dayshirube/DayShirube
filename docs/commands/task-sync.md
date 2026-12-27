@@ -5,7 +5,7 @@
 目的: 同じ人の2台以上の PC で、タスクを DayShirube Cloud を通してそろえるためです。[Git を使う同期](sync.md)と違い、GitHub の準備は要らず、選んだ大枠のタスクだけを送ります。
 
 > [!NOTE]
-> 開発中です。`task-sync start` を実行するまで、何も送りません。画面はまだありません。Cloud 側で有効になっていない環境では「まだ使えません」と出ます。
+> 開発中です。`task-sync start` を実行するまで、何も送りません。画面は「設定 → アカウント」の[ほかの PC とそろえるもの](../screens/settings.md#ほかの-pc-とそろえるもの)です。Cloud 側で有効になっていない環境では「まだ使えません」と出ます。
 
 ```bash
 python3 tools/tasks.py task-sync                     # 状態

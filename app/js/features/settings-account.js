@@ -107,7 +107,7 @@ function settingsAccount() {
     const guide = a.pairing || a.key_invalid || a.warning || (a.linked && !a.plan) ? "" : `<p class="sub" role="status">${hint}</p>`;
     return back + guide + accountCard(a, true) + accountUsageLink() + support;
   }
-  return accountCard(a) + (!a.linked && !a.pairing ? accountUsageLink() : "") + support;
+  return accountCard(a) + taskSyncPanel(a) + (!a.linked && !a.pairing ? accountUsageLink() : "") + support;
 }
 
 function accountUsageLink() {

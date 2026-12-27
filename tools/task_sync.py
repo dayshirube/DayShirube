@@ -61,6 +61,12 @@ def shared(task):
     return {**fields, "links": links} if links else fields
 
 
+def uses_git(workspace):
+    """Whether the whole workspace already travels between PCs with Git (pcsync.py). Both at once would merge everything twice."""
+    config = Path(workspace) / ".git/config"
+    return config.exists() and "[remote " in config.read_text(encoding="utf-8")
+
+
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
@@ -157,8 +163,7 @@ class Client:
 
     # ---------- beginning and ending ----------
     def _begin(self):
-        config = self.file.parents[2] / ".git/config"
-        if config.exists() and "[remote " in config.read_text(encoding="utf-8"):
+        if uses_git(self.file.parents[2]):
             raise Paused("git_sync")
         if self.state:
             raise Paused("already_on")

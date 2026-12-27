@@ -64,7 +64,7 @@ def task_sync_loop() -> None:
     import time
     import notify_presence
     import task_sync_gate
-    said = None
+    said, asked = None, task_sync_waiting()
     while True:
         try:
             shared = _task_sync() if _task_sync_on() else None
@@ -72,8 +72,9 @@ def task_sync_loop() -> None:
                 time.sleep(30)
                 continue
             result = shared.round()
-            if any(r.get("changed") for r in result.values()):
+            if any(r.get("changed") for r in result.values()) or asked != task_sync_waiting():
                 refresh_outputs()
+                asked = task_sync_waiting()
             why = {p: r["why"] for p, r in result.items() if not r["ok"]}
             if why != said and why:
                 sys.stderr.write("タスクの同期: " + " / ".join(f"{p}: {_task_sync_word(w)}" for p, w in why.items()) + "\n")
@@ -82,6 +83,46 @@ def task_sync_loop() -> None:
         except Exception as ex:
             sys.stderr.write(f"タスクの同期 失敗: {type(ex).__name__}\n")
             time.sleep(60)
+
+
+def task_sync_waiting() -> int:
+    """Differences between the PCs that wait for the person's choice (a line on Today)."""
+    if not _task_sync_on():
+        return 0
+    import task_sync_desk
+    import task_sync_gate
+    try:
+        return task_sync_desk.waiting(task_sync_gate.Shared(ROOT, None))
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def task_sync_status(ask_cloud: bool) -> dict:
+    """For Settings > Account. What this PC knows, or what the account holds (one request to the gateway)."""
+    import task_sync_desk
+    shared = _task_sync()
+    if not shared:
+        return {"linked": False}
+    return {"linked": True, **(task_sync_desk.there(shared) if ask_cloud else task_sync_desk.here(shared))}
+
+
+def task_sync_act(req: dict) -> dict:
+    """A button in Settings > Account. A reason it cannot be done comes back as `code`, with the sentence of the command line."""
+    import task_sync
+    import task_sync_desk
+    import task_sync_gate
+    shared = _task_sync()
+    try:
+        if not shared:
+            raise task_sync_gate.Stopped("signed_out")
+        done = task_sync_desk.act(shared, req)
+    except (task_sync.Paused, task_sync.Refused, task_sync_gate.Stopped, task_sync_gate.Offline) as ex:
+        why = "offline" if isinstance(ex, task_sync_gate.Offline) else str(ex)
+        return {"error": _task_sync_word(why), "code": why.partition(":")[0]}
+    finally:
+        if req.get("action") != "preview":      # even a sync that was cut off may have changed the file
+            refresh_outputs()
+    return done if req.get("action") == "preview" else {**done, **task_sync_status(False), "data": app_payload()}
 
 
 def _task_sync_report(result: dict) -> bool:

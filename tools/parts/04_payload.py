@@ -277,6 +277,7 @@ def build_app() -> Path:
         "repo_status": _jsonable(load_repo_status()),
         "folder_health": _jsonable(folder_health()),
         "sync_problem": pcsync_problem(),   # PC 間の同期が止まっているときの1行（今日の画面に出す）
+        "task_sync_waiting": task_sync_waiting(),   # differences between the PCs to choose from (parts/54_task_sync.py)
         "launcher": _jsonable(load_launcher()),
         "launcher_icons": load_icons(),
         "weekly": list_weekly(),

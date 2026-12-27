@@ -316,7 +316,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/loose-ends", "/api/network", "/api/spare", "/api/work", "/api/work-job", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/loose-ends", "/api/network", "/api/spare", "/api/work", "/api/work-job", "/api/task-sync", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -709,6 +709,11 @@ def serve(port: int = 8765) -> None:
                         self._json(403, {"error": "forbidden"})
                     else:
                         self._json(200, work_job_status((q.get("task") or [""])[0]))
+                elif u.path == "/api/task-sync":   # projects shared between the person's PCs (tools/task_sync_desk.py)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        self._json(200, task_sync_status(q.get("there") == ["1"]))
                 elif u.path == "/api/slack":   # 設定の「連携」の Slack の状態
                     self._json(200, slack_api())
                 elif u.path == "/api/secrets":   # 秘密の保管庫の一覧（値は返さない）と、生の秘密の見分け方（貼り付けの検出用）
@@ -2613,6 +2618,14 @@ def serve(port: int = 8765) -> None:
                 except (ValueError, RuntimeError) as ex:
                     return self._json(400, {"error": str(ex)})
                 except OSError:
+                    return self._json(400, {"error": "ファイルを読み書きできませんでした。もう一度試してください。"})
+            if self.path == "/api/task-sync":   # share, receive, choose, stop: sends tasks to the cloud, so only the person's own press
+                if not self._term_ok() or self.headers.get("X-Screen-AI"):
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    res = task_sync_act(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}"))
+                    return self._json(400 if "error" in res else 200, res)
+                except (ValueError, OSError):
                     return self._json(400, {"error": "ファイルを読み書きできませんでした。もう一度試してください。"})
             if self.path in ("/api/meeting-prep", "/api/work-ahead"):
                 if not self._term_ok() or self.headers.get("X-Screen-AI"):
