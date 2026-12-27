@@ -14,5 +14,6 @@
 | `tools/wardrobe_finish_worker.py` | 専用の Python（3.13）で写真を作る。配布版の同梱の Python は署名の制限で外部のライブラリを読めないため、別に入れる |
 
 - FASHN の人体の切り分け（FASHN Human Parser）は商用で使えない条件なので入れない。平置きの服・マスクなしの設定では結果が使われないため、空の部品に置き換えている。
+- Pillow 13.0.0 の [CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9) への暫定対策として、準備の確認時と写真の作成時に、使わない `PIL.ImageMath` と `PIL._imagingmath` の読み込みを止めている。修正版に更新し、Mac で仕上がりを確認してから制限を外す。
 - 部品の版を変えたら `VERSION` を上げ、利用条件と実際の仕上がりを確かめる。
 - 場所は `DAYSHIRUBE_WARDROBE_FINISH` で変えられる（試験用）。

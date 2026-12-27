@@ -1,6 +1,8 @@
 """「写真で仕上げる」: jobs, results and the setup download, with a stand-in for the AI."""
 import hashlib
+import importlib
 import io
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -15,6 +17,7 @@ sys.path.insert(0, str(CORE / "tools"))
 sys.path.insert(0, str(CORE / "tests"))
 import wardrobe_finish as finish  # noqa: E402
 import wardrobe_finish_setup as setup  # noqa: E402
+import wardrobe_finish_worker as worker  # noqa: E402
 import wardrobe_store as closet  # noqa: E402
 from test_wardrobe import JPEG, photo  # noqa: E402
 
@@ -132,6 +135,25 @@ class Jobs(unittest.TestCase):
         stale.write_text(str(other.pid))
         finish._stop(stale)
         self.assertIsNone(other.poll())
+
+
+class Worker(unittest.TestCase):
+    def test_image_math_is_blocked_before_setup_check_and_drawing(self):
+        # Stand-ins keep this test independent of the private Mac installation.
+        modules = {name: object() for name in ("PIL.Image", "PIL.ImageOps", "PIL.ImageMath", "PIL._imagingmath")}
+
+        def probe(*paths):
+            for name in ("PIL.ImageMath", "PIL._imagingmath"):
+                with self.assertRaises(ModuleNotFoundError):
+                    importlib.import_module(name)
+            for name in ("PIL.Image", "PIL.ImageOps"):
+                self.assertIs(importlib.import_module(name), modules[name])
+
+        for action, args in (("check", ["--check", "home"]), ("run", ["home", "job", "progress", "out"])):
+            with self.subTest(action=action), mock.patch.dict(sys.modules, modules), mock.patch.dict(os.environ):
+                with mock.patch.object(worker, action, side_effect=probe) as handler:
+                    worker.main(args)
+                    handler.assert_called_once()
 
 
 class Setup(unittest.TestCase):
