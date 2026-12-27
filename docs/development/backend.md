@@ -79,6 +79,7 @@
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
 | `task_sync.py`・`task_sync_file.py`・`task_sync_gate.py` | 選んだ大枠のタスクだけを Cloud の入口で PC 間にそろえる（試作）。1回分の同期・YAML の書き換え・入口とのやり取り。[しくみ](../commands/task-sync.md) |
+| `work_job.py` | 仕事を1件 Cloud に任せるときの PC 側（試作）。読める場所の制限、写しへの反映、元の資料の変化の確認、成果の保存。[しくみ](../commands/work-job.md) |
 | `hooks/` | Claude Code のフック |
 
 `tools/parts/` の分け方:
@@ -104,6 +105,7 @@
 | `48_look_ahead.py` | 調べ物を先に進める仕事を「設定 → 自動」とタスク・作業フォルダにつなぐ（決まりは `tools/look_ahead.py`） |
 | `52_loose_ends.py` | 途中の話を拾う仕事を「設定 → 自動」・会話の履歴・`/api/loose-ends`・`tasks.py loose-ends` につなぐ（決まりは `tools/loose_ends.py`） |
 | `54_task_sync.py` | 選んだ大枠だけの同期を、serve の裏の処理・新しいタスクの番号・`tasks.py task-sync` につなぐ |
+| `55_work_job.py` | `tasks.py work-job` の受け付けと表示 |
 | `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |

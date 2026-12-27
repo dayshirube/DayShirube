@@ -56,6 +56,7 @@
   python3 tools/tasks.py offsite [run|maybe]    外へのバックアップ（Git を bundle にして OneDrive などへ写す）の状態 / 今すぐ写す / 期限なら裏で写す
   python3 tools/tasks.py pcsync [init <URL>|now|pull|push]  PC 間の同期（非公開のリモートを介して2台以上で使う）の状態 / つなぐ / 今すぐ取り込んで送る
   python3 tools/tasks.py task-sync [list|now|preview|start|join|leave|end <大枠>]  選んだ大枠のタスクだけを Cloud で PC 間にそろえる（試作。docs/commands/task-sync.md）
+  python3 tools/tasks.py work-job "<頼みたいこと>" [--copy-only|--new-only] | list | show <番号>  仕事を1件 DayShirube Cloud に任せ、資料を直した見本か新しい文書を受け取る（試作。docs/commands/work-job.md）
   python3 tools/tasks.py drawio assets [図]    draw.io の素材庫（diagram-assets/）にある素材の名前 / build <図.drawio>: image=asset:<名前> を埋め込んで確かめる / check <図>: 確かめるだけ / png <図>: 画像にする（見た目の見直し）
   python3 tools/tasks.py doc shot <資料>         資料を資料の画面の見た目で PNG にする（AI が見直す。編集モードが動いているとき。--width・--scale・--out）
   python3 tools/tasks.py doc word <資料.md>      資料の画面の［Word］と同じ Word を同じフォルダに保存する（編集モードが動いているとき。--overwrite で置き換え）
@@ -344,6 +345,8 @@ def main(argv):
             print(offsite.status_text(ROOT, GEN, load_profile(), work_folders()))
     elif cmd == "task-sync":  # tasks shared between one person's PCs (tools/task_sync_gate.py, parts/54_task_sync.py)
         return task_sync_cmd(argv[2:])
+    elif cmd == "work-job":  # work-job "<what to do>" | list | show <id> (tools/work_job.py, parts/55_work_job.py)
+        return work_job_cmd(argv[2:])
     elif cmd == "pcsync":  # pcsync [init <URL>|now|pull|push]: PC 間の同期（tools/pcsync.py・parts/26_pcsync.py）
         return pcsync_cmd(argv[2:])
     elif cmd == "bots":  # bots [run <id>|inbox]: AI の bot（parts/27_bots.py・tools/bots.py）

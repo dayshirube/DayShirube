@@ -1,0 +1,350 @@
+"""One piece of work handed to DayShirube Cloud: this PC reads the documents, applies the edits to copies, and shows the result.
+
+The gateway decides what to look for, what to write, and whether the result is right. This side decides what may be read and
+changed: originals are never written, and a result whose sources changed meanwhile is not shown as finished.
+Used by `tasks.py work-job` (parts/55_work_job.py). How it works: docs/commands/work-job.md.
+"""
+from __future__ import annotations
+
+import difflib
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import secrets
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+PLACES = {"data/daily": "日ごとの計画と記録", "data/docs": "資料", "data/memos": "会議・電話・チャットなどの控え", "minutes": "議事録",
+          "data/projects": "タスク（大枠ごとの YAML）", "data/decisions.yaml": "決めたことの一覧", "data/people.yaml": "関わる人",
+          "data/recurring.yaml": "固定の会議"}
+TEXT = {".md", ".markdown", ".txt", ".yaml", ".yml", ".csv"}
+EDITABLE = {".md", ".markdown", ".txt"}
+MAX_GOAL = 2000
+MAX_ROWS, MAX_LINES, MAX_READ, MAX_ANSWER, MAX_BYTES = 300, 60, 400, 16000, 2_000_000
+MAX_LOOKS = 30       # the gateway stops a search earlier; this ends the loop if it ever does not
+REPAIRS = 1
+MASK = "[REDACTED]"
+OUTCOMES = ("done", "nothing", "handback", "changed", "failed")
+
+
+class Refused(Exception):
+    """These edits cannot be applied. The reason goes back to the gateway once."""
+
+
+def _hide(text: str) -> str:
+    from secrets_vault import redact
+    return redact(text)
+
+
+class Desk:
+    """What the AI may see and touch: text under PLACES, and copies of it. It has no way to write an original."""
+
+    def __init__(self, ws: Path):
+        from bridge_ai_agent import Box
+        self.ws = ws.resolve()
+        self.box = Box(self.ws)
+        self.places = [p for p in PLACES if (self.ws / p).exists()]
+        self.docs: dict[str, str] = {}      # as handed over: the full text
+        self.seen: dict[str, str] = {}      # path -> digest of the file when it was read for the job
+
+    def folders(self) -> str:
+        return "\n".join(f"{p}{'/' if (self.ws / p).is_dir() else ''}（{PLACES[p]}）" for p in self.places)
+
+    # ---- reading ----
+    def _open(self, f: Path) -> bool:
+        """Inside PLACES after links are followed, and not one of the files no AI may read."""
+        real = f.resolve()
+        return (any(real == self.ws / p or (self.ws / p) in real.parents for p in self.places)
+                and not self.box._private(real) and not any(x.startswith(".") for x in real.relative_to(self.ws).parts))
+
+    def _file(self, path: str) -> Path:
+        f = self.ws / str(path or "").strip().lstrip("/")
+        if not self._open(f) or not f.is_file():
+            raise FileNotFoundError(path)
+        return f
+
+    def _name(self, f: Path) -> str:
+        return Path(os.path.normpath(f)).relative_to(self.ws).as_posix()
+
+    def _files(self, path: str) -> list[Path]:
+        path = str(path or "").strip().strip("/").removeprefix("./")
+        roots = [self.ws / path] if path not in ("", ".", "data") else [self.ws / p for p in self.places if not path or path == "." or p.startswith("data/")]
+        found = []
+        for root in roots:
+            if self._open(root):
+                found += [root] if root.is_file() else [f for f in root.rglob("*") if f.is_file() and self._open(f)]
+        return sorted(set(found))
+
+    def _text(self, f: Path) -> str:
+        import doc_text
+        if f.stat().st_size > (doc_text.MAX_BYTES if doc_text.supported(f) else MAX_BYTES):
+            raise ValueError("大きすぎて読めません")
+        if doc_text.supported(f):
+            try:
+                return doc_text.extract(f)
+            except RuntimeError as ex:
+                raise ValueError(str(ex)) from None
+        if f.suffix.lower() not in TEXT:
+            raise ValueError("文字の資料ではありません")
+        with f.open(encoding="utf-8", newline="") as stream:   # keep CRLF, so that a copy differs only where it was edited
+            return stream.read()
+
+    def list(self, path: str = "", pattern: str = "") -> str:
+        names = [self._name(f) for f in self._files(path)]
+        path = str(path or "").strip().strip("/").removeprefix("./")
+        path = "" if path == "." else path
+        if pattern:
+            hits = [n for n in names if any(fnmatch.fnmatch(n, x) for x in (pattern, f"{path}/{pattern}")) or fnmatch.fnmatch(n.rsplit("/", 1)[-1], pattern)]
+        elif not path:
+            return self.folders()
+        else:   # one level, as a folder listing is
+            cut = len(path) + 1
+            hits = list(dict.fromkeys(n[:cut] + n[cut:].split("/")[0] + "/" if "/" in n[cut:] else n for n in names))
+        more = f"\n（ほかに {len(hits) - MAX_ROWS} 件）" if len(hits) > MAX_ROWS else ""
+        return ("\n".join(hits[:MAX_ROWS]) or "ありません") + more
+
+    def grep(self, pattern: str, path: str = "", glob: str = "") -> str:
+        try:
+            seek = re.compile(pattern)
+        except re.error as ex:
+            return f"正規表現の誤り: {ex}"
+        hits, more = [], 0
+        for f in self._files(path):
+            name = self._name(f)
+            if f.suffix.lower() not in TEXT or (glob and not (fnmatch.fnmatch(name, glob) or fnmatch.fnmatch(f.name, glob))):
+                continue
+            try:
+                lines = self._text(f).splitlines()
+            except (OSError, ValueError):
+                continue
+            for i, line in enumerate(lines, 1):
+                if seek.search(line[:2000]):
+                    if len(hits) < MAX_LINES:
+                        hits.append(f"{name}:{i}:{line[:200]}")
+                    else:
+                        more += 1
+        return ("\n".join(hits) or "ありません") + (f"\n（ほかに {more} 行。言葉を絞ってください）" if more else "")
+
+    def read(self, path: str, offset: int = 1, limit: int = MAX_READ) -> str:
+        lines = self._text(self._file(path)).splitlines()
+        start = max(1, int(offset or 1))
+        part = lines[start - 1:start - 1 + min(max(1, int(limit or MAX_READ)), MAX_READ)]
+        rest = len(lines) - (start - 1 + len(part))
+        return "\n".join(f"{i}\t{x[:2000]}" for i, x in enumerate(part, start)) + (f"\n（あと {rest} 行）" if rest > 0 else "")
+
+    def call(self, name: str, arguments: str) -> str:
+        """Answer one request of the search. A mistake in it becomes the answer, never an exception."""
+        try:
+            args = json.loads(arguments or "{}")
+            if name not in ("list", "grep", "read") or not isinstance(args, dict):
+                return "その道具はありません"
+            out = getattr(self, name)(**args)
+        except FileNotFoundError:
+            return "ありません（または読めない場所です）"
+        except (OSError, TypeError, ValueError) as ex:
+            return f"読めません: {type(ex).__name__ if isinstance(ex, (OSError, TypeError)) else ex}"
+        out = _hide(out)
+        return out if len(out) <= MAX_ANSWER else out[:MAX_ANSWER] + "\n（長いので、ここまで。範囲を絞ってください）"
+
+    # ---- handing over ----
+    def take(self, files: list, edit: list) -> tuple[list[dict], list[str], list[str]]:
+        """(documents, those whose copy may be edited, names that could not be used)."""
+        docs, unusable, names = [], [], {}
+        for path in dict.fromkeys(str(p) for p in [*files, *edit]):
+            try:
+                f = self._file(path)
+                digest = self._digest(f)
+                text = self._text(f)
+            except (OSError, ValueError):
+                unusable.append(path)
+                continue
+            name = names[path] = self._name(f)
+            if name not in self.docs:
+                self.docs[name], self.seen[name] = text, digest
+                docs.append({"id": name, "title": f.name, "text": _hide(text)})
+        editable = list(dict.fromkeys(n for n in (names.get(str(p)) for p in edit) if n and Path(n).suffix.lower() in EDITABLE))
+        return docs, editable, unusable
+
+    @staticmethod
+    def _digest(f: Path) -> str:
+        return hashlib.sha256(f.read_bytes()).hexdigest()
+
+    def moved(self) -> list[str]:
+        """Documents that are no longer what the result was made from."""
+        out = []
+        for name, digest in self.seen.items():
+            try:
+                same = self._digest(self._file(name)) == digest
+            except OSError:
+                same = False
+            if not same:
+                out.append(name)
+        return out
+
+    # ---- the result ----
+    def apply(self, made: dict, editable: list[str], may_create: bool) -> dict:
+        edits, draft = made["edits"], made["draft"].strip()
+        if not edits and not draft:
+            raise Refused("成果が空です。")
+        if draft and not may_create:
+            raise Refused("新しい文書を作ることは許されていません。")
+        if MASK in draft or any(MASK in e["after"] for e in edits):
+            raise Refused(f"{MASK} は伏せた値の印です。成果に入れず、その値が無いと進めないなら本人に返してください。")
+        copies: dict[str, str] = {}
+        for e in edits:
+            if e["id"] not in editable:
+                raise Refused(f"資料 {e['id']} を直すことは許されていません。")
+            text = copies.get(e["id"], self.docs[e["id"]])
+            before, after = e["before"], e["after"]
+            if "\r\n" in text:   # models write plain line ends
+                before, after = (re.sub(r"\r?\n", "\r\n", x) for x in (before, after))
+            found = text.count(before) if before else 0
+            if found != 1:
+                raise Refused(f"before が {found} か所に一致しました。1か所だけに当てはまる原文を写してください: {before[:80]}")
+            copies[e["id"]] = text.replace(before, after)
+        copies = {k: v for k, v in copies.items() if v != self.docs[k]}
+        if edits and not copies:
+            raise Refused("直した結果が元と同じです。")
+        return {"copies": copies, "draft": draft}
+
+    def changes(self, name: str, new: str) -> str:
+        diff = difflib.unified_diff(self.docs[name].splitlines(), new.splitlines(), lineterm="", n=0)
+        return "\n".join(x for i, x in enumerate(diff) if i > 1 and not x.startswith("@@"))
+
+    def show(self, result: dict) -> str:
+        """The result as the check sees it: of a corrected copy, only the lines that changed."""
+        parts = [f"## 直した資料 {k}（{k.rsplit('/', 1)[-1]}）\n変わった行（- が元、+ が直した後）:\n{self.changes(k, v)}" for k, v in result["copies"].items()]
+        if result["draft"]:
+            parts.append("## 新しい文書\n" + result["draft"])
+        return _hide("\n\n".join(parts))
+
+
+def run(desk: Desk, job: dict, ask, tell=lambda stage: None) -> dict:
+    """Search, make, check. `ask(stage, given)` is one call to the gateway."""
+    tell("find")
+    items: list[dict] = []
+    for _ in range(MAX_LOOKS):
+        answer = ask("find", items)
+        if "found" in answer:
+            break
+        items += answer["output"] + [{"type": "function_call_output", "call_id": c["call_id"], "output": desk.call(c["name"], c["arguments"])}
+                                     for c in answer["output"] if c["type"] == "function_call"]
+    else:
+        return {"outcome": "failed", "message": "資料を探し終えられませんでした", "result": None}
+    found = answer["found"]
+    docs, editable, unusable = desk.take(found["files"], found["edit"] if job["may_edit"] else [])
+    base = {"sources": list(desk.docs), "missing": found["missing"], "unusable": unusable}
+    if not docs:
+        return {**base, "outcome": "handback", "message": found["missing"] or "使える資料が見つかりませんでした", "result": None}
+    given = {"documents": docs, "may_edit": editable}
+
+    def end(outcome, message="", result=None):
+        if outcome in ("done", "nothing") and (moved := desk.moved()):
+            return {**base, "outcome": "changed", "message": "作業中に資料が変わりました: " + "、".join(moved), "result": None}
+        return {**base, "outcome": outcome, "message": message, "result": result}
+
+    previous, note, left = None, "", REPAIRS
+    while True:
+        tell("make")
+        made = ask("make", {**given, "previous": previous, "note": note})["made"]
+        if made["outcome"] != "work":
+            return end(made["outcome"], made["message"])
+        result = None
+        try:
+            result = desk.apply(made, editable, job["may_create"])
+        except Refused as ex:
+            note = str(ex)
+        if result:
+            tell("check")
+            checked = ask("check", {**given, "result": desk.show(result)})
+            if checked["verdict"] == "pass":
+                return end("done", result=result)
+            note = checked["note"]
+            if checked["verdict"] != "repair":
+                return end("handback", note, result)
+        if left <= 0:
+            return end("handback", note, result)
+        left -= 1
+        previous = {"edits": made["edits"], "draft": made["draft"]}
+
+
+def over_cloud(conf: dict, job: dict, spent: dict):
+    """Ask the gateway one stage of this job. A passing failure is tried once more."""
+    import cloud_link
+    turn = str(uuid.uuid4())
+
+    def ask(stage, given):
+        for wait in (3, None):
+            try:
+                answer = cloud_link.ask_ai(conf, "work_step", given, timeout=200, turn=turn, stage=stage, job=job)
+                spent.update(cost_microusd=answer["turn"]["cost_microusd"], steps=answer["turn"]["steps"])
+                return answer
+            except cloud_link.Unavailable:
+                if wait is None:
+                    raise
+                time.sleep(wait)
+    return ask
+
+
+# ---- records of finished jobs ----
+def home(ws: Path) -> Path:
+    return ws / ".bridge" / "work-jobs"
+
+
+def _write(f: Path, text: str) -> None:
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with f.open("w", encoding="utf-8", newline="") as stream:
+        stream.write(text)
+
+
+def start(ws: Path, goal: str, conf: dict, *, may_edit=True, may_create=True, now: datetime | None = None, tell=lambda stage: None) -> dict:
+    """Do one job and keep its result next to, never over, the originals. Returns the record."""
+    import cloud_link
+    goal = goal.strip()
+    if not goal or len(goal) > MAX_GOAL:
+        raise ValueError(f"依頼は1〜{MAX_GOAL}文字で書いてください")
+    if _hide(goal) != goal:
+        raise ValueError("依頼にパスワードやトークンらしい文字があります。除いてから頼んでください")
+    now = now or datetime.now()
+    desk = Desk(ws)
+    if not desk.places:
+        raise ValueError("探せる資料がありません")
+    job = {"goal": goal, "today": f"{now:%Y-%m-%d}（{'月火水木金土日'[now.weekday()]}）", "folders": desk.folders(), "may_edit": may_edit, "may_create": may_create}
+    record = {"id": f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(2)}", "goal": goal, "at": now.isoformat(timespec="seconds"), "state": "running"}
+    folder = home(ws) / record["id"]
+    spent: dict = {}
+
+    def keep(**fields):
+        record.update(fields, **spent)
+        _write(folder / "job.json", json.dumps(record, ensure_ascii=False, indent=1))
+    keep()
+    try:
+        end = run(desk, job, over_cloud(conf, job, spent), tell)
+    except cloud_link.JobTooLong as ex:
+        end = {"outcome": "handback", "message": str(ex), "result": None, "sources": list(desk.docs)}
+    except BaseException as ex:
+        stopped = isinstance(ex, KeyboardInterrupt)
+        keep(state="failed", message="途中で止めました" if stopped else str(ex) if isinstance(ex, RuntimeError) else type(ex).__name__)
+        raise
+    result = end.pop("result") or {"copies": {}, "draft": ""}
+    for name, text in result["copies"].items():
+        _write(folder / "copies" / name, text)
+    if result["draft"]:
+        _write(folder / "draft.md", result["draft"] + "\n")
+    keep(state=end.pop("outcome"), **end, draft=bool(result["draft"]), changes={k: desk.changes(k, v) for k, v in result["copies"].items()},
+         versions={k: desk.seen[k] for k in result["copies"]})
+    return record
+
+
+def records(ws: Path) -> list[dict]:
+    out = []
+    for f in sorted(home(ws).glob("*/job.json"), reverse=True):
+        try:
+            out.append(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    return out

@@ -87,6 +87,10 @@ class Unsupported(RuntimeError):
     """入口がまだその操作を知らない（古い版の入口）。"""
 
 
+class JobTooLong(RuntimeError):
+    """One handed-over job (tools/work_job.py) would cost more than a single job may."""
+
+
 def ask_ai(conf: dict, operation: str, prompt: str, *, request_id: str | None = None, timeout: float | None = None, **fields) -> dict:
     body = {"operation": operation, "input": prompt, **fields}
     request_id = str(uuid.UUID(str(request_id))) if request_id else str(uuid.uuid4())
@@ -104,6 +108,10 @@ def ask_ai(conf: dict, operation: str, prompt: str, *, request_id: str | None = 
             reason = detail.get("error") if isinstance(detail, dict) else None
             if exc.code == 403 and reason == "trial_consent_required":
                 raise RuntimeError("無料試用にはデータ送信への同意が必要です。設定の「プランと利用状況」（PC 接続版スマホは「設定 → アカウント → AI のデータ送信」）からご確認ください。") from None
+            if exc.code == 403 and reason == "paid_plan_required":
+                raise RuntimeError("仕事を任せる機能は、AI 付きの有料プランで使えます。設定の「アカウント」でプランを確認できます。") from None
+            if exc.code == 429 and reason == "job_too_long":
+                raise JobTooLong("資料が長く、1件で使える量を超えるため止めました。範囲を絞って頼み直してください。") from None
             if exc.code == 429 and reason == "trial_expired":
                 raise RuntimeError("DayShirube AIの試用期間が終了しました。") from None
             if exc.code == 429 and reason == "quota_exceeded":

@@ -103,7 +103,8 @@ TOOLS = [
 WEB = {"type": "web_search"}
 
 TASKS_DENY = {"serve", "setup", "pcsync", "offsite", "release", "pack", "ext", "harness", "bots", "update", "secrets", "secret",
-              "vault", "account", "cloud", "google-calendar", "autostart", "uninstall", "restore", "reset"}
+              "vault", "account", "cloud", "google-calendar", "autostart", "uninstall", "restore", "reset",
+              "work-job"}
 READ_DENY_DIRS = {".git", ".bridge", "node_modules", "__pycache__"}
 # データを変えない tasks.py のサブコマンド（確認モードでも聞かずに動かす）
 TASKS_READ = {"summary", "children", "check", "chat-activity", "drift", "retro", "capacity", "report", "habits", "search", "where", "scan",
