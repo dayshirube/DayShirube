@@ -9,6 +9,10 @@ import time
 import session_brief
 
 PROMPTS = {
+    "secretary": (
+        "完了後、同じAIが依頼と結果の抜粋から次の指示を考えます。必要な場合だけ、この会話に下書き・点検・比較・手順整理のいずれかを1回依頼します。",
+        "After completion, the same AI considers excerpts of the request and result. Only if useful, it asks once in this conversation for a draft, check, comparison or plan.",
+    ),
     "check": (
         "直前の依頼と結果を照合し、満たした条件、抜け、まだ確認できていないことを根拠付きで短く整理してください。",
         "Check the last result against the request. Briefly list what was met, what was missed and what remains unverified, with evidence.",
@@ -26,6 +30,8 @@ LIMIT = (
 
 def prompt(kind, language):
     i = int(language == "en")
+    if kind == "secretary":
+        return PROMPTS[kind][i]
     return PROMPTS[kind][i] + (" " if i else "") + LIMIT[i]
 
 
@@ -38,6 +44,7 @@ class Grant:
     task: str | None
     kind: str
     message: str
+    language: str = "ja"
 
     def matches(self, job):
         return (job.get("session"), job.get("native"), job.get("cwd"), job.get("agent")) == (
@@ -77,10 +84,34 @@ def stop_reason(row, sources):
     return None
 
 
+def current(host, jid, job, grant):
+    """Caller holds the chat lock. Recheck after any external wait."""
+    if (job.get("follow_grant") is not grant or not grant.matches(job)
+            or host.CHAT_JOBS.get(jid) is not job or not job["done"] or job.get("stopped")
+            or job.get("blocked") or getattr(job.get("approvals"), "pending", None)
+            or job.get("replay_since") or not host.builtin_active("ai-sessions")
+            or grant.native in host.HARNESS_PENDING
+            or host._chat_thread_id(grant.session) != grant.session
+            or host._chat_active_native(grant.session) != grant.native
+            or host._chat_agent_of(grant.native) != grant.agent
+            or host._chat_cwd(None, grant.native) != Path(grant.cwd).resolve()
+            or any(r.get("session") == grant.session and r is not job and not r["done"]
+                   for r in host.CHAT_JOBS.values())):
+        return False
+    with host._session_review_db() as db:
+        if not pending(db, jid, grant):
+            return False
+    return True
+
+
 def dispatch(host, jid, job, grant):
     """Only the completion hook can consume a grant. Never retry an ambiguous launch."""
     import autonomy
     reason = "changed"
+    with host._CHAT_LOCK:
+        if job.get("follow_grant") is not grant or job.get("follow_dispatching"):
+            return
+        job["follow_dispatching"] = True
     try:
         for _ in range(300):
             if not job.get("saving"):
@@ -97,41 +128,50 @@ def dispatch(host, jid, job, grant):
         reason = stop_reason(row, source)
         if reason:
             return
+        message, plan = grant.message, None
+        if grant.kind == "secretary":
+            import session_instruction
+            reason = "changed"
+            with host._CHAT_LOCK:
+                if not current(host, jid, job, grant):
+                    return
+                job["follow_thinking"] = True
+            reason = "planning"
+            plan = session_instruction.choose(grant.agent, row, grant.language)
+            if plan is None:
+                reason = "enough"
+                return
+            rules = session_brief.candidates(source, row, plan.message)
+            if session_brief.conflict(rules, [plan.message], proposed=True):
+                reason = "scope"
+                return
+            message = plan.message + (" " + LIMIT[1] if grant.language == "en" else LIMIT[0])
         reason = "billing"
         if not autonomy.subscription_cli(grant.agent):
             return
         reason = "changed"
         with host._CHAT_LOCK:
-            if (job.get("follow_grant") is not grant or not grant.matches(job)
-                    or host.CHAT_JOBS.get(jid) is not job or not job["done"] or job.get("stopped")
-                    or job.get("blocked") or getattr(job.get("approvals"), "pending", None)
-                    or job.get("replay_since") or not host.builtin_active("ai-sessions")
-                    or grant.native in host.HARNESS_PENDING
-                    or host._chat_thread_id(grant.session) != grant.session
-                    or host._chat_active_native(grant.session) != grant.native
-                    or host._chat_agent_of(grant.native) != grant.agent
-                    or host._chat_cwd(None, grant.native) != Path(grant.cwd).resolve()
-                    or any(r.get("session") == grant.session and r is not job and not r["done"]
-                           for r in host.CHAT_JOBS.values())):
+            if not current(host, jid, job, grant):
                 return
-            with host._session_review_db() as db:
-                if not pending(db, jid, grant):
-                    return
             if session_brief.sources(host.DATA, host.work_folders) != source:
                 reason = "scope"
                 return
             job.pop("follow_grant")
             job["follow_hold"] = "start"
             # Reply-only disables tools, external integrations, skill selection and provider handoffs.
-            child = host.chat_start(grant.message, grant.session, row["model"], "reply", ask=False,
+            child = host.chat_start(message, grant.session, row["model"], "reply", ask=False,
                                     active_session=grant.native, effort=row["effort"])
             host.CHAT_JOBS[child]["follow_origin"] = jid
+            if plan:
+                host.CHAT_JOBS[child]["follow_reason"] = plan.reason
             job.pop("follow_hold")
     except Exception:
         # Keep credentials and process output out of the overview.
-        reason = "start"
+        reason = "planning" if reason == "planning" else "start"
     finally:
         with host._CHAT_LOCK:
+            job.pop("follow_thinking", None)
+            job.pop("follow_dispatching", None)
             if job.get("follow_grant") is grant:
                 job.pop("follow_grant")
                 job["follow_hold"] = reason or "start"

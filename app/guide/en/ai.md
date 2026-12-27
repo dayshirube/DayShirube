@@ -161,7 +161,11 @@ A **Suggested follow-up** appears below a reply awaiting review. It takes questi
 
 In **Secretary’s overview → All**, choose **Check for gaps** or **Prepare the next step** for a running Claude Code or Codex conversation. After you confirm the destination and wording, DayShirube sends that message once when the current job finishes. It uses your subscription allowance for a text reply based on the conversation. It cannot edit files or approve actions.
 
-![Two follow-up options for a sample Japanese conversation](images/session-follow.png)
+With **Let the secretary decide**, the same AI reads excerpts of the request and result after completion. It can request a draft, a check, a comparison or a plan. For example, after summarizing meeting notes it might request an invitation draft. It sends at most one instruction in the same conversation without another confirmation. The reply shows the instruction and why it was chosen.
+
+This uses your subscription allowance once for the decision and at most once for the reply. Canceling during the decision prevents the follow-up. The decision already in progress still uses your allowance.
+
+![Follow-up options for a sample Japanese conversation](images/session-follow.png)
 
 You can cancel before the message is sent. DayShirube skips the follow-up if it detects a failure, a pending decision or a possible conflict, or cannot verify a subscription. Restarting the server clears scheduled follow-ups.
 

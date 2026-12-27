@@ -188,9 +188,10 @@ function sessionReviewDesk(desk, patch, agentName) {
     const earlier = item.earlier ? `<span class="sq-earlier">${esc(tr("同じ会話の以前の返事 {count}件はまとめました", { count: item.earlier }))}</span>` : "";
     return `<div class="sq-meta">${kind}${info.map(esc).join(" · ")}${earlier}</div><h3 data-sq-title tabindex="-1">${esc(title)}</h3>
       <p class="sq-todo${failed ? " ng" : ask ? " ask" : ""}">${esc(tr(todo))}</p>
-      ${brief.warningHtml(summary?.conflict)}${sessionFollow.notice(summary?.follow)}
+      ${brief.warningHtml(summary?.conflict)}${summary ? sessionFollow.controls(summary, null) : ""}
       <div class="sq-context"><section>${purpose ? `<h4>${tr("最初の依頼")}</h4><div class="sq-purpose">${esc(item.purpose)}</div>` : ""}
-      <h4>${tr(purpose ? "今回頼んだこと" : "頼んだこと")}</h4><div class="sq-request">${requestHtml(item.request)}</div></section>
+      ${item.work?.follow_reason ? `<h4>${tr("秘書が選んだ理由")}</h4><div class="sq-purpose">${esc(item.work.follow_reason)}</div>` : ""}
+      <h4>${tr(item.work?.follow_reason ? "秘書からの依頼" : purpose ? "今回頼んだこと" : "頼んだこと")}</h4><div class="sq-request">${requestHtml(item.request)}</div></section>
       <section><h4>${tr(item.outcome === "failed" ? "実行時のエラー" : item.outcome === "interrupted" ? "停止した作業" : "届いた結果")}</h4>
       <div class="sq-body">${result.html}</div>${workHtml(item.work, item.cwd)}${question}${quickHtml}
       ${canReply ? sessionFollow.suggestion(item, summary, result) : ""}${reply}</section></div>

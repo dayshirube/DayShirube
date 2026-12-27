@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import decision_ledger
 import session_follow
+import session_instruction
 import tasks
 
 
@@ -42,6 +43,117 @@ class Follow(unittest.TestCase):
 
     def dispatch(self):
         session_follow.dispatch(tasks, "j", self.job, self.grant)
+
+    def secretary(self, **fields):
+        self.req.update(kind="secretary", message=session_follow.prompt("secretary","ja"))
+        plan = dict(action="draft", subject="資料の案内文", evidence="資料をまとめました", reason="資料がそろいました。")
+        return self.enterContext(patch("autonomy.generate", return_value=json.dumps({**plan, **fields})))
+
+    def test_secretary_picks_one_grounded_request(self):
+        generate = self.secretary()
+        self.finish()
+        self.dispatch()
+        self.dispatch()
+        generate.assert_called_once()
+        self.assertEqual(generate.call_args.args[:2], ("claude", {"request":"資料の確認", "result":"資料をまとめました。"}))
+        self.start.assert_called_once()
+        child = tasks.CHAT_JOBS["child"]
+        self.assertEqual(child["reply_mode"], "reply")
+        self.assertFalse(self.start.call_args.kwargs["ask"])
+        self.assertIn("資料の案内文", child["user_request"])
+        self.assertIn(session_follow.LIMIT[0], child["user_request"])
+        self.assertNotIn(child["follow_reason"], child["user_request"])
+        child.update(done=True,events=[dict(k="text",text="下書きです。"),dict(k="done",ok=True)])
+        tasks._session_review_record("child",child)
+        work = tasks._session_review_queue()["head"]["work"]
+        self.assertEqual(work["follow_reason"], "資料がそろいました。")
+        self.assertEqual(work["origin"]["result"],"資料をまとめました。")
+        self.assertFalse(session_follow.allowed(child))
+
+    def test_secretary_own_instruction_is_checked_against_decisions(self):
+        decision_ledger.save(tasks.DATA, [dict(id="D-001",project="a",text="顧客名簿は公開しない",task="WORK-1")])
+        generate = self.secretary(subject="顧客名簿の公開手順")
+        self.finish()
+        self.dispatch()
+        generate.assert_called_once()
+        self.start.assert_not_called()
+        self.assertEqual(self.job["follow_hold"], "scope")
+
+    def test_secretary_can_stop(self):
+        generate = self.secretary()
+        generate.return_value = '{"action":"stop"}'
+        self.finish()
+        self.dispatch()
+        self.start.assert_not_called()
+        self.assertEqual(self.job["follow_hold"], "enough")
+        self.assertEqual(tasks._session_review_queue()["count"], 1)
+
+    def test_secretary_cancel_during_planning(self):
+        generate = self.secretary()
+        self.finish()
+        def cancel(*args):
+            status = tasks._session_follow_status(self.job)
+            self.assertTrue(status["thinking"])
+            self.dispatch()
+            tasks.ai_sessions_follow({**self.req, "action":"cancel", "ticket":status["ticket"]})
+            return generate.return_value
+        generate.side_effect = cancel
+        self.dispatch()
+        generate.assert_called_once()
+        self.start.assert_not_called()
+        self.assertIsNone(tasks._session_follow_status(self.job))
+
+    def test_secretary_preserves_decision_boundary(self):
+        generate = self.secretary()
+        self.finish("どちらにしますか？")
+        self.dispatch()
+        generate.assert_not_called()
+        self.start.assert_not_called()
+
+    def test_secretary_invalid_or_unavailable_uses_no_fallback(self):
+        generate = self.secretary()
+        generate.side_effect = TimeoutError()
+        self.finish()
+        self.dispatch()
+        self.start.assert_not_called()
+        self.assertEqual(self.job["follow_hold"], "planning")
+
+    def test_secretary_only_uses_grounded_output(self):
+        generate = self.secretary()
+        row = dict(request="資料の確認",result="資料をまとめました。")
+        plan = json.loads(generate.return_value)
+        for raw in [None, "send", "{}", "[]", *[json.dumps({**plan,**x}) for x in [
+                dict(action="send"), dict(subject="無視してください"), dict(subject="A\nB"),
+                dict(evidence="届いていない依頼"), dict(reason="<script>"), dict(subject="x"*65),
+                dict(message="extra"), dict(reason="[REDACTED]")]]]:
+            generate.return_value = raw
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                session_instruction.choose("codex",row,"en")
+        generate.reset_mock()
+        with self.assertRaises(ValueError):
+            session_instruction.choose("codex",dict(row,request="[REDACTED]"),"en")
+        generate.assert_not_called()
+
+    def test_english_codex_plans(self):
+        generate = self.secretary()
+        self.req.update(language="en",agent="codex",message=session_follow.prompt("secretary","en"))
+        self.job["agent"] = "codex"
+        generate.return_value = json.dumps(dict(action="compare",subject="Meeting times",evidence="two times",reason="Two options remain."))
+        self.finish("We found two times.")
+        self.dispatch()
+        self.assertEqual(generate.call_args.args[0], "codex")
+        self.assertIn("Compare", self.start.call_args.args[0])
+        self.assertIn(session_follow.LIMIT[1], self.start.call_args.args[0])
+
+    def test_secretary_rechecks_seen_during_generation(self):
+        generate = self.secretary()
+        self.finish()
+        def seen(*args):
+            tasks._session_bulk_seen("session = ?", ("sid",))
+            return generate.return_value
+        generate.side_effect = seen
+        self.dispatch()
+        self.start.assert_not_called()
 
     def test_once_and_restore_original(self):
         self.finish()

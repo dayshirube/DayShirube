@@ -47,13 +47,14 @@ def extract(text):
     return lines, ask, optional
 
 
-def _polarity(s):
+def _polarity(s, *, proposed=False):
     signs = set()
     for key, action in _ACTIONS.items():
         for m in re.finditer(action, s, re.I):
             neg = (s[:m.start()].endswith("非") or re.match(_NEG, s[m.end():])
                    or re.search(r"\b(?:not|never|don't|no)\s+$", s[:m.start()], re.I))
-            if neg or re.match(r"(?:します|した|しました|する|して|済|にした|にしました|する予定|$)", s[m.end():]) or m[0].isascii():
+            # Proposed follow-ups name actions as nouns (公開手順). Reports need a verb.
+            if proposed or neg or re.match(r"(?:します|した|しました|する|して|済|にした|にしました|する予定|$)", s[m.end():]) or m[0].isascii():
                 signs.add((key, bool(neg)))
     for i, (a, b) in enumerate(_PAIRS):
         if re.search(b, s) and not re.search(f"(?:{b}){_NEG}", s):
@@ -63,11 +64,11 @@ def _polarity(s):
     return signs
 
 
-def conflict(rows, lines):
+def conflict(rows, lines, *, proposed=False):
     for line in lines:
         if re.search(r"[?？]|検討中|仮定|例えば|場合は|予定はな|という案|提案です", line):
             continue
-        now = _polarity(line)
+        now = _polarity(line, proposed=proposed)
         if not now:
             continue
         subject = {w for w in ledger.words(line) if w not in _STOP and not re.search("[ぁ-ゟ]", w)}

@@ -1,8 +1,15 @@
-/* Drafts never submit. Only the fixed prompt shown in the reservation dialog can run later. */
+/* Drafts never submit. Automatic requests require a separate, single-use reservation. */
 (() => {
   "use strict";
   const {t: tr, esc} = DSUI;
   for (const [key, en] of Object.entries({
+    "次の指示を秘書に任せる":"Let the secretary decide",
+    "秘書が次の指示を検討中":"Considering the next instruction",
+    "秘書が選んだ理由":"Why the secretary chose this",
+    "秘書からの依頼":"Request from the secretary",
+    "追加の依頼は不要と判断しました":"The secretary found no need for another request",
+    "指示を作れませんでした。元の報告を確認してください":"Could not prepare an instruction. Review the original result.",
+    "定額プランの利用枠を判断に1回、返信に最大1回使います。指示文は再確認なしで送り、変更や承認は行いません。":"Uses your plan once to decide and at most once to reply. The instruction is sent without another confirmation. No changes or approvals.",
     "次の依頼案":"Suggested follow-up",
     "返信欄に入れる":"Insert into reply",
     "完了後に一度だけ":"Once after completion",
@@ -34,8 +41,8 @@
     if (typeof UI_MESSAGES_EN !== "undefined") UI_MESSAGES_EN[key] ??= en;
   }
 
-  const names = {check:"抜けを点検", prepare:"次の仕事を準備"};
-  const held = {billing:"定額ログインを確認できません", changed:"会話やタスクが変わりました",
+  const names = {check:"抜けを点検", prepare:"次の仕事を準備", secretary:"次の指示を秘書に任せる"};
+  const held = {planning:"指示を作れませんでした。元の報告を確認してください", billing:"定額ログインを確認できません", changed:"会話やタスクが変わりました",
     scope:"決定や対象を確認してください", start:"追加の依頼を開始できませんでした"};
   function draft(item, brief, result) {
     const count = item.work?.tests?.filter(t => !t.ok).length;
@@ -62,17 +69,18 @@
   }
   function notice(f) {
     if (!f?.hold) return "";
+    if (f.hold === "enough") return `<p>${tr("追加の依頼は不要と判断しました")}</p>`;
     return `<p class="sf-hold">${tr("追加依頼を見送りました")} · ${tr(held[f.hold] || "元の報告を確認してください")}</p>`;
   }
   function controls(r, data) {
     const f = r.follow;
     if (f?.hold) return notice(f);
     if (f?.child && r.live) return `<small>${tr("追加の返事を作成中")}</small>`;
-    if (f?.ticket) return `<div class="sf-actions"><b>${tr("予約済み")} · ${tr(names[f.kind])}</b>
+    if (f?.ticket) return `<div class="sf-actions"><b>${f.thinking ? tr("秘書が次の指示を検討中") : tr("予約済み") + " · " + tr(names[f.kind])}</b>
       <button type="button" class="btn sm" data-sf="cancel" data-job="${esc(r.job)}" data-ticket="${esc(f.ticket)}">${tr("予約を取り消す")}</button></div>`;
     if (!data?.prompts || !r.live || !r.can_follow || r.conflict || r.state !== "running" || data.unavailable) return "";
     return `<div class="sf-actions"><span>${tr("完了後に一度だけ")}</span>
-      ${Object.entries(names).map(([k,label]) => `<button type="button" class="btn sm" data-sf="${k}" data-job="${esc(r.job)}">${tr(label)}</button>`).join("")}</div>`;
+      ${Object.entries(names).filter(([k]) => data.prompts.ja?.[k]).map(([k,label]) => `<button type="button" class="btn sm" data-sf="${k}" data-job="${esc(r.job)}">${tr(label)}</button>`).join("")}</div>`;
   }
   async function schedule(b, desk, data, agentName, paint) {
     const kind = b.dataset.sf, job = b.dataset.job, cancel = kind === "cancel";
@@ -83,7 +91,9 @@
     const message = data?.prompts?.[language]?.[kind];
     const title = desk.sessions.get(session)?.title || r.title || tr("名前のない会話");
     if (!cancel && (!message || !await DSUI.confirm(tr(names[kind]), {
-      body:[agentName(agent) + " · " + title, message, tr("完了後に同じAIへ1回だけ送ります。定額プランの利用枠を使い、返事だけを作成します。"),
+      body:[agentName(agent) + " · " + title, message,
+        kind === "secretary" ? tr("定額プランの利用枠を判断に1回、返信に最大1回使います。指示文は再確認なしで送り、変更や承認は行いません。")
+          : tr("完了後に同じAIへ1回だけ送ります。定額プランの利用枠を使い、返事だけを作成します。"),
         tr("失敗・判断待ち・決定との食い違いがあるときは中止します。")].join("\n"), ok:tr("予約する")}))) return;
     b.disabled = true;
     try {
@@ -96,5 +106,5 @@
       DSUI.toast(ex.message || tr("予約できませんでした。状況を確認してください。"), {kind:"warn"});
     } finally { b.disabled = false; }
   }
-  window.sessionFollow = {suggestion, insert, controls, schedule, notice};
+  window.sessionFollow = {suggestion, insert, controls, schedule};
 })();

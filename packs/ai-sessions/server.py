@@ -75,6 +75,8 @@ def _session_review_record(jid, job):
             if prior and prior["place"] is not None:
                 work = {**json.loads(prior["work"] or '{"files":[],"file_count":0}'),
                         "origin": {"request": prior["request"], "result": prior["result"]}}
+            if job.get("follow_reason"):
+                work = {**(work or {"files": [], "file_count": 0}), "follow_reason": job["follow_reason"]}
         closed = sid and db.execute("SELECT closed FROM closed_sessions WHERE session = ?", (sid,)).fetchone()
         if closed:
             # 終わりにする前から動いていた仕事の返事は判断待ちに出さない。
@@ -216,7 +218,7 @@ def _session_queue_dispatch():
 
 
 def ai_sessions_follow(req):
-    """Allow exactly one fixed, tool-free instruction on a specific live job."""
+    """Allow one fixed or secretary-selected tool-free instruction on a specific live job."""
     import session_follow
     jid = req.get("job")
     with _CHAT_LOCK:
@@ -230,25 +232,26 @@ def ai_sessions_follow(req):
             job.pop("follow_grant")
             return {"follow": None}
         kind = req.get("kind")
-        if (req.get("action") != "arm" or req.get("consent") is not True or kind not in ("prepare", "check")
+        if (req.get("action") != "arm" or req.get("consent") is not True or kind not in ("prepare", "check", "secretary")
                 or job.get("follow_grant") or not session_follow.allowed(job)
                 or chat_activity.phase(job["events"])[0] == "approval"):
             raise ValueError("この仕事には予約できません。最新の状況を確認してください。")
-        message = session_follow.prompt(kind, req.get("language"))
+        language = "en" if req.get("language") == "en" else "ja"
+        message = session_follow.prompt(kind, language)
         if message != req.get("message"):
             raise ValueError("依頼文が変わりました。もう一度内容を確認してください。")
         with _session_review_db() as db:
             link = db.execute("SELECT task FROM session_tasks WHERE session = ?", (job["session"],)).fetchone()
         job["follow_ticket"] = str(time.monotonic_ns())
         job["follow_grant"] = session_follow.Grant(job["session"], job["native"], job["cwd"], job["agent"],
-                                                   link[0] if link else None, kind, message)
+                                                   link[0] if link else None, kind, message, language)
         return {"follow": _session_follow_status(job)}
 
 
 def _session_follow_status(job):
     grant = job.get("follow_grant")
     if grant:
-        return {"ticket": job["follow_ticket"], "kind": grant.kind}
+        return {"ticket": job["follow_ticket"], "kind": grant.kind, "thinking": bool(job.get("follow_thinking"))}
     if job.get("follow_hold"):
         return {"hold": job["follow_hold"]}
     if job.get("follow_origin"):

@@ -66,7 +66,7 @@
       if (!rows.length && !data.unavailable) { patch("[data-sb]", ""); return; }
       const focus = rows.filter(r => {
         const note = notes.get(key(r));
-        return r.follow?.hold || r.conflict || note?.rule || ["required","unclear"].includes(note?.need) || ["approval","failed","stalled"].includes(r.state)
+        return (r.follow?.hold && r.follow.hold !== "enough") || r.conflict || note?.rule || ["required","unclear"].includes(note?.need) || ["approval","failed","stalled"].includes(r.state)
           || (r.state === "question" && note?.need !== "optional");
       });
       const shown = filter === "focus" ? focus : rows;
