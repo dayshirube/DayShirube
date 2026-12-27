@@ -127,7 +127,9 @@ function sessionReviewDesk(desk, patch, agentName) {
       <ul>${work.files.map(file).join("")}${more > 0 ? `<li class="sq-more">${esc(tr("ほか{count}件", { count: more }))}</li>` : ""}</ul></details>` : "";
     const tests = work.tests?.length ? `<ul class="sq-tests">${work.tests.map(t => `<li class="${t.ok ? "ok" : "ng"}"><b>${esc(tr(t.ok ? "テスト成功" : "テスト失敗"))}</b><code>${esc(t.cmd)}</code></li>`).join("")}</ul>` : "";
     const commit = work.commit ? `<div>${esc(tr("コミットしました（{0}）", { 0: work.commit }))}</div>` : "";
-    return `<div class="sq-work">${files}${tests}${commit}</div>`;
+    const origin = work.origin ? `<details data-sq-expand="origin"><summary>${tr("追加の依頼の前の報告")}</summary>
+      <div class="sq-request">${esc(work.origin.request)}</div>${markdown(work.origin.result, cwd)}</details>` : "";
+    return `<div class="sq-work">${origin}${files}${tests}${commit}</div>`;
   }
 
   function requestHtml(request) {
@@ -143,7 +145,8 @@ function sessionReviewDesk(desk, patch, agentName) {
     const at = item.arrived && new Date(item.arrived);
     const when = at && Number.isFinite(+at) ? at.toLocaleString(DSUI.locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
     const info = [folder, item.agent && agentName(item.agent), when && tr("{time} 到着", { time: when })].filter(Boolean);
-    const state = brief.find(item.job)?.state;
+    const summary = brief.find(item.job);
+    const state = summary?.state;
     const kind = SESSION_KINDS[item.kind] ? `<span class="sq-kind sq-${esc(item.kind)}">${tr(state === "failed" ? "失敗" : state === "optional" ? "任意の提案" : SESSION_KINDS[item.kind])}</span>` : "";
     // 下の操作はアイコンだけ。名前はマウスを乗せると出し、読み上げにも付ける。
     const open = sid ? sessionIconBtn(`data-sd-open="${esc(sid)}" data-sq-talk`, "この件で話す", "この会話を小窓で開きます", I.chat) : "";
@@ -185,11 +188,12 @@ function sessionReviewDesk(desk, patch, agentName) {
     const earlier = item.earlier ? `<span class="sq-earlier">${esc(tr("同じ会話の以前の返事 {count}件はまとめました", { count: item.earlier }))}</span>` : "";
     return `<div class="sq-meta">${kind}${info.map(esc).join(" · ")}${earlier}</div><h3 data-sq-title tabindex="-1">${esc(title)}</h3>
       <p class="sq-todo${failed ? " ng" : ask ? " ask" : ""}">${esc(tr(todo))}</p>
-      ${brief.warningHtml(brief.find(item.job)?.conflict)}
+      ${brief.warningHtml(summary?.conflict)}${sessionFollow.notice(summary?.follow)}
       <div class="sq-context"><section>${purpose ? `<h4>${tr("最初の依頼")}</h4><div class="sq-purpose">${esc(item.purpose)}</div>` : ""}
       <h4>${tr(purpose ? "今回頼んだこと" : "頼んだこと")}</h4><div class="sq-request">${requestHtml(item.request)}</div></section>
       <section><h4>${tr(item.outcome === "failed" ? "実行時のエラー" : item.outcome === "interrupted" ? "停止した作業" : "届いた結果")}</h4>
-      <div class="sq-body">${result.html}</div>${workHtml(item.work, item.cwd)}${question}${quickHtml}${reply}</section></div>
+      <div class="sq-body">${result.html}</div>${workHtml(item.work, item.cwd)}${question}${quickHtml}
+      ${canReply ? sessionFollow.suggestion(item, summary, result) : ""}${reply}</section></div>
       <div class="sq-actions">${failed ? talk + seen : seen + open}
       <span data-sq-later></span>${close}</div>`;
   }
@@ -309,6 +313,7 @@ function sessionReviewDesk(desk, patch, agentName) {
     act(send);
   });
   function click(button) {
+    if (button.hasAttribute("data-sf-insert")) { sessionFollow.insert(button); return true; }
     if (brief.click(button)) return true;
     if (button.hasAttribute("data-sq-act")) { act(button); return true; }
     if (button.hasAttribute("data-sq-reports")) {

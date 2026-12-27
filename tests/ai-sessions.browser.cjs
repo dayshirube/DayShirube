@@ -53,6 +53,16 @@ const launchChromium = require('./browser-launch.cjs');
     const nav = page.locator('#nav [data-route="ai-sessions"]');
     await nav.waitFor({ state: 'attached' });
     const api = origin + '/api/ai-sessions';
+    const reservations = [];
+    runs[1].can_follow = true;
+    const prompts = {ja:{prepare:'次の仕事を一つ選び、下書きを準備してください。', check:'抜けを点検してください。'},
+                     en:{prepare:'Prepare the next step.', check:'Check for gaps.'}};
+    await page.route('**/api/ai-sessions/follow', route => {
+      const data = route.request().postDataJSON();
+      reservations.push(data);
+      runs[1].follow = data.action === 'arm' ? {ticket:'once',kind:data.kind} : null;
+      return route.fulfill({json:{follow:runs[1].follow}});
+    });
     const request = () => page.request.get(api, { headers: { 'X-Focus': '1' } });
     const response = await request();
     assert.equal(response.status(), 200);
@@ -62,7 +72,7 @@ const launchChromium = require('./browser-launch.cjs');
       if (fail) return route.fulfill({ status: 503 });
       const query = new URL(route.request().url()).searchParams;
       if (query.has('catalog')) catalogReads++;
-      const data = { running: runs, finished, limit: 4, limits: { claude: 3, codex: 6 }, cursor: 'latest', queue: queueRows };
+      const data = { brief:{items:[],prompts}, running: runs, finished, limit: 4, limits: { claude: 3, codex: 6 }, cursor: 'latest', queue: queueRows };
       if (query.has('catalog')) Object.assign(data, { sessions, agents });
       finished = [];
       return route.fulfill({ json: data });
@@ -83,6 +93,32 @@ const launchChromium = require('./browser-launch.cjs');
     const toolbar = page.locator('.sq-bar');
     await toolbar.getByRole('button', { name: '進行中 4件' }).waitFor();
     await toolbar.getByRole('button', { name: '新しい依頼' }).waitFor();
+    const allBrief = page.locator('[data-sb-filter="all"]');
+    await allBrief.click();
+    const prepare = page.locator('[data-sf="prepare"]');
+    await prepare.waitFor();
+    assert.equal(await prepare.count(), 1);
+    if (process.env.SESSION_FOLLOW_SHOTS) {
+      for (const lang of ['en','ja']) {
+        await page.evaluate(l => setUiLanguage(l), lang);
+        await page.locator('[data-sb-filter="focus"]').click();
+        await allBrief.click();
+        assert.equal(await prepare.innerText(), lang === 'en' ? 'Prepare the next step' : '次の仕事を準備');
+        await prepare.locator('xpath=ancestor::li[1]').screenshot({path:process.env.SESSION_FOLLOW_SHOTS + '/' + lang + '-follow.png'});
+      }
+    }
+    await prepare.click();
+    await page.locator('dialog.ask-ok').getByText(prompts.ja.prepare, {exact:false}).first().waitFor();
+    await page.locator('dialog.ask-ok button[value="cancel"]').click();
+    assert.deepEqual(reservations, []);
+    await prepare.click();
+    await page.locator('dialog.ask-ok button[value="ok"]').click();
+    await page.locator('[data-sf="cancel"]').click();
+    await prepare.waitFor();
+    assert.deepEqual(reservations, [
+      {action:'arm',job:'job2',agent:'claude',session:ids[2],consent:true,language:'ja',kind:'prepare',message:prompts.ja.prepare},
+      {action:'cancel',job:'job2',agent:'claude',session:ids[2],ticket:'once'}]);
+    await allBrief.click();
     await page.getByRole('button', { name: '進行中 4件' }).click();
     assert.equal(await page.locator('[data-sd-list-heading]').innerText(), '進行中の会話');
     assert.deepEqual(new Set(await page.locator('.sd-title').allTextContents()), new Set([titles[0], titles[2], titles[3], titles[4]]));
@@ -265,6 +301,21 @@ const launchChromium = require('./browser-launch.cjs');
     await card.getByRole('button', {name:'報告2件をまとめて確認'}).waitFor();
     await card.getByRole('button', {name:'前日までの2件をまとめて確認'}).waitFor();
     // 通知は見出しを押し下げず、狭い画面では見出しと操作を折り返す。
+    const input = card.locator('[data-sq-message]');
+    if (process.env.SESSION_FOLLOW_SHOTS) {
+      for (const lang of ['en','ja']) {
+        await page.evaluate(l => setUiLanguage(l), lang);
+        await card.locator('.sf-draft').getByText(lang === 'en' ? 'Suggested follow-up' : '次の依頼案').waitFor();
+        await card.locator('.sf-draft').screenshot({style:'#pkStart { visibility: hidden; }', path:process.env.SESSION_FOLLOW_SHOTS + '/' + lang + '-draft.png'});
+      }
+    }
+    await input.fill('追記');
+    await card.locator('[data-sf-insert]').click();
+    await card.locator('[data-sf-insert]').click();
+    assert.match(await input.inputValue(), /^追記\n決定 D-001/);
+    assert.equal((await input.inputValue()).split('D-001').length, 2);
+    assert.deepEqual(posted, []);
+    await input.fill('');
     const brief = card.locator('[data-sb]');
     await brief.locator('[data-sb-filter="focus"]').click();
     assert.equal(await brief.locator('li').count(), 2);

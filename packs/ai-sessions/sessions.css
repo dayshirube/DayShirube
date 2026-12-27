@@ -230,3 +230,9 @@ body:has(#drawer.dock.open) .view:has([data-compact-chat] .chat-main) { padding-
   .sb-row { grid-template-columns: minmax(0,1fr); gap: 3px; }
   .sb-state { display: flex; gap: 8px; flex-wrap: wrap; }
 }
+.sf-draft { margin-top: 14px; padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-sm); font-size: calc(13px * var(--fs, 1)); line-height: 1.55; }
+.sf-draft p { margin: 3px 0 8px; }
+.sf-draft b, .sf-actions b { color: var(--accent); }
+.sf-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 8px; }
+.sf-actions .btn, .sf-draft .btn { white-space: normal; max-width: 100%; }
+.sd-queue .sf-hold { color: var(--serious); }

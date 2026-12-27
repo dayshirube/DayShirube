@@ -153,6 +153,18 @@ The overview runs on your computer. If you select **Review with AI** and confirm
 
 ![A possible conflict with a previous decision in a sample Japanese conversation](images/session-brief.png)
 
+### Prepare a follow-up
+
+A **Suggested follow-up** appears below a reply awaiting review. It takes questions, test results and other details into account. **Insert into reply** appends the suggestion to your draft. You can edit it before sending.
+
+![A suggestion to check a potential conflict with an earlier decision](images/session-draft.png)
+
+In **Secretary’s overview → All**, choose **Check for gaps** or **Prepare the next step** for a running Claude Code or Codex conversation. After you confirm the destination and wording, DayShirube sends that message once when the current job finishes. It uses your subscription allowance for a text reply based on the conversation. It cannot edit files or approve actions.
+
+![Two follow-up options for a sample Japanese conversation](images/session-follow.png)
+
+You can cancel before the message is sent. DayShirube skips the follow-up if it detects a failure, a pending decision or a possible conflict, or cannot verify a subscription. Restarting the server clears scheduled follow-ups.
+
 ## Start a new chat
 
 A new chat uses the same folder as the one you’re viewing. You can choose another folder at the top.

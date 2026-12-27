@@ -53,6 +53,7 @@
           ${warningHtml(warning)}
           ${note?.rule && !note.rule.startsWith(warning?.id + " ") ? `<div class="sb-risk"><b>${tr("決定と食い違う可能性")}</b><p>${esc(note.rule)}</p></div>` : ""}
           ${note?.need ? `<small>DayShirube AI · ${tr(needs)}</small>` : ""}
+          ${sessionFollow.controls(r, data)}
           ${note?.error ? `<p role="alert">${tr("AIで確認できませんでした。元の返事を確認してください。")}</p>` : ""}
           ${data.ai && !r.live && !note?.need ? `<button type="button" class="btn sm" data-sb-check="${esc(r.job)}" data-sd-key="check-${esc(r.job)}" ${note?.pending ? "disabled" : ""}>${tr(note?.pending ? "確認中…" : "AIで詳しく確認")}</button>` : ""}
         </div></li>`;
@@ -65,7 +66,7 @@
       if (!rows.length && !data.unavailable) { patch("[data-sb]", ""); return; }
       const focus = rows.filter(r => {
         const note = notes.get(key(r));
-        return r.conflict || note?.rule || ["required","unclear"].includes(note?.need) || ["approval","failed","stalled"].includes(r.state)
+        return r.follow?.hold || r.conflict || note?.rule || ["required","unclear"].includes(note?.need) || ["approval","failed","stalled"].includes(r.state)
           || (r.state === "question" && note?.need !== "optional");
       });
       const shown = filter === "focus" ? focus : rows;
@@ -92,6 +93,7 @@
       paint();
     }
     function click(b) {
+      if (b.dataset.sf) { sessionFollow.schedule(b, desk, data, agentName, paint); return true; }
       if (b.dataset.sbFilter) {
         expanded = filter !== b.dataset.sbFilter || !expanded;
         filter = b.dataset.sbFilter;
