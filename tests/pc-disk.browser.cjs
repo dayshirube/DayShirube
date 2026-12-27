@@ -20,6 +20,9 @@ async function run() {
       if (!measured) return { scanning: false, progress: 0, failed: "", disk };
       const inside = path === H + "/work";
       return { scanning: false, progress: 1, failed, disk, at: new Date().toISOString(), seconds: 32, denied: 12, skipped: ["~/Library/CloudStorage"],
+        capacity: { at: 1798423200, free: 48 * GB, total: disk.total, limit: 50 * GB, days: 30,
+          samples: [72, 70, 71, 69, 67, 59, 57, 53, 54, 52].map((free, i) => [1798423200 - (10 - i) * 3600, free * GB]) },
+        groups: { video: [item("/Movies", 0.25)], models: [item("/.ollama/models", 19)], temp: [] },
         prev: { at: new Date(Date.now() - 6 * 864e5).toISOString(), used: 379 * GB },
         auto, remake: [{ kind: "cache", count: 3, kb: 18 * GB }, { kind: "packages", count: 16, kb: 10.5 * GB }],
         hot: [{ ...item("/.tart/vms", 26, "vm", "app"), keep }, item("/Library/Caches", 18, "cache", "redo", 3.4), item("/work/web/.worktrees", 10.5, "worktree", "check", -2), item("/work/<b>odd</b>", 7)],
@@ -59,6 +62,13 @@ async function run() {
     assert.match(await rows.nth(1).innerText(), /18\.0 GB[\s\S]*\+3\.4 GB/);
     assert.match(await rows.nth(3).innerText(), /<b>odd<\/b>/, "folder names are text, not HTML");
     assert.equal(await page.locator(".pc-disk-folder [data-pc-disk-keep]").count(), 0, "the whole home folder cannot be left out");
+    assert.match(await page.locator(".pc-disk-trend").innerText(), /50.*GB/);
+    assert.match(await page.locator(".pc-disk-trend").innerText(), /−24.0 GB/);
+    assert.equal(await page.locator(".pc-disk-plot path").count(), 1);
+    const group = page.locator(".pc-disk-groups details").first();
+    await group.locator("summary").click();
+    assert.match(await group.innerText(), /Movies.*256 MB/);
+    await group.locator("summary").click();
     await shot("light");
 
     await page.evaluate((path) => pcDiskLoad(path), H + "/work");
@@ -78,6 +88,7 @@ async function run() {
     await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
     await page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await page.evaluate(() => document.querySelector("#view").scrollWidth <= document.querySelector("#view").clientWidth + 1), "no sideways scrolling on a narrow window");
+    await page.locator(".pc-overview").evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await shot("narrow");
     await page.setViewportSize({ width: 1280, height: 900 });
 

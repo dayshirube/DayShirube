@@ -23,6 +23,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+import pc_disk_history
 import wsl_env
 
 WORKERS = 4
@@ -41,6 +42,8 @@ SKIP = ("Library/CloudStorage", "Library/Mobile Documents")
 # What a folder is, and how to approach it. First match wins; paths are matched with "~" for the home folder and "/".
 #   redo: made or downloaded again when needed / app: tidy up in the app that owns it / check: look inside first / system: leave alone
 KINDS = [(re.compile(p, re.I), kind, care) for p, kind, care in (
+    (r"^~/(Movies|Videos)$|/packs/[^/]+/films$", "video", "check"),
+    (r"/\.bridge/[^/]+/models$|^~/(\.ollama/models|\.lmstudio/models|\.cache/huggingface/hub|\.cache/dayshirube/[^/]*(tts|whisper|irodori)[^/]*)$", "models", "check"),
     (r"^~/\.tart/cache$", "cache", "redo"),
     (r"^~/(\.tart/vms|Parallels|Virtual Machines\.localized)$|\.(utm|pvm|vmwarevm)$|/vm_bundles$|^~/AppData/Local/wsl$|^~/AppData/Local/Packages/[^/]*(Ubuntu|Debian|SUSE|Kali)[^/]*$|^~/Library/Containers/com\.utmapp\.UTM$", "vm", "app"),
     (r"^~/Library/(Group Containers/[^/]*orbstack[^/]*|Containers/com\.docker\.docker)$|^~/\.(colima|lima|orbstack|docker)$|^/var/lib/docker$|^~/AppData/Local/Docker$", "container", "app"),
@@ -51,7 +54,7 @@ KINDS = [(re.compile(p, re.I), kind, care) for p, kind, care in (
     (r"/\.?worktrees$", "worktree", "check"),
     (r"^~/\.(claude|codex)$", "ai", "check"),
     (r"/(dist|build|target|\.next)$", "build", "check"),
-    (r"^~/(Music|Movies|Pictures|Videos)$", "media", "check"),
+    (r"^~/(Music|Pictures)$", "media", "check"),
     (r"^/(private/)?tmp$|^~/AppData/Local/Temp$", "temp", "check"),
     (r"^[A-Z]:/\$Recycle\.Bin$", "trash", "check"),
     (r"^~/Downloads$", "downloads", "check"),
@@ -270,6 +273,7 @@ class Disk:
         import pc_tidy
         self.tidy, self.choices, self.notify = pc_tidy, pc_tidy.Choices(workspace), notify
         self.file = Path(gen) / self.name
+        self.history = pc_disk_history.History(self.file)
         self.lock = threading.Lock()
         self.running = False
         self.progress = 0.0
@@ -300,23 +304,36 @@ class Disk:
             threading.Thread(target=self.scan, name="pc-disk", daemon=True).start()
 
     def tick(self) -> None:
-        """The weekly measurement. Never the first one: macOS may ask for access to folders, so a person has to start it."""
-        d = self._load()
-        if not d or not self.tidy.due(d["at"]) or not self.choices.load()["auto"] or not self._begin():
+        """Only after the first requested scan. Check space hourly, folders weekly."""
+        if not self.file.is_file() or not self.choices.load()["auto"]:
             return
-        self.scan()
-        event = None if self.error else self.tidy.alert(self._load())
-        if event:
-            self.notify(event)
+        d = self._load()
+        if not d:
+            return
+        weekly = None
+        if self.tidy.due(d["at"]) and self._begin():
+            self.scan()
+            if not self.error:
+                d = self._load()
+                weekly = self.tidy.alert(d)
+                current = d["disk"]
+            else:
+                current = self.usage()
+        else:
+            current = self.usage()
+        if self.choices.load()["auto"]:
+            event = self.history.record(current, weekly)
+            if event:
+                self.notify(event)
 
     def run(self, active=lambda: True) -> None:
         while True:
-            time.sleep(CHECK_EVERY)
             try:
                 if active():
                     self.tick()
-            except Exception:   # one bad week must not stop the later ones
-                LOG.warning("The weekly disk measurement failed", exc_info=True)
+            except Exception:   # one failed check must not stop the later ones
+                LOG.warning("Disk monitoring failed", exc_info=True)
+            time.sleep(CHECK_EVERY)
 
     def size_of(self, path: str) -> int | None:
         return (self._load().get("nodes") or {}).get(path)
@@ -356,6 +373,10 @@ class Disk:
         state["auto"] = chosen["auto"]
         if not d:
             return {**state, "disk": self.usage()}
+        try:
+            state["capacity"] = self.history.view(self.usage())
+        except OSError:  # The saved folder survey remains usable if a drive is unavailable.
+            pass
         nodes, starts, prev = d["nodes"], d["roots"], d.get("prev") or {}
         if path and path not in nodes:
             raise ValueError("This folder is not in the last measurement")
@@ -363,14 +384,25 @@ class Disk:
 
         top = [p for p in starts if p in nodes]
 
+        # Count only outer folders in each group, using the existing survey.
+        groups = {"video": [], "models": [], "temp": []}
+        for name in sorted(nodes):
+            kind = kind_of(name)[0]
+            if kind in groups and not any(name.startswith(p + os.sep) for p in groups[kind]):
+                groups[kind].append(name)
+        protected = groups["video"] + groups["models"]
+
         def item(p: str) -> dict:
             kind, care = kind_of(p)
+            if care == "redo" and any(path.startswith(p + os.sep) for path in protected):
+                care = "check"
             row = {"path": p, "name": short(p) if p in top and p != str(Path.home()) else os.path.basename(p) or p, "short": short(p), "kb": nodes[p], "kind": kind, "care": care, "more": bool(tree.get(p)),
                    "keep": self.tidy.kept(p, nodes, chosen["keep"])}
             if before:
                 row["diff"] = nodes[p] - before.get(p, 0)
             return row
 
+        state["groups"] = {kind: [item(p) for p in paths] for kind, paths in groups.items()}
         listed = tree.get(path, []) if path else sorted(top, key=lambda p: -nodes[p])
         total = nodes[path] if path else d["disk"]["used"]
         trail, p = [], path
@@ -383,7 +415,7 @@ class Disk:
                 "skipped": [short(s) for s in d.get("skipped") or []],
                 "prev": {"at": prev["at"], "used": prev["used"]} if prev else None,
                 "hot": [item(p) for p in hot(nodes, starts, tree)],
-                "remake": self.tidy.remakeable(nodes, chosen["keep"]),
+                "remake": self.tidy.remakeable(nodes, chosen["keep"], protected),
                 "folder": {"path": path, "trail": trail, "kb": total, "items": [item(p) for p in listed],
                            "rest": max(0, total - sum(nodes[p] for p in listed))}}
 

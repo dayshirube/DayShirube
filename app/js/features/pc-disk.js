@@ -5,7 +5,7 @@
 
 const PC_DISK = { drive: "", data: null, path: "", loading: false, starting: false, error: "", timer: 0 };
 const PC_DISK_KIND = {
-  vm: "仮想マシン", container: "コンテナ", simulator: "iOS シミュレーター", build: "ビルドしたもの", packages: "依存パッケージ", cache: "キャッシュ",
+  video: "動画フォルダ", models: "AI モデル関連", vm: "仮想マシン", container: "コンテナ", simulator: "iOS シミュレーター", build: "ビルドしたもの", packages: "依存パッケージ", cache: "キャッシュ",
   worktree: "Git の作業コピー", trash: "ごみ箱", ai: "AI の記録と作業", media: "写真・音楽・動画", downloads: "ダウンロード", temp: "一時ファイル", application: "アプリ", system: "システム",
 };
 const PC_DISK_CARE = {
@@ -15,6 +15,7 @@ const PC_DISK_CARE = {
   system: ["触らない", "OS やアプリが管理しています", ""],
 };
 const pcDiskGb = (kb) => { const gb = Math.abs(kb) / 1048576; return gb >= 100 ? `${Math.round(gb)} GB` : gb >= 1 ? `${gb.toFixed(1)} GB` : `${Math.round(Math.abs(kb) / 1024)} MB`; };
+const pcDiskLimit = (c) => `${c.limit / 1048576} GB`;
 const pcDiskDiff = (kb) => kb == null || Math.abs(kb) < 102400 ? "" : `${kb > 0 ? "+" : "−"}${pcDiskGb(kb)}`;
 
 const pcDiskUrl = (path = "") => "/api/pc/disk?" + new URLSearchParams({ ...(PC_DISK.drive && { drive: PC_DISK.drive }), ...(path && { path }) });
@@ -90,12 +91,53 @@ function pcDiskFolder(f) {
     <ul class="pc-disk-list">${f.items.map((x) => pcDiskRow(x, max, { root: !f.path })).join("")}${rest}</ul></section>`;
 }
 
+// A live reading is shown even when automatic recording is paused.
+function pcDiskTrend(c) {
+  if (!c) return "";
+  const rows = [...c.samples, [c.at, c.free]];
+  const start = rows[0][0], span = Math.max(1, c.at - start);
+  const values = rows.map((row) => row[1]);
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = Math.max(1048576, max - min);
+  const bottom = Math.max(0, (min + max - range) / 2);
+  const date = (at) => new Date(at * 1000).toLocaleString(undefined, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const line = rows.map(([at, free], i) => {
+    const x = (at - start) * 600 / span;
+    const y = 68 - (free - bottom) * 64 / range;
+    const move = !i || at - rows[i - 1][0] > 5400;
+    return `${move ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}${move ? "h0.1" : ""}`;
+  }).join("");
+  const delta = pcDiskDiff(c.free - values[0]) || tr("ほぼ同じ");
+  const low = c.free < c.limit ? `<span class="ds-tag warn" role="status">${tr("空きが {0} 未満です", { 0: pcDiskLimit(c) })}</span>` : "";
+  const plot = c.samples.length && start < c.at ? `<div class="pc-disk-plot">
+    <span>${pcDiskGb(bottom + range)}</span><span>${pcDiskGb(bottom)}</span>
+    <svg viewBox="0 0 600 72" preserveAspectRatio="none" aria-hidden="true"><path d="${line}"/></svg>
+    <small>${esc(date(start))}</small><small>${esc(date(c.at))}</small></div>` : "";
+  return `<div class="pc-disk-trend"><div class="pc-section-head"><h3>${tr("空き容量の推移（最大 {0} 日）", { 0: c.days })}</h3>
+    ${low}<span class="sub">${plot ? delta : esc(date(c.at))}</span></div>${plot}</div>`;
+}
+
+function pcDiskGroups(d) {
+  if (!d.groups) return "";
+  const cards = ["video", "models", "temp"].map((kind) => {
+    const items = d.groups[kind] || [];
+    const kb = items.reduce((sum, x) => sum + x.kb, 0);
+    const title = `<span>${tr(PC_DISK_KIND[kind])}</span><b>${items.length ? pcDiskGb(kb) : "—"}</b>`;
+    return items.length ? `<details><summary>${title}</summary>${items.map((x) =>
+      `<div><bdi>${esc(x.short)}</bdi> · ${pcDiskGb(x.kb)}</div>`).join("")}</details>` : `<div>${title}</div>`;
+  }).join("");
+  return `<section class="panel"><div class="pc-section-head"><h2>${tr("フォルダ別の目安")}</h2>
+    <span class="sub">${tr("{0}に測定", { 0: esc(agoText(d.at)) })}</span></div>
+    <div class="pc-disk-groups">${cards}</div>
+    <p class="pc-disk-note">${tr("フォルダ名で分類しています。— は該当する測定結果がありません。")}</p></section>`;
+}
+
 function viewPcDisk() {
   pcDiskPick();
   if (SERVED && !PC_DISK.data && !PC_DISK.loading && !PC_DISK.error) queueMicrotask(() => pcDiskLoad());
   else if (PC_DISK.data?.scanning && !PC_DISK.loading) { clearTimeout(PC_DISK.timer); PC_DISK.timer = setTimeout(() => { if (route() === "pc-disk") pcDiskLoad(); }, 1000); }
   const d = PC_DISK.data, busy = !!(PC_DISK.starting || d?.scanning);
-  const ask = d?.hot?.length ? `<button type="button" class="btn" data-pc-disk-ask>${I.spark}<span>${tr("減らし方を相談")}</span></button>` : "";
+  const ask = d?.hot?.length || d?.remake?.length ? `<button type="button" class="btn" data-pc-disk-ask>${I.spark}<span>${tr("減らし方を相談")}</span></button>` : "";
   const which = d?.wsl ? `<div class="pc-disk-which"><nav class="seg" aria-label="${tr("調べるディスク")}">${[["", `WSL（${d.wsl}）`], ["c", tr("C ドライブ")]].map(([k, v]) =>
     `<a class="${k === PC_DISK.drive ? "on" : ""}" ${k === PC_DISK.drive ? 'aria-current="page"' : ""} href="#/pc-disk${k && "?drive=" + k}">${esc(v)}</a>`).join("")}</nav></div>` : "";
   const head = pcPageHead("pc-disk", d?.at ? ask + DSUI.refresh(tr("調べ直す"), { data: { pcDiskScan: "" }, busy }) : "") + which;
@@ -106,17 +148,21 @@ function viewPcDisk() {
   const progress = busy ? `<section class="panel pc-disk-progress" data-pc-disk-progress><span role="status">${tr("調べています… {0}%", { 0: pct })}</span>${barLine(pct)}</section>` : "";
   if (!d.at) return head + `<div class="pc-dashboard">${progress || `<section class="panel">${DSUI.empty({ icon: "search", title: tr("何が容量を使っているか調べます"),
     body: d.platform === "win32" ? tr("容量の集計には数分かかることがあります。") : d.platform === "darwin" ? tr("1分ほどかかります。macOS が、フォルダを読む許可を求めることがあります。") : tr("1分ほどかかります。"), button: { label: tr("内訳を調べる"), data: { pcDiskScan: "" } } })}</section>`}</div>`;
-  const k = d.disk, used = k.used / k.total * 100, grown = d.prev ? k.used - d.prev.used : null;
+  const c = d.capacity;
+  const k = c ? { ...c, used: c.total - c.free } : d.disk, used = k.used / k.total * 100, grown = d.prev ? k.used - d.prev.used : null;
   const metrics = pcMetrics([
     { l: tr("使用中"), v: pcDiskGb(k.used), sub: tr("全体 {0}", { 0: pcDiskGb(k.total) }), bar: pcBar(used, 90) },
     { l: tr("空き"), v: pcDiskGb(k.free), sub: `${Math.round(100 - used)}%` },
-    d.remake?.length ? { l: tr("また作れるもの"), v: pcDiskGb(d.remake.reduce((n, r) => n + r.kb, 0)), sub: d.remake.map((r) => tr(PC_DISK_KIND[r.kind])).join("・") } : null,
+    d.remake?.length ? { l: tr("整理候補"), v: pcDiskGb(d.remake.reduce((n, r) => n + r.kb, 0)), sub: d.remake.map((r) => tr(PC_DISK_KIND[r.kind])).join("・") } : null,
     grown == null ? null : { l: tr("前回から"), v: pcDiskDiff(grown) || tr("ほぼ同じ"), sub: tr("{0}と比較", { 0: agoText(d.prev.at) }) },
   ]);
   const notes = [d.denied ? tr("読めない場所が {0} か所ありました", { 0: d.denied }) : "", d.skipped?.length ? tr("クラウドのフォルダは調べていません") : "", d.drive ? tr("クラウドだけにあるファイルは数えていません") : ""].filter(Boolean).join("・");
-  const auto = `<button type="button" class="btn sm pc-monitor-toggle" data-pc-disk-auto aria-pressed="${!!d.auto}" title="${tr("空きが少ないときと、急に増えたときにお知らせします")}"><i aria-hidden="true"></i>${tr("週1回、自動で調べる")}</button>`;
+  const auto = `<button type="button" class="btn sm pc-monitor-toggle" data-pc-disk-auto aria-pressed="${!!d.auto}" title="${tr("空きが少ないときと、急に増えたときにお知らせします")}"><i aria-hidden="true"></i>${c ? tr("容量を自動で監視") : tr("週1回、自動で調べる")}</button>`;
   return head + `<div class="pc-dashboard">${progress}
-    <section class="panel pc-overview"><div class="pc-section-head"><h2>${tr("ディスクの使用量")}</h2><span class="sub">${tr("{0}に測定", { 0: esc(agoText(d.at)) })}</span>${auto}</div>${metrics}${notes ? `<p class="pc-disk-note">${esc(notes)}</p>` : ""}</section>
+    <section class="panel pc-overview"><div class="pc-section-head"><h2>${tr("ディスクの使用量")}</h2>${auto}</div>${metrics}
+      ${pcDiskTrend(c)}
+      <p class="pc-disk-note">${c ? tr("監視中は毎時空きを確認し、{0} 未満で通知します。内訳は週1回更新します。", { 0: pcDiskLimit(c) }) : tr("{0}に測定", { 0: esc(agoText(d.at)) })} ${esc(notes)}</p></section>
+    ${pcDiskGroups(d)}
     <section class="panel"><div class="pc-section-head"><h2>${tr("大きい場所")}</h2></div>
       <ul class="pc-disk-list">${d.hot.map((x) => pcDiskRow(x, d.hot[0].kb, { place: true })).join("")}</ul></section>
     ${pcDiskFolder(d.folder)}</div>`;
@@ -129,10 +175,13 @@ async function pcDiskSet(body) {
 }
 
 function pcDiskAsk(d) {
-  const places = d.hot.filter((x) => x.care !== "system" && (!x.keep || x.keep.grown)).slice(0, 10);
+  const protectedPaths = [...(d.groups?.video || []), ...(d.groups?.models || [])].map((x) => x.path);
+  const contains = (a, b) => a === b || a.startsWith(b + "/") || a.startsWith(b + "\\");
+  const places = d.hot.filter((x) => x.care !== "system" && (!x.keep || x.keep.grown) &&
+    !protectedPaths.some((p) => contains(p, x.path) || contains(x.path, p))).slice(0, 10);
   const lines = [...places.map((x) => `- ${x.short}: ${pcDiskGb(x.kb)}`),
     ...(d.remake || []).map((r) => `- ${tr("また作れるもの")}（${tr(PC_DISK_KIND[r.kind])}）: ${tr("{0} か所", { 0: r.count })}・${pcDiskGb(r.kb)}`)];
-  return `${d.drive ? tr("C ドライブ（Windows 側）の話です。") : ""}${tr("/disk-cleanup でディスクを片付けたいです。空きは {0} です。次の場所を調べて、減らせるものを提案してください。消す前に必ず確認してください。", { 0: pcDiskGb(d.disk.free) })}\n${lines.join("\n")}`;
+  return `${d.drive ? tr("C ドライブ（Windows 側）の話です。") : ""}${tr("/disk-cleanup でディスクを片付けたいです。空きは {0} です。次の場所を調べて、減らせるものを提案してください。消す前に必ず確認してください。", { 0: pcDiskGb(d.capacity?.free ?? d.disk.free) })}\n${lines.join("\n")}`;
 }
 
 document.addEventListener("click", async (e) => {
@@ -152,3 +201,19 @@ document.addEventListener("click", async (e) => {
   if (el.closest("[data-pc-disk-auto]")) { pcDiskSet({ action: "auto", on: !PC_DISK.data.auto }); return; }
   if (el.closest("[data-pc-disk-ask]")) screenChat.open({ draft: pcDiskAsk(PC_DISK.data), focus: true });
 });
+
+// Reopening the tab (including from a notification) should not reuse an old reading.
+window.addEventListener("hashchange", () => {
+  if (route() === "pc-disk" && PC_DISK.data && !PC_DISK.loading && !PC_DISK.starting && SERVED) {
+    pcDiskPick();
+    pcDiskLoad();
+  }
+});
+
+function pcDiskRefreshCapacity() {
+  if (document.hidden || route() !== "pc-disk" || !SERVED || PC_DISK.loading || PC_DISK.starting) return;
+  const d = PC_DISK.data;
+  if (d?.auto && d.capacity && !d.scanning && Date.now() / 1000 - d.capacity.at >= 3600) pcDiskLoad();
+}
+document.addEventListener("visibilitychange", pcDiskRefreshCapacity);
+setInterval(pcDiskRefreshCapacity, 60000);

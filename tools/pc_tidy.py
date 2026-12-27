@@ -88,13 +88,15 @@ def kept(path: str, nodes: dict[str, int], keep: dict) -> dict | None:
     return {"own": False, "note": keep[outer[0]].get("note", ""), "grown": 0} if rest < max(KEPT_GREW_KB, kb * KEPT_GREW) else None
 
 
-def remakeable(nodes: dict[str, int], keep: dict) -> list[dict]:
+def remakeable(nodes: dict[str, int], keep: dict, protected=()) -> list[dict]:
     """Totals of what can be made or downloaded again. Many small folders never reach the list of the largest places."""
     found: dict[str, dict] = {}
     inside: list[str] = []
-    skip = [pc_disk.full(k) for k in keep]
+    # A cache may contain large local models or a pinned folder. Never suggest
+    # the entire parent as disposable, but continue looking at its siblings.
+    skip = [pc_disk.full(k) for k in keep] + list(protected)
     for p in sorted(nodes):          # a folder comes before what is in it
-        if any(p == s or p.startswith(s + os.sep) for s in skip) or (inside and p.startswith(inside[-1] + os.sep)):
+        if any(p == s or p.startswith(s + os.sep) or s.startswith(p + os.sep) for s in skip) or (inside and p.startswith(inside[-1] + os.sep)):
             continue
         kind, care = pc_disk.kind_of(p)
         if care == "redo":
