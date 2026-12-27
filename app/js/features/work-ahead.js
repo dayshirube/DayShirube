@@ -2,9 +2,9 @@
 "use strict";
 (() => {
   const send = args => api("/api/work-ahead",args);
-  const scopes = {due:"明日までの約束・期限超過",waiting:"催促の候補",open:"未着手・進行中",done:"直近7日間に更新した完了タスク",discover:"AIに仕事を探してもらう",idea:"新しい仕事の提案"};
+  const scopes = {due:"明日までの約束・期限超過",waiting:"催促の候補",open:"未着手・進行中",done:"直近7日間に更新した完了タスク",discover:"AIに仕事を探してもらう",idea:"新しい仕事の提案",compare:"記録の食い違いから探す"};
   const automatic = kind=>kind==="discover" || kind==="idea";
-  const examples = {idea:"採用した案と今の好みをもとに、関連する新しい仕事を1件提案します。採用だけでは登録されません。",due:"期限に間に合わせる段取り",waiting:"返答をお願いする文面",open:"優先順と最初の一手",done:"成果報告の下書き",discover:"AIが候補を比べ、今役立つ1件を準備します。適切な仕事がなければ見送ります。"};
+  const examples = {compare:"決まったことと今の資料を見比べ、まだ登録していない直し漏れを1件まで提案します。",idea:"採用した案と今の好みをもとに、関連する新しい仕事を1件提案します。採用だけでは登録されません。",due:"期限に間に合わせる段取り",waiting:"返答をお願いする文面",open:"優先順と最初の一手",done:"成果報告の下書き",discover:"AIが候補を比べ、今役立つ1件を準備します。適切な仕事がなければ見送ります。"};
   const statuses = {skipped:"今回は見送り",reviewed:"確認済み",unchanged:"変更なし",scheduled:"準備を予約済み",prepared:"AIの下書き",pending:"判断待ち",changed:"要再確認",
     running:"AIが準備中",failed:"準備できませんでした",unavailable:"AIを利用できません",cancelled:"停止済み",empty:"対象なし"};
   const inScope = p => !state.proj.size || state.proj.has(p.id);
@@ -222,13 +222,13 @@
       this.generation=(this.generation||0)+1;
       clearTimeout(this.timer);
       const visible=data.results.filter(d=>inScope(d.rule.project));
-      const count=visible.length, found=visible.find(d=>d.valid && automatic(d.rule.kind));
+      const count=visible.length, found=visible.find(d=>d.valid && (d.compare || automatic(d.rule.kind)));
       this.innerHTML=button("list",count?"AIの下書き":"業務の先回り",!!count);
       if(count) this.firstElementChild.append(" · "+count);
       if(found) {
         this.insertAdjacentHTML("beforeend",`<button type="button" data-ahead="found" data-result="${esc(found.id)}" class="ahead-found">
-          <small>${esc(tr(found.idea?scopes.idea:cues[found.rows[0].cue])+" · "+tr(formats[found.format]))}</small>
-          <strong>${esc(found.idea||found.rows[0].title)}</strong></button>`);
+          <small>${esc(found.compare?WorkCompare.caption(found):tr(found.idea?scopes.idea:cues[found.rows[0].cue])+" · "+tr(formats[found.format]))}</small>
+          <strong>${esc(found.compare?.title||found.idea||found.rows[0].title)}</strong></button>`);
       }
       const runs=(data.executions||[]).filter(x=>inScope(x.project));
       if(runs.length) {
@@ -265,7 +265,7 @@
       form.inert=true;
       try {
         const result=await send({...args,revision:data?.revision});
-        if(!["preview","file_list","file_preview","review_file"].includes(args.action)){
+        if(!["preview","compare_sources","file_list","file_preview","review_file"].includes(args.action)){
           data=result;
           host.update(data);
         }
@@ -276,12 +276,16 @@
         error.insertAdjacentHTML("beforeend",button("reload","読み直す"));
       } finally { busy=false;form.inert=false; }
     }
+    const ui={form,body,show,request,button,submit,label,list,edit,close:()=>dlg.close(),
+      // The dialog is closed by now. A failure only leaves the finding in the list.
+      settle:id=>send({action:"read"}).then(({revision})=>send({action:"compare_vote",id,vote:"handled",revision}))
+        .catch(()=>{}).then(()=>host.refresh())};
     function list() {
       const actions={add:()=>edit(),discover:()=>edit(null,true)};
       const results=data.results.filter(d=>inScope(d.rule.project)).map((d,i)=>{
         actions["view"+i]=()=>review(d);
         return `<div class="qr-row"><div><small>${esc(d.day+" · "+label(d.rule))}</small>
-          ${esc(d.valid?(d.format?d.idea||d.rows[0].title:d.text.slice(0,90)):tr("要再確認"))}</div>${button("view"+i,"開く",true)}</div>`;
+          ${esc(d.valid?d.compare?.title||(d.format?d.idea||d.rows[0].title:d.text.slice(0,90)):tr("要再確認"))}</div>${button("view"+i,"開く",true)}</div>`;
       }).join("");
       const runs=data.executions.filter(x=>inScope(x.project)).map((x,i)=>{
         actions["run"+i]=()=>execution(x.id);
@@ -305,7 +309,8 @@
         (results?`<section><strong>${tr("AIの下書き")}</strong>${results}</section>`:"")+
         (jobs?`<section><strong>${tr("設定")}</strong>${jobs}</section>`:"")+
         profiles+
-        (!jobs && !results && !profiles?`<section>${Object.keys(scopes).filter(k=>!automatic(k)).map(k=>`<div class="qr-row"><div><small>${tr(scopes[k])}</small>${tr(examples[k])}</div></div>`).join("")}</section>`:"")+
+        WorkCompare.settled(ui,data.compared.filter(d=>inScope(d.rule.project)),actions)+
+        (!jobs && !results && !profiles?`<section>${Object.keys(scopes).filter(k=>!automatic(k) && k!==WorkCompare.kind).map(k=>`<div class="qr-row"><div><small>${tr(scopes[k])}</small>${tr(examples[k])}</div></div>`).join("")}</section>`:"")+
         (!canAdd?`<p>${tr("対象なし")}</p>`:""),canAdd?button("add","追加")+button("discover","AIに仕事を探してもらう",true):"",actions);
     }
     function edit(previous,discover=false) {
@@ -315,7 +320,7 @@
           ${groups.map((g,i)=>`<option value="${i}">${esc(g.name)}</option>`).join("")}</select></label>
         <label class="qr-note">${tr("対象の仕事")}<select class="ds-input" name="kind">
           ${Object.keys(scopes).map(k=>`<option value="${k}">${tr(scopes[k])}</option>`).join("")}</select></label>
-        <label class="qr-note">${tr("作ってほしい下書き（任意）")}<textarea class="ds-input" maxlength="400" name="brief"></textarea></label>
+        <label class="qr-note"><span data-brief></span><textarea class="ds-input" maxlength="400" name="brief"></textarea></label>
         <p class="discovery-note">${tr(examples.discover)}</p>
         <div class="prep-min">
           <label class="qr-note">AI<select class="ds-input" name="agent"><option value="codex">Codex</option><option value="claude">Claude Code</option></select></label>
@@ -326,6 +331,10 @@
           const f=form.elements;
           const args={project:groups[+f.project.value],kind:f.kind.value,agent:f.agent.value,
             brief:automatic(f.kind.value)?"":f.brief.value,at:f.at.value,workdays:f.workdays.checked};
+          if(args.kind===WorkCompare.kind){
+            const kept=previous?.sources && sameGroup(previous.project,args.project)?{sources:previous.sources}:{};
+            return WorkCompare.choose(ui,{...args,brief:args.brief.trim(),...kept});
+          }
           request({action:"preview",...args},p=>confirmRule(args,p));
         }});
       const f=form.elements;
@@ -336,11 +345,13 @@
         f.workdays.checked=previous.workdays;
       }
       f.kind.onchange=()=>{
-        const auto=automatic(f.kind.value);
+        const auto=automatic(f.kind.value), comparing=f.kind.value===WorkCompare.kind;
         body.querySelector(".discovery-note").textContent=tr(examples[f.kind.value]);
         f.brief.closest("label").style.display=auto?"none":"";
-        body.querySelector(".discovery-note").hidden=!auto;
-        f.brief.placeholder=tr(examples[f.kind.value]);
+        body.querySelector(".discovery-note").hidden=!auto && !comparing;
+        body.querySelector("[data-brief]").textContent=tr(comparing?"どうなっていてほしいか":"作ってほしい下書き（任意）");
+        f.brief.required=comparing;
+        f.brief.placeholder=tr(comparing?"例: 開始日に、お客さんが迷わず参加できるようにしたい":examples[f.kind.value]);
       };
       f.kind.onchange();
     }
@@ -599,6 +610,7 @@
       if(waiting)poll=setTimeout(()=>{if(dlg.open && !busy)refresh();},5000);
     }
     function review(d) {
+      if(d.compare)return WorkCompare.open(ui,d);
       const actions={dismiss:()=>request({action:"dismiss",id:d.id}),copy:()=>copyText(d.text,tr("コピーしました"))};
       const project=d.rule.project, canVote=d.valid && automatic(d.rule.kind);
       const source=d.rows[0];

@@ -157,3 +157,5 @@ work-ahead:has(.ahead-found) { display: flex; align-items: center; gap: 8px; fle
 .ahead-source-options label:has(:disabled) { color: var(--ink-2); cursor: default; }
 .ahead-sources summary { padding: 5px 0; cursor: pointer; }
 .ahead-sources details { min-width: 0; }
+.ahead-votes { display: flex; flex-wrap: wrap; gap: 8px; }
+.ahead-settled summary { padding: 5px 0; }

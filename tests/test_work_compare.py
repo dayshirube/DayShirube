@@ -1,0 +1,254 @@
+"""Comparing chosen records: grounding, duplicates, limits and what the person can take back. No network."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+from test_plan_draft import projects, task, tasks
+import autonomy
+import work_ahead as work
+import work_compare as compare
+
+MEMO = "# Decisions\n- The east shop trial starts on January 18.\n- Entry is free.\n"
+FLYER = "# Flyer (in use)\nThe east shop trial\nStarts: January 20\nEntry: free\n"
+
+
+class WorkCompare(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.docs = self.root / "docs"
+        self.docs.mkdir()
+        self.path = self.root / "work-ahead.json"
+        self.now = datetime(2026, 11, 5, 9)
+        self.write("memo.md", MEMO)
+        self.write("flyer.md", FLYER)
+        self.projects = projects(task("QA-1", title="Print the flyer"),
+                                 task("QA-2", title="Fix the date on the flyer", status="doing"),
+                                 task("QA-3", title="Correct the start date", status="done"),
+                                 task("QA-4", title="Change the date", status="dropped"))
+        self.projects[0]["_file"] = "qa.yaml"
+        self.ledger = []
+        self.enterContext(patch.multiple(
+            tasks, GEN=self.root, DATA=self.root, load_projects=lambda: self.projects,
+            load_profile=lambda: {}, holidays=lambda p: set(), load_ui=lambda: {"language": "en"},
+            doc_editable=lambda p, folders=None: True, load_folders=lambda: []))
+        self.enterContext(patch("decision_ledger.load", lambda data: self.ledger))
+        self.agent = Mock()
+        self.args = dict(kind="compare", project=self.edit()["groups"][0], agent="codex", at="09:00",
+                         workdays=False, brief="Visitors join on the right day", sources=["memo.md", "flyer.md"])
+
+    def write(self, name, text):
+        (self.docs / name).write_text(text, encoding="utf-8")
+
+    def edit(self, action="read", **kwargs):
+        if action != "read" and "revision" not in kwargs:
+            kwargs["revision"] = self.edit()["revision"]
+        return work.editor(self.path, dict(action=action, **kwargs), tasks.work_ahead_snapshot(self.now),
+                           self.now, False)
+
+    def allow(self, **kwargs):
+        req = {**self.args, **kwargs}
+        return self.edit("allow", preview=self.edit("preview", **req)["preview"], **req)
+
+    def tick(self, *replies, enabled=lambda: True):
+        self.agent.reset_mock()
+        self.agent.side_effect = replies
+        return work.tick(self.path, tasks.worklog_lock, tasks.work_ahead_snapshot, lambda agent: True,
+                         enabled, run=self.agent, clock=lambda: self.now)
+
+    @staticmethod
+    def found(**fields):
+        return json.dumps({"settled": {"source": 1, "quote": "starts on January 18"},
+                           "stale": {"source": 2, "quote": "Starts: January 20"},
+                           "title": "Change the start on the flyer to January 18",
+                           "why": "The memo says January 18, the flyer January 20.", **fields})
+
+    @staticmethod
+    def check(verdict="new", number=None):
+        return json.dumps(dict(verdict=verdict, task=number, reason="No task covers this correction."))
+
+    def state(self):
+        return self.edit()["jobs"][0]["state"]
+
+    def test_new_work_needs_two_steps_and_changes_no_task(self):
+        before = json.dumps(self.projects, default=str)
+        self.allow()
+        self.assertTrue(self.tick(self.found(), self.check()))
+        self.assertEqual(self.agent.call_count, 2)
+        result, = self.edit()["results"]
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["compare"]["verdict"], "new")
+        self.assertEqual(result["compare"]["stale"]["path"], "flyer.md")
+        self.assertEqual(json.dumps(self.projects, default=str), before)
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+
+    def test_only_the_stated_fields_are_sent(self):
+        self.projects[0]["tasks"][0]["log"] = ["private note"]
+        self.write("flyer.md", FLYER + "<!-- hidden -->See [map](https://example.invalid/x)\n")
+        self.allow()
+        self.agent.side_effect = None
+        with patch.object(autonomy, "generate", side_effect=[self.found(), self.check()]) as model:
+            work.tick(self.path, tasks.worklog_lock, tasks.work_ahead_snapshot, lambda a: True, lambda: True,
+                      clock=lambda: self.now)
+        first, second = (c.args[1] for c in model.call_args_list)
+        self.assertEqual(set(first), {"day", "goal", "records", "known"})
+        self.assertNotIn("tasks", first)
+        self.assertEqual({tuple(t) for t in second["tasks"]}, {("number", "title", "status")})
+        for hidden in ("private note", "hidden", "example.invalid", "QA-1"):
+            self.assertNotIn(hidden, str(model.call_args_list))
+
+    def test_invented_or_misplaced_quotes_never_reach_the_person(self):
+        self.allow()
+        for bad in (self.found(stale={"source": 2, "quote": "Starts: January 25"}),
+                    self.found(stale={"source": 1, "quote": "Entry is free."}),
+                    self.found(stale={"source": 3, "quote": "Starts: January 20"}),
+                    self.found(stale={"source": True, "quote": "Starts: January 20"}),
+                    self.found(title="Open https://example.invalid"),
+                    self.found(command="send"), "[]", "no"):
+            self.assertFalse(self.tick(bad))
+            self.assertEqual(self.agent.call_count, 1)
+            self.assertEqual(self.state(), "failed")
+            self.assertFalse(self.edit()["results"])
+            self.now += timedelta(days=1)
+
+    def test_all_clear_waits_for_a_changed_record(self):
+        self.allow()
+        self.assertFalse(self.tick('{"pick":null}'))
+        self.assertEqual(self.state(), "skipped")
+        self.now += timedelta(days=1)
+        self.projects[0]["tasks"][0]["log"] = ["An unrelated edit"]
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+        self.assertEqual(self.state(), "unchanged")
+        self.write("flyer.md", FLYER + "Bring this flyer.\n")
+        self.assertTrue(self.tick(self.found(), self.check()))
+
+    def test_existing_and_refuted_work_is_listed_but_not_offered(self):
+        self.allow()
+        self.assertFalse(self.tick(self.found(), self.check("existing", 2)))
+        view = self.edit()
+        self.assertFalse(view["results"])
+        entry, = view["compared"]
+        self.assertEqual((entry["vote"], entry["compare"]["task"]["id"]), ("existing", "QA-2"))
+        # The next day the same place is skipped without a second request, even with a longer quote.
+        self.now += timedelta(days=1)
+        longer = self.found(settled={"source": 1, "quote": "The east shop trial starts on January 18."})
+        self.assertFalse(self.tick(longer))
+        self.assertEqual(self.agent.call_count, 1)
+        # A wrong link can be taken back and is then the person's to decide.
+        self.edit("compare_undo", id=entry["id"])
+        self.assertEqual(len(self.edit()["results"]), 1)
+
+    def test_link_to_a_task_ends_when_that_task_closes(self):
+        self.allow()
+        self.tick(self.found(), self.check("existing", 2))
+        self.projects[0]["tasks"][1]["status"] = "done"
+        self.now += timedelta(days=1)
+        self.write("flyer.md", FLYER + "\n")
+        self.assertTrue(self.tick(self.found(), self.check("existing", 3)))
+        # The number points at the task marked done, although the flyer still has the old date.
+        result, = self.edit()["results"]
+        self.assertEqual((result["compare"]["verdict"], result["compare"]["task"]["status"]), ("ask", "done"))
+
+    def test_dropped_task_and_registered_title(self):
+        job = Mock(source=dict(tasks=[dict(id="QA-4", title="Change the date", status="dropped"),
+                                      dict(id="QA-5", title="ｆｉｘ the date!", status="todo")], partial=False))
+        finding = dict(title="Fix the date", why="x")
+        self.assertEqual(compare.parse_check(self.check("existing", 1), job, finding)["verdict"], "none")
+        self.assertEqual(compare.parse_check(self.check("new"), job, finding)["verdict"], "existing")
+        job.source.update(tasks=[], partial=True)
+        self.assertEqual(compare.parse_check(self.check("new"), job, finding)["verdict"], "ask")
+        for bad in (self.check("existing"), self.check("existing", 1), self.check("send")):
+            with self.assertRaises(ValueError):
+                compare.parse_check(bad, job, finding)
+
+    def test_dismissed_place_stays_quiet_until_its_value_changes(self):
+        self.allow()
+        self.tick(self.found(), self.check())
+        key = self.edit()["results"][0]["id"]
+        with self.assertRaises(ValueError):
+            self.edit("compare_vote", id=key, vote="accept")
+        self.edit("compare_vote", id=key, vote="unneeded")
+        self.assertFalse(self.edit()["results"])
+        self.assertFalse(self.edit()["history"])
+        self.assertFalse(self.edit()["profiles"])
+        self.now += timedelta(days=1)
+        self.assertFalse(self.tick(self.found()))
+        self.write("flyer.md", FLYER.replace("20", "25"))
+        self.now += timedelta(days=1)
+        changed = self.found(stale={"source": 2, "quote": "Starts: January 25"})
+        self.assertTrue(self.tick(changed, self.check()))
+
+    def test_result_closes_when_a_quote_is_gone_or_the_task_exists(self):
+        self.allow()
+        self.tick(self.found(), self.check())
+        self.write("memo.md", MEMO + "- Staff: 2\n")
+        self.assertTrue(self.edit()["results"][0]["valid"])
+        self.write("flyer.md", FLYER.replace("20", "18"))
+        self.assertFalse(self.edit()["results"][0]["valid"])
+        self.write("flyer.md", FLYER)
+        self.projects[0]["tasks"].append(task("QA-9", title="Change the start on the flyer to January 18"))
+        result = self.edit()["results"][0]
+        self.assertTrue(result["added"])
+        self.assertFalse(result["valid"])
+
+    def test_change_or_stop_during_the_check_discards_the_result(self):
+        self.allow()
+
+        def edit_flyer(job):
+            if "finding" in job.source:
+                self.write("flyer.md", FLYER.replace("20", "18"))
+                return self.check()
+            return self.found()
+        self.agent.side_effect = edit_flyer
+        run = lambda: work.tick(self.path, tasks.worklog_lock, tasks.work_ahead_snapshot, lambda a: True,
+                                lambda: True, run=self.agent, clock=lambda: self.now)
+        self.assertFalse(run())
+        self.assertEqual(self.state(), "changed")
+        self.write("flyer.md", FLYER)
+        self.now += timedelta(days=1)
+        self.agent.reset_mock()
+
+        def stop(job):
+            self.edit("stop", id=self.edit()["jobs"][0]["grant"])
+            return self.found()
+        self.agent.side_effect = stop
+        self.assertFalse(run())
+        self.agent.assert_called_once()
+        self.assertFalse(self.edit()["results"])
+
+    def test_scope_is_explicit(self):
+        for bad in (dict(brief=" "), dict(sources=["memo.md"]), dict(sources=["memo.md", "memo.md"]),
+                    dict(sources="memo.md"), dict(sources=None), dict(sources=[f"{i}.md" for i in range(6)])):
+            with self.assertRaises(ValueError):
+                self.edit("preview", **{**self.args, **bad})
+        self.write("long.md", "a" * (compare.LIMIT + 1))
+        self.write("key.md", "api_key = sk-ant-" + "a1B2" * 12)
+        for name in ("long.md", "key.md", "missing.md", "../memo.md"):
+            req = {**self.args, "sources": ["memo.md", name]}
+            self.assertEqual(self.edit("preview", **req), {"unreadable": [name]})
+        self.allow()
+        with self.assertRaises(ValueError):
+            self.allow(brief="Another goal")
+        self.write("flyer.md", "api_key = sk-ant-" + "a1B2" * 12)
+        self.assertEqual(self.state(), "changed")
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+
+    def test_decisions_in_force_are_a_record(self):
+        self.ledger = [dict(id="D-2", date="2026-11-04", project="QA", text="The trial starts on January 18"),
+                       dict(id="D-1", date="2026-11-01", project="elsewhere", text="Another project")]
+        for row in self.ledger:
+            row["project"] = self.args["project"]["id"] if row["id"] == "D-2" else "elsewhere"
+        self.assertTrue(self.edit("compare_sources", project=self.args["project"])["decisions"])
+        self.allow(sources=[compare.DECISIONS, "flyer.md"])
+        self.assertTrue(self.tick(self.found(), self.check()))
+        first = self.agent.call_args_list[0].args[0]
+        self.assertNotIn("Another project", first.source["sources"][0]["text"])
+        self.ledger[0]["dropped"] = "2026-11-05"
+        self.assertFalse(self.edit()["results"][0]["valid"])
