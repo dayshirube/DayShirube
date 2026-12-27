@@ -129,7 +129,7 @@ function chatFollowRow(edit, open) {
 function chatFollowShow(changes, force = false) {
   if (!changes || (!CHD.follow && !force) || !CHD.on || !chatVisible() || !chatDockFits()) return false;
   const open = drawer.classList.contains("open");
-  if (open && (docEditing() || CODEV.editing || CODEV.busy || (!force && (!drawer.classList.contains("dock") || drawer.querySelector(".chat-web-doc"))))) return false;
+  if (open && (docEditing() || CODEV.editing || CODEV.busy || (!force && (!drawer.classList.contains("dock") || drawer.querySelector('.chat-web-doc, [data-chp="pictures"], [data-chp="visual"], [data-chp="visuals"]'))))) return false;
   let panel = chatFollowPanel();
   if (!panel) {
     DOCS.cur = null;
@@ -244,7 +244,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("click", (e) => {
   const o = e.target.closest?.("[data-chat-docpick]"); if (!o) return;
-  const btn = o.closest(".chat-pick")?.querySelector("[data-chat-pick]"); chatPickClose(); openDoc(o.dataset.chatDocpick, { from: btn || o });
+  const btn = o.closest(".chat-pick")?.querySelector("[data-chat-pick]"); chatPickClose(); openDoc(o.dataset.chatDocpick, { from: btn || o, referenceTask: CH.task });
 });
 
 // ================= 「作った・直した資料」のカードの「差分」: その会話で直す前 → 今を、右の列に出す（ai-edits.js の openAiSession） =================

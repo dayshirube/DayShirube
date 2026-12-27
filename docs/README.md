@@ -23,6 +23,7 @@
 - [審査用デモPCの中継（Mac）](demo-pc.md)
 - [空いたらやる（余った枠の使い道）](spare.md)
 - [自動で始める仕事（設定 → 自動）](routines.md)
+- [途中の話（タスクにしていない会話のやりかけ）](loose-ends.md)
 - [パックの版管理と公開前検査の設計案](pack-release-design.md)
 - [Chrome からパスワードを使う（Mac・DayShirube Dev）](passwords-chrome.md)
 - [パックを使う人と作る人が、一緒に改善するには](pack-community.md)

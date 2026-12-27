@@ -13,18 +13,18 @@
 @keyframes skel-light { 0%, 46%, 100% { opacity: 0; } 18% { opacity: 1; } }
 
 .skel-body i.thin { height: 8px; border-radius: 4px; }
-.skel-body i.head { height: 22px; border-radius: 8px; margin-bottom: 8px; }
+.skel-body i.head { height: 22px; border-radius: 10px; margin-bottom: 8px; }
 .skel-body i.sub { height: 16px; margin-top: 4px; }
-.skel-body i.big { height: 28px; border-radius: 8px; }
+.skel-body i.big { height: 28px; border-radius: 10px; }
 .skel-body i.box { height: 30px; border-radius: 10px; }
-.skel-body i.pill { height: 22px; border-radius: 11px; }
+.skel-body i.pill { height: 22px; border-radius: 10px; }
 .skel-body i.dot { height: var(--w); border-radius: 35%; }
-.skel-body i.area { height: 126px; border-radius: 14px; }
+.skel-body i.area { height: 126px; border-radius: 16px; }
 .skel[data-skel="area"] { position: relative; width: 100%; height: 100%; }
 .sk-area, .skel-body.sk-area i.area { height: 100%; min-height: 126px; border-radius: inherit; }
-.skel-body i.input { height: 64px; border-radius: 14px; }
+.skel-body i.input { height: 64px; border-radius: 16px; }
 .skel-body i:is(.area, .input, .tile)::after { background: color-mix(in srgb, var(--accent) 10%, transparent); }   /* a large face needs less light */
-.skel-body i.tabs { height: 36px; border-radius: 12px; margin-bottom: 2px; }
+.skel-body i.tabs { height: 36px; border-radius: 10px; margin-bottom: 2px; }
 .skel-body i.label { margin: 8px 0 0; }
 
 .sk-item { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
@@ -37,8 +37,8 @@
 .sk-lines { padding: 6px 0; }
 .sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; }
 .sk-tiles { grid-template-columns: repeat(auto-fill, minmax(min(45%, 180px), 1fr)); }
-.skel-body i.tile { height: auto; aspect-ratio: 4 / 3; border-radius: 14px; }
-.sk-card { display: flex; flex-direction: column; gap: 12px; min-height: 143px; padding: 18px 16px 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ring); }
+.skel-body i.tile { height: auto; aspect-ratio: 4 / 3; border-radius: 16px; }
+.sk-card { display: flex; flex-direction: column; gap: 12px; min-height: 143px; padding: 18px 16px 14px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--ring); }
 .sk-card .pill { margin-top: auto; }
 .sk-split { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: start; }
 .sk-nav { padding: 0 10px; }

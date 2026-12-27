@@ -84,19 +84,22 @@ function chatPutImages(root, taken, selector = "img[src]") {
 // document: moving a picture in there would make WebKit load it again, so the row joins this document first.
 function chatReplaceRow(old, node) {
   const images = chatTakeImages(old);
+  const tables = chatReveal.captureTables(old);
   // A late Mermaid render can replace a reply while a diagram is selected.
   const diagrams = new Map();
+  const diagramKey = el => (el.hasAttribute("data-draft") ? "draft:" : "final:") + el.dataset.source;
   for (const el of old.querySelectorAll("ds-diagram[data-source]")) {
-    const key = el.dataset.source;
+    const key = diagramKey(el);
     if (!diagrams.has(key)) diagrams.set(key, []);
     diagrams.get(key).push(el);
   }
   old.replaceWith(node);
   if (typeof cpvRestore === "function") cpvRestore(node);   // code previews (chat-preview.js; PC only)
   chatPutImages(node, images);
+  chatReveal.restoreTables(old, node, tables);
   if (diagrams.size) {
     for (const el of node.querySelectorAll("ds-diagram[data-source]")) {
-      const kept = diagrams.get(el.dataset.source)?.shift();
+      const kept = diagrams.get(diagramKey(el))?.shift();
       if (kept) el.replaceWith(kept);
     }
   }

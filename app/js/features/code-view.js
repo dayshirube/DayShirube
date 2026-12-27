@@ -6,7 +6,7 @@
 "use strict";
 
 const CODEV = { path: null, text: "", editable: false, ed: null, diff: null, models: [], tab: "code", editing: false, saved: 0, busy: false,
-  wrap: localStorage.getItem("focus-code-wrap") === "1", side: localStorage.getItem("focus-code-side") !== "0", scope: "file", sel: null };
+  wrap: localStorage.getItem("focus-code-wrap") === "1", side: localStorage.getItem("focus-code-side") !== "0", scope: "file", span: "work", sel: null };
 let MONACO_P = null;
 
 // ---- Monaco の読み込み（AMD）。読み込んだ後は define.amd を隠す（後から読む Mermaid・Toast UI が AMD の部品として登録されて、window に出なくなるため） ----
@@ -100,7 +100,7 @@ function codeTools() {
   const read = `${iconBtn(I.search, tr("検索"), 'data-code-read="find"')}
     <form data-code-jump><input class="ds-input sm" type="number" inputmode="numeric" min="1" step="1" required aria-label="${tr("行番号")}" placeholder="${tr("行番号")}" style="width:6em"><button class="btn sm">${tr("移動")}</button></form>
     <button class="btn sm" data-code-read="copy" title="${tr("選択範囲がかかる行を丸ごとコピー。未選択なら現在の行")}">${tr("{0}選択行をコピー", { 0: I.copy })}</button>`;
-  box.innerHTML = t === "notes" ? "" : t === "code" ? read + wrap + edit : t === "log" ? segBar("data-code-scope", [["file", tr("このファイル")], ["dir", tr("このフォルダ"), `title="${tr("同じフォルダの中のファイル全部")}"`]], CODEV.scope) + side : side;
+  box.innerHTML = t === "notes" ? "" : t === "code" ? read + wrap + edit : t === "changes" ? codeSpanBar() + side : t === "log" ? segBar("data-code-scope", [["file", tr("このファイル")], ["dir", tr("このフォルダ"), `title="${tr("同じフォルダの中のファイル全部")}"`]], CODEV.scope) + side : side;
   codeDirtyMark();
 }
 function codeDirtyMark() { const m = drawer.querySelector(".code-dirty"); if (m) m.hidden = !codeDirty(); }
@@ -132,18 +132,31 @@ const shortRel = (rel) => esc(rel.split("/").pop() || rel) + (rel.includes("/") 
 
 // ---- タブ「変更」: 最後のコミットからの差分。左にリポジトリ全体の変わったファイル ----
 async function codeChanges(sel) {
+  if (CODEV.span === "branch") { codeBranch(); return; }   // code-branch.js
   const body = drawer.querySelector(".code-body"), path = CODEV.path;
   body.innerHTML = loadingShape("lines");
   let j;
   try { [j] = await Promise.all([apiGet("/api/code?action=changes&path=" + encodeURIComponent(sel || path)), loadMonaco()]); }
   catch (e) { body.innerHTML = `<div class="readonly-note">${I.alert}<span>${esc(e.message)}</span></div>`; return; }
-  if (CODEV.path !== path || CODEV.tab !== "changes") return;
+  if (CODEV.path !== path || CODEV.tab !== "changes" || CODEV.span === "branch") return;
   if (!j.repo) { body.innerHTML = `<div class="readonly-note">${I.note}<span>${tr("このフォルダは Git のリポジトリではないので、変更・履歴は出せません。")}</span></div>`; return; }
   const cur = sel || path;
+  // Nothing uncommitted in this file: show the newest commit that touched it instead of an empty diff.
+  if (!j.changed && j.latest?.files.some((f) => f.rel === j.rel)) { codeLatest(body, j, cur); return; }
   const list = j.files.map((f) => { const dir = f.rel.endsWith("/"); return `<button class="code-file ${f.path === cur ? "on" : ""}" ${dir || f.st === "D" ? "disabled" : `data-code-chg="${esc(f.path)}"`} title="${esc(f.rel)}">${stBadge(f.st)}<span>${shortRel(f.rel.replace(/\/$/, ""))}${dir ? "<small>（フォルダごと）</small>" : ""}</span></button>`; }).join("");
   body.innerHTML = `<div class="code-split"><aside class="code-side"><div class="code-side-h">${tr("{0} の変更 {1}件", { 0: esc(j.repo_name), 1: j.files.length })}<small>${tr("最後のコミットから（まだコミットしていないもの）")}</small></div>${list || `<div class="sub" style="padding:8px">${tr("変更はありません")}</div>`}</aside>
     <div class="code-main"><div class="code-cap">${stBadge(j.changed ? (j.tracked ? "M" : "?") : "")}<b>${esc(j.rel)}</b><span class="sub">${j.changed ? (j.tracked ? tr("左＝最後のコミット・右＝今") : tr("Git にまだ入れていないファイル（全部が追加）")) : tr("最後のコミットから変わっていません")}</span>${cur !== path && (DOCS.list || []).some((d) => d.path === cur) ? `<button class="btn sm" data-doc="${esc(cur)}">${tr("開く")}</button>` : ""}</div><div class="code-host diff"></div></div></div>`;
   codeShowDiff(body.querySelector(".code-host"), j.old, j.new, cur);
+}
+function codeLatest(body, j, cur) {
+  const c = j.latest, f = c.files.find((x) => x.rel === j.rel);
+  const where = c.in_head ? tr("コミット済みです。このファイルを最後に変えたコミットを出しています。") : tr("コミット済みです。変更はブランチ {0} にあり、いま開いているファイルには入っていません。", { 0: esc(c.branch || c.short) });
+  const pending = j.files.filter((x) => !x.rel.endsWith("/") && x.st !== "D");
+  body.innerHTML = `<div class="code-split"><aside class="code-side"><div class="code-side-h">${tr("このコミットのファイル {0}件", { 0: c.files.length })}<small><code>${esc(c.short)}</code> ${esc(c.subject)}</small></div>
+      ${c.files.map((x) => `<button class="code-file ${x.rel === f.rel ? "on" : ""}" data-code-cfile="${esc(x.rel)}" data-old-rel="${esc(x.old_rel || "")}" data-sha="${esc(c.sha)}" title="${esc(x.rel)}">${stBadge(x.st)}<span>${shortRel(x.rel)}</span>${x.add != null ? `<small class="add">+${x.add}</small><small class="del">−${x.del}</small>` : ""}</button>`).join("")}
+      ${pending.length ? `<div class="code-side-h">${tr("まだコミットしていない変更 {0}件", { 0: pending.length })}</div>${pending.map((x) => `<button class="code-file" data-code-chg="${esc(x.path)}" title="${esc(x.rel)}">${stBadge(x.st)}<span>${shortRel(x.rel)}</span></button>`).join("")}` : ""}</aside>
+    <div class="code-main"><div class="code-cap"><span>${where}</span><span class="sub">${esc(c.date)}・${esc(c.author)}・${tr("左＝コミットの前・右＝コミットの後")}</span></div><div class="code-host diff"></div></div></div>`;
+  codeCommitFile(c.sha, f.rel, f.old_rel);
 }
 // ---- タブ「履歴」: このファイル（かフォルダ）のコミット。選ぶと、そのコミットで変わったファイルと差分 ----
 async function codeLog() {

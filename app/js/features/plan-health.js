@@ -10,17 +10,17 @@ function planHealthStyle() {
   s.id = "plan-health-style";
   s.textContent = `
 .ph-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-.ph-tile { --track: color-mix(in srgb, var(--ink) 8%, transparent); padding: 12px 14px; border-radius: 14px; background: var(--surface-2); display: grid; gap: 6px; }
-.ph-label { display: flex; align-items: center; gap: 6px; font-size: calc(12.5px * var(--fs, 1)); color: var(--ink-2); font-weight: 600; }
+.ph-tile { --track: color-mix(in srgb, var(--ink) 8%, transparent); padding: 12px 14px; border-radius: 16px; background: var(--surface-2); display: grid; gap: 6px; }
+.ph-label { display: flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); font-weight: 600; }
 .ph-label svg { width: 14px; height: 14px; }
-.ph-val { font-size: calc(26px * var(--fs, 1)); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ph-val { font-size: calc(28px * var(--fs, 1)); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .ph-val u { text-decoration: none; font-size: .6em; font-weight: 600; margin-left: 1px; }
-.ph-none { font-size: calc(15px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); }
+.ph-none { font-size: calc(16px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); }
 .ph-val small { font-size: calc(12px * var(--fs, 1)); font-weight: 500; color: var(--ink-3); margin-left: 6px; }
 .ph-tile.good .ph-val { color: var(--good); }
 .ph-tile.bad .ph-val { color: var(--critical); }
-.ph-goal { font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
-.ph-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: calc(11.5px * var(--fs, 1)); color: var(--ink-3); }
+.ph-goal { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
+.ph-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 .ph-dot { width: 14px; height: 14px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 10%, transparent); cursor: pointer; }
 .ph-dot.night { background: var(--good); }
 .ph-dot.day { background: color-mix(in srgb, var(--warning) 70%, transparent); }

@@ -1,5 +1,5 @@
 // People screen: the sheet before a meeting, recording a talk, adding and editing a person.
-// Run with: tests/code-viewer-server.py --people (a fresh fixture each time). SHOTS=<dir> saves screenshots, PART=main|looks runs one half.
+// Run with: tests/code-viewer-server.py --people --chat-agents (a fresh fixture each time). SHOTS=<dir> saves screenshots, PART=main|looks|filters runs one part.
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 const origin = process.argv[4] || "http://127.0.0.1:8976";
@@ -14,6 +14,7 @@ async function open(opts = {}) {
   await page.addInitScript(() => { localStorage.setItem("focus-tour-off", "1"); localStorage.setItem("focus-edit", "on"); });
   await page.goto(origin + "/#/people");
   await page.locator(".person-card").first().waitFor();
+  await page.mouse.move(640, 5);   // on Linux the pointer starts in the corner, which keeps the sidebar open over the cards
   return { browser, page, errors, shot: async (name) => { if (shots) { await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/${name}.png` }); } } };
 }
 
@@ -114,7 +115,37 @@ async function looks() {
   }
 }
 
+// Saved filters must not leave the screen empty with no way out
+async function filters() {
+  const { browser, page, errors, shot } = await open();
+  try {
+    const reopen = async (saved) => {
+      await page.evaluate((x) => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, v); }, saved);
+      await page.reload();
+    };
+    // a project nobody belongs to: say which one, and offer to clear it
+    const id = await page.evaluate(() => PROJECTS.find((p) => !PEOPLE.some((x) => tasksOf(x).some((t) => t.project.id === p.id)) && !(p.members || []).length)?.id);
+    assert.ok(id, "the fixture has a project without people");
+    await reopen({ "focus-proj": JSON.stringify([id]) });
+    const clear = page.locator("#view button[data-proj]");
+    await clear.waitFor();
+    assert.equal(await page.locator(".person-card").count(), 0);
+    await shot("filtered");
+    await clear.click();
+    await page.locator(".person-card").first().waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("focus-proj")), "[]");
+    // a project that is gone
+    await reopen({ "focus-proj": '["no-such-project"]' });
+    await page.locator(".person-card").first().waitFor();
+    // a circle nobody has
+    await reopen({ "focus-proj": "[]", "people-circle": "side" });
+    await page.locator(".person-card").first().waitFor();
+    assert.equal(await page.locator(".person-card").count(), await page.evaluate(() => PEOPLE.length));
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+}
+
 (async () => {
-  for (const [name, part] of Object.entries({ main, looks })) if (!process.env.PART || process.env.PART === name) await part();
+  for (const [name, part] of Object.entries({ main, looks, filters })) if (!process.env.PART || process.env.PART === name) await part();
   console.log("people: ok");
 })().catch((err) => { console.error(err); process.exit(1); });

@@ -9,6 +9,7 @@ VIEWS["ai-history"] = viewAiHistory;
 // 画面を描いた後に呼ぶ処理（拡張の画面の after）。route → 関数
 const VIEW_AFTER = { settings: ({ el }) => settingsSupportAfter(el), packs: packsAfter, guide: guideAfter };
 VIEW_AFTER["ai-history"] = aiHistoryAfter;
+VIEW_AFTER.today = opts => launchWork.today(opts);
 VIEW_AFTER.board = () => boardAi?.after();
 VIEW_AFTER.toolbox = skillEffectsAfter;
 // サイドバーの1項目の中に、切り替えで並ぶ画面（画面の上の「週 ／ 月 ／ 長期」など）。項目の route → [画面の route, 名前]
@@ -146,7 +147,7 @@ function render(animate = true, opts = {}) {
           if (a === keep.budget) a.focus({ preventScroll: true });
         }
       }
-      if (a && a.matches?.(".chat-input, #memoTitle, #memoText, #packSearch, #guideSearch, [data-support-form] [id]")) {
+      if (a && a.matches?.(".chat-input, #launcherMaterial, #memoTitle, #memoText, #packSearch, #guideSearch, [data-support-form] [id]")) {
         let n = a.classList.contains("chat-input") ? $(`.chat-input[data-pane="${a.dataset.pane}"]`) : $("#" + a.id);
         // 中身が同じなら、書いていた入力欄そのものを戻す（⌘Z の取り消し履歴や拡張がつけた状態を保つ）
         if (n && n !== a && n.tagName === a.tagName && n.value === a.value) {
@@ -220,7 +221,7 @@ function moveIndicator(target) {
   const active = $("#nav a.active");
   const selected = navFolderRow(active);
   $$("#nav > [data-nav-folder]").forEach((folder) => folder.classList.toggle("active", folder === selected));
-  const a = target instanceof Element ? navFolderRow(target) : selected;
+  const a = navSectionRow(target instanceof Element ? navFolderRow(target) : selected);
   const ind = $("#navIndicator"); if (!a || !ind) return;
   const instant = target != null && !(target instanceof Element);
   const horizontal = matchMedia("(max-width: 860px)").matches;
@@ -249,7 +250,7 @@ setInterval(() => {
     tl.outerHTML = timeline(D.daily?.[iso(TODAY)], meetingsFor(TODAY));
   }
   const nc = $("#now-card");
-  if (nc) nc.outerHTML = nowPanel();
+  if (nc && !nc.querySelector(":popover-open")) nc.outerHTML = nowPanel();   // an open "…" menu waits for the next minute
   actualTick();
 }, 60000);
 

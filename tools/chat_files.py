@@ -96,40 +96,8 @@ def _pptx(z: zipfile.ZipFile) -> str:
 
 
 def _xlsx(z: zipfile.ZipFile) -> str:
-    shared = []
-    if "xl/sharedStrings.xml" in z.namelist():
-        for si in ET.fromstring(z.read("xl/sharedStrings.xml")):
-            shared.append("".join(el.text or "" for el in si.iter() if _local(el.tag) == "t"))
-    names = {}
-    try:   # シート名（workbook.xml の順と、rels の対応）
-        rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))}
-        for s in ET.fromstring(z.read("xl/workbook.xml")).iter():
-            if _local(s.tag) == "sheet":
-                rid = next((v for k, v in s.attrib.items() if _local(k) == "id"), None)
-                tgt = (rels.get(rid) or "").lstrip("/")
-                names["xl/" + tgt if not tgt.startswith("xl/") else tgt] = s.get("name")
-    except Exception:
-        pass
-    out = []
-    for n in sorted(n for n in z.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", n)):
-        rows = []
-        for row in ET.fromstring(z.read(n)).iter():
-            if _local(row.tag) != "row":
-                continue
-            cells = []
-            for c in row:
-                if _local(c.tag) != "c":
-                    continue
-                v = next((el.text for el in c if _local(el.tag) == "v"), None)
-                if c.get("t") == "s" and v is not None:
-                    v = shared[int(v)] if int(v) < len(shared) else ""
-                elif c.get("t") == "inlineStr":
-                    v = "".join(el.text or "" for el in c.iter() if _local(el.tag) == "t")
-                cells.append(v or "")
-            if any(cells):
-                rows.append("\t".join(cells))
-        out.append(f"## シート {names.get(n) or Path(n).stem}\n" + "\n".join(rows))
-    return "\n\n".join(out)
+    import sheet_read
+    return "\n\n".join(f"## シート {s['name']}\n" + "\n".join("\t".join(r) for r in s["rows"]) for s in sheet_read.as_rows(sheet_read.read(z)))
 
 
 def extract_text(f: Path) -> str | None:

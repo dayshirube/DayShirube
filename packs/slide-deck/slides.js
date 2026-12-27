@@ -19,6 +19,13 @@
     { value: "present", label: tr("発表用（1枚に1つの図・大きな文字）") },
     { value: "read", label: tr("読む資料用（1枚に図を2〜4つ・注つき）") },
   ];
+  // The picture of the first screen: three slides, the front one with a chart (classes: .wa-* in app/ui-parts.css)
+  const WELCOME_ART = `<svg viewBox="0 0 480 320" preserveAspectRatio="xMidYMid meet">
+    <g class="wa-1"><g transform="translate(46 74) rotate(-8)"><rect class="wa-paper" width="214" height="126" rx="10"/><path class="wa-violet" d="M10 0h76v126H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0z"/><rect class="wa-white" x="16" y="50" width="50" height="8" rx="4"/><rect class="wa-white" x="16" y="66" width="34" height="5" rx="2.5" opacity=".6"/><rect class="wa-line" x="104" y="28" width="88" height="7" rx="3.5"/><rect class="wa-line" x="104" y="46" width="70" height="7" rx="3.5"/><rect class="wa-line" x="104" y="64" width="80" height="7" rx="3.5"/></g></g>
+    <g class="wa-2"><g transform="translate(238 32) rotate(7)"><rect class="wa-paper" width="204" height="120" rx="10"/><rect class="wa-soft" x="12" y="12" width="180" height="70" rx="6"/><circle class="wa-warm" cx="158" cy="33" r="10"/><path class="wa-main" opacity=".55" d="M12 82l46-42 32 28 24-18 78 32z"/><rect class="wa-ink" x="12" y="94" width="92" height="7" rx="3.5"/></g></g>
+    <g class="wa-3"><g transform="translate(98 112)"><rect class="wa-paper" width="288" height="164" rx="12"/><rect class="wa-ink" x="22" y="22" width="138" height="11" rx="5.5"/><rect class="wa-line" x="22" y="42" width="92" height="7" rx="3.5"/>
+      <rect class="wa-soft" x="24" y="110" width="20" height="30" rx="4"/><rect class="wa-soft" x="52" y="98" width="20" height="42" rx="4"/><rect class="wa-soft" x="80" y="104" width="20" height="36" rx="4"/><rect class="wa-soft" x="108" y="84" width="20" height="56" rx="4"/><rect class="wa-main" x="136" y="66" width="20" height="74" rx="4"/>
+      <circle cx="222" cy="98" r="31" fill="none" stroke="var(--line)" stroke-width="13"/><circle cx="222" cy="98" r="31" fill="none" stroke="var(--accent)" stroke-width="13" stroke-dasharray="121 74" transform="rotate(-90 222 98)"/><circle cx="222" cy="98" r="31" fill="none" stroke="#eda100" stroke-width="13" stroke-dasharray="34 161" transform="rotate(136 222 98)"/></g></g></svg>`;
   const STATUS = { outline: "構成だけ", draft: "中身あり", built: "書き出し済み" };
   const DESIGN = {
     forest: { name: "フォレスト", note: "深緑と白、数字を大きく", bg: "#fbfcf9", ink: "#102f2b", sub: "#526862", accent: "#00745d", soft: "#dfefe7", mute: "#bdcec6", dark: "#103730", neg: "#ac4c32" },
@@ -102,6 +109,7 @@
         S.rec = next;
         S.list[S.key] = next.index;
         render();
+        prove();
         return true;
       } catch (e) {
         const latest = await call("get", { group: GROUP, key: S.key });
@@ -288,6 +296,7 @@
     try {
       await loadDeck(key);
       render();
+      prove();
     } catch { DSUI.toast(tr("スライドを読み込めませんでした"), { kind: "err" }); }
     finally { app.inert = false; }
   }
@@ -306,10 +315,15 @@
       return;
     }
     if (!S.key) {
-      app.innerHTML = DSUI.empty({
-        title: tr("まだスライドがありません"), icon: false,
-        body: tr("右下のチャットで、テーマ・相手・目的を伝えてください。AI が構成案から作ります。"),
-        button: { label: tr("チャットにひな形を入れる"), data: { act: "draft" }, primary: false },
+      app.innerHTML = DSUI.welcome({
+        title: tr("伝えたいことを、スライドに"), art: WELCOME_ART,
+        body: tr("テーマ・相手・目的を伝えると、AI が構成案から作ります。"),
+        buttons: [{ label: tr("チャットで作り始める"), icon: "plus", data: { act: "draft" } }],
+        steps: [
+          { title: tr("伝える"), body: tr("テーマ・相手・目的・持ち時間") },
+          { title: tr("構成を決める"), body: tr("1枚ごとに言いたいことを1文で") },
+          { title: tr("仕上げて書き出す"), body: tr("PowerPoint で編集できます") },
+        ],
       });
       return;
     }
@@ -431,8 +445,9 @@
         ${playButton(s.id)}${versionsOf(s).length ? `<button type="button" class="ds-btn sm ghost sld-back" data-act="back" title="${tr("前の内容を見て選べます")}">${glyph("M4 4v6h6M4.6 10A8 8 0 1 1 4 14M12 8v4l3 2")} ${tr("編集前に戻す")}</button>` : ""}${jump}<span class="ds-tag sld-rough">${tr("簡易プレビュー")}</span><span class="ds-spacer"></span>
         <span class="ds-muted">${folio(ss, i)} / ${ss.filter(x => samePart(x, s)).length}</span></div>
       <div class="sld-frame big" title="${tr("ダブルクリックで編集")}">${face(s)}</div>`;
-    const cs = s.comments || [], time = secondsOf(s.notes);
-    $in(".sld-side").innerHTML = `<div class="ds-card sld-comments">
+    const cs = s.comments || [], time = secondsOf(s.notes), proof = slideProof.card(ss, s, x => folio(ss, ss.indexOf(x)));
+    $in(".sld-side").innerHTML = `<div class="ds-card sld-proof"${proof ? "" : " hidden"}>${proof}</div>
+      <div class="ds-card sld-comments">
         <div class="ds-h">${tr("直してほしいこと")}<small>${tr("AI が次に直すときに読みます")}</small></div>
         ${cs.length ? `<div class="sld-clist">${cs.map((c) => `
           <label class="sld-c${c.done ? " done" : ""}"><input type="checkbox" class="ds-check" data-act="done" data-cid="${esc(c.id)}" ${c.done ? "checked" : ""}>
@@ -445,6 +460,16 @@
         <div class="ds-h">${tr("話す内容")}<small>${time ? tr("約 {0}", { 0: mmss(time) }) : ""}</small></div>
         <button type="button" class="sld-notes" data-act="edit" data-focus="notes" data-id="${esc(s.id)}" title="${tr("押して編集")}">${s.notes ? esc(s.notes) : `<span class="ds-muted">${tr("（原稿なし）")}</span>`}</button>
       </div>`;
+  }
+  // Compare the numbers with the material, then repaint that card only.
+  function prove() {
+    slideProof.load(S.key, S.rec, again => {
+      if (again) return prove();
+      const box = $in(".sld-proof"), ss = slides(), s = ss.find(x => x.id === S.open);
+      if (!box || !s) return;
+      box.innerHTML = slideProof.card(ss, s, x => folio(ss, ss.indexOf(x)));
+      box.hidden = !box.innerHTML;
+    });
   }
   // Scroll the list only, never the whole screen.
   function reveal(el) {
@@ -462,6 +487,9 @@
   // ---- actions ---------------------------------------------------------------
   const deckLabel = () => tr("「{0}」（スライドのパック、ID {1}）", { 0: deck().title, 1: S.key });
   async function askAI(text) { await DSUI.chat(text, { title: tr("スライド") }); }
+
+  // With material, the AI goes from reading to the .pptx in one run (SKILL.md "材料から一気に").
+  const fromMaterial = () => tr("{0} を、材料を読んで構成から書き出しまで一気に作って。数字には出どころを付けて。", { 0: deckLabel() });
 
   async function newDeck() {
     const v = await DSUI.dialog({
@@ -490,7 +518,7 @@
     await loadList();
     await loadDeck(v);
     render();
-    await askAI(tr("{0} の構成案を作って。1枚ごとに言いたいことを1文で。", { 0: deckLabel() }) + (deck()?.density === "read" ? tr("読む資料用なので、1枚に図を2〜4つ並べる形で。") : ""));
+    await askAI((deck()?.sources?.length ? fromMaterial() : tr("{0} の構成案を作って。1枚ごとに言いたいことを1文で。", { 0: deckLabel() })) + (deck()?.density === "read" ? tr("読む資料用なので、1枚に図を2〜4つ並べる形で。") : ""));
   }
 
   async function settings() {
@@ -688,7 +716,7 @@
     if (!b || b.disabled) return;
     const act = b.dataset.act, id = b.dataset.id, cid = b.dataset.cid;
     if (act === "find") return slideWorkbench.library(sorted(), S.key, key => call("get", { group: GROUP, key }), choose, face);
-    if (act === "draft") return DSUI.chat(tr("スライドのパックで新しい資料を作って。まず構成案を見せてください。\nテーマ：\n相手：\n目的：\n持ち時間："), { draft: true, beside: true });
+    if (act === "draft") return DSUI.chat(tr("スライドのパックで新しい資料を作って。\nテーマ：\n相手：\n目的：\n持ち時間：\n材料（資料・メモ・タスク）："), { draft: true, beside: true });
     if (act === "play") {
       const d = deck();
       // Appendix slides are hidden in the exported deck. Start one explicitly for Q&A.
@@ -704,6 +732,7 @@
     if (act === "settings") return settings();
     if (act === "file") return DSUI.openDoc(deck().file).then((ok) => ok || DSUI.copy(deck().file, tr("パスをコピーしました")));
     if (act === "build") {
+      if (!slides().length && deck().sources?.length) return askAI(fromMaterial());
       if (!slides().length) return askAI(tr("{0} の構成案を作って。1枚ごとに言いたいことを1文で。", { 0: deckLabel() }));
       return askAI(tr("{0} を .pptx に書き出して、画面の縮小画像も作り直して。", { 0: deckLabel() }) + (slides().some((s) => Object.keys(s.body || {}).length) ? "" : tr("中身がまだの枚は、構成と材料から先に作って。")));
     }
@@ -717,6 +746,8 @@
     }
     if (act === "up" || act === "down") return move(id, act === "up" ? -1 : 1);
     if (act === "open") return openPage(id);
+    if (act === "origin") return slideProof.open(S.open, Number(b.dataset.n));
+    if (act === "prove") return askAI(tr("{0} の数字を材料と照らし合わせて。要確認 {1}件と、出どころのない数字 {2}件を直してください。材料にない数字は「仮定」と書くか、スライドから外して。", { 0: deckLabel(), 1: slideProof.counts().bad, 2: slideProof.counts().open }));
     if (act === "addc") return addComment();
     if (act === "rmc") return mutate((d) => { const s = d.slides.find((x) => x.id === S.open); if (s) s.comments = (s.comments || []).filter((c) => c.id !== cid); }, { content: false });
   });
@@ -762,6 +793,7 @@
     if (next.error && S.ready && !S.error) return DSUI.toast(next.error, { kind: "err" });   // keep what is on the screen
     const typed = $in("[data-sld=comment]")?.value || "";
     Object.assign(S, next, { ready: true });
+    prove();
     if (S.key !== key) S.open = null;
     if (JSON.stringify([S.list, S.brands, S.rec, S.past, S.error]) === before) return;
     render();

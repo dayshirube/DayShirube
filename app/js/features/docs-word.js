@@ -86,7 +86,14 @@ async function wordBlocks(D, parent, ctx = {}) {
     if (wordSkip(el)) continue;
     const tag = el.tagName;
     const quote = ctx.quote ? { indent: { left: 360 }, border: { left: { style: D.BorderStyle.SINGLE, size: 18, color: "3572B0", space: 10 } } } : {};
-    if (/^H[1-6]$/.test(tag)) { out.push(new D.Paragraph({ heading: D.HeadingLevel["HEADING_" + tag[1]], children: wordRuns(D, el) })); continue; }
+    if (el === ctx.plan?.drop) continue;   // the title is on the cover (docs-word-finish.js)
+    if (/^H[1-6]$/.test(tag)) {
+      out.push(wordHeading(D, el, ctx.plan));
+      if (ctx.plan?.toc && el === ctx.plan.after) out.push(...wordContents(D, ctx.plan));
+      continue;
+    }
+    if (el.classList.contains("mdb-toc")) { if (ctx.plan && !ctx.plan.toc) out.push(...wordContents(D, ctx.plan)); continue; }
+    if (el.classList.contains("mdb-panel")) { out.push(...(await wordCallout(D, el, ctx))); continue; }
     if (el.classList.contains("md-math")) { out.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 80, after: 160 }, children: [wordMath(D, el)] })); continue; }
     if (tag === "P") {
       const imgs = [...el.querySelectorAll("img")].filter((im) => !wordSkip(im));
@@ -96,7 +103,7 @@ async function wordBlocks(D, parent, ctx = {}) {
       continue;
     }
     if (tag === "UL" || tag === "OL") { out.push(...(await wordList(D, el, 0, ctx))); continue; }
-    if (tag === "TABLE") { out.push(wordTable(D, el), new D.Paragraph({ spacing: { after: 80 }, children: [] })); continue; }
+    if (tag === "TABLE") { out.push(wordTable(D, el), wordGap(D, 240)); continue; }
     if (tag === "PRE") {
       const lines = (el.querySelector("code")?.textContent ?? el.textContent).replace(/\n$/, "").split("\n");
       out.push(...lines.map((ln, i) => new D.Paragraph({ shading: { type: D.ShadingType.CLEAR, color: "auto", fill: "F5F5F3" }, spacing: { before: i ? 0 : 80, after: i === lines.length - 1 ? 160 : 0, line: 260 }, children: [new D.TextRun({ text: ln || " ", font: WORD_MONO, size: 18 })] })));
@@ -163,48 +170,56 @@ async function wordList(D, list, level, ctx) {
 const WORD_PAGE_W = 11906 - 1134 * 2;   // A4 の本文の幅（twip）
 
 function wordTable(D, t) {
-  const border = { style: D.BorderStyle.SINGLE, size: 4, color: "D9D9D6" };
   const trs = [...t.querySelectorAll("tr")];
   // 列の幅: 画面での幅の比で本文の幅を分ける（Word 以外〔Pages・Google ドキュメント〕でも表が本文の幅いっぱいになる）
   const first = trs[0] ? [...trs[0].children] : [], tot = first.reduce((a, c) => a + (c.getBoundingClientRect().width || 1), 0) || 1;
   // 細すぎる列は 1000 twip（約 1.8cm）まで広げ、合計を本文の幅にそろえる（「項目」が1文字ずつ折り返さないように）
   const raw = first.map((c) => Math.max(1000, WORD_PAGE_W * (c.getBoundingClientRect().width || 1) / tot)), sum = raw.reduce((a, b) => a + b, 0) || 1;
   const cols = raw.map((w) => Math.round(w * WORD_PAGE_W / sum));
-  const rows = trs.map((tr0) => {
-    const head = !!tr0.closest("thead") || [...tr0.children].every((c) => c.tagName === "TH");
-    return new D.TableRow({ tableHeader: head, children: [...tr0.children].map((c, i) => new D.TableCell({
+  const look = wordTableLook(D, trs);
+  const rows = trs.map((tr0, n) => {
+    const head = look.isHead(tr0), bold = head || look.total(tr0);
+    return new D.TableRow({ tableHeader: head, cantSplit: true, children: [...tr0.children].map((c, i) => new D.TableCell({
       width: cols[i] ? { size: cols[i], type: D.WidthType.DXA } : undefined,
-      shading: head ? { type: D.ShadingType.CLEAR, color: "auto", fill: "F2F2F0" } : undefined,
-      margins: { top: 60, bottom: 60, left: 100, right: 100 },
-      borders: { top: border, bottom: border, left: border, right: border },
-      children: [new D.Paragraph({ children: wordRuns(D, c, head ? { bold: true } : {}) })],
+      shading: head ? { type: D.ShadingType.CLEAR, color: "auto", fill: WORD_HEAD } : undefined,
+      margins: { top: 70, bottom: 70, left: 100, right: 100 }, verticalAlign: D.VerticalAlign.CENTER,
+      borders: look.borders(tr0),
+      children: [new D.Paragraph({ alignment: look.align[i], keepNext: look.keep(n), spacing: { line: 280 }, children: wordRuns(D, c, bold ? { bold: true } : {}) })],
     })) });
   });
   return new D.Table({ width: { size: WORD_PAGE_W, type: D.WidthType.DXA }, columnWidths: cols.length ? cols : undefined, rows });
 }
 
+// The Word file of the document on the screen
+async function wordBlob(src, path) {
+  const D = await loadDocx(), F = wordFont();
+  if (src.querySelector(".md-math")) await mathLoad().catch(() => {});   // equations need KaTeX (math.js)
+  const plan = wordPlan(src, path, await wordFacts(path, DOCS.cur?.text)), children = await wordBlocks(D, src, { plan });
+  if (plan.toc && !plan.after) children.unshift(...wordContents(D, plan), ...(src.querySelectorAll("h1, h2, h3").length > 14 ? [new D.Paragraph({ children: [new D.PageBreak()] })] : []));   // a short list shares its page with the text
+  const heading = (size, before, after, more = {}) => ({ run: { font: F, size, bold: true, color: WORD_INK }, paragraph: { spacing: { before, after }, ...more } });
+  const ruled = heading(28, 360, 120, { border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: "DDDDDD", space: 4 } } });
+  const looks = [heading(36, 240, 160), ruled, heading(24, 240, 80), heading(22, 200, 60)].slice(plan.shift);
+  const doc = new D.Document({
+    title: plan.title, creator: "DayShirube", pageNumbers: wordNoPages,
+    styles: { default: { document: { run: { font: F, size: 21 }, paragraph: { spacing: { line: 320 } } }, ...Object.fromEntries(looks.map((look, i) => [`heading${i + 1}`, look])) } },
+    numbering: { config: [{ reference: "ol", levels: Array.from({ length: 9 }, (_, i) => ({ level: i, format: [D.LevelFormat.DECIMAL, D.LevelFormat.LOWER_LETTER, D.LevelFormat.LOWER_ROMAN][i % 3], text: `%${i + 1}.`, alignment: D.AlignmentType.START, style: { paragraph: { indent: { left: 420 * (i + 1), hanging: 300 } } } })) }] },
+    sections: wordSections(D, plan, children),
+  });
+  return { blob: await D.Packer.toBlob(doc), toc: plan.toc };
+}
+
+// Also the way `tasks.py doc word` saves without a person at the screen (doc-shot.js)
+async function docWordSave(overwrite = false) {
+  const path = DOCS.cur.path, { blob, toc } = await wordBlob(drawer.querySelector(".md-body"), path);
+  const data = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+  return { ...(await api("/api/md", { action: "word", path, data, overwrite })), toc };
+}
+
 async function docWord(overwrite = false) {
-  const src = drawer.querySelector(".md-body"), path = DOCS.cur?.path; if (!src || !path) { toast(tr("資料を読み込み中です"), "warn"); return; }
+  if (!drawer.querySelector(".md-body") || !DOCS.cur?.path) { toast(tr("資料を読み込み中です"), "warn"); return; }
   if (WORD.busy) return; WORD.busy = true; WORD.olInst = 0;
   try {
-    const D = await loadDocx(), F = wordFont();
-    if (src.querySelector(".md-math")) await mathLoad().catch(() => {});   // equations need KaTeX (math.js)
-    const children = await wordBlocks(D, src);
-    const title = (src.querySelector("h1")?.textContent || path.split("/").pop().replace(/\.md$/i, "")).trim();
-    const doc = new D.Document({
-      title, creator: "DayShirube",
-      styles: {
-        default: { document: { run: { font: F, size: 21 }, paragraph: { spacing: { line: 320 } } },
-          heading1: { run: { font: F, size: 36, bold: true, color: "1A1A1A" }, paragraph: { spacing: { before: 240, after: 160 } } },
-          heading2: { run: { font: F, size: 28, bold: true, color: "1A1A1A" }, paragraph: { spacing: { before: 320, after: 120 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 4, color: "DDDDDD", space: 4 } } } },
-          heading3: { run: { font: F, size: 24, bold: true, color: "1A1A1A" }, paragraph: { spacing: { before: 240, after: 80 } } } },
-      },
-      numbering: { config: [{ reference: "ol", levels: Array.from({ length: 9 }, (_, i) => ({ level: i, format: [D.LevelFormat.DECIMAL, D.LevelFormat.LOWER_LETTER, D.LevelFormat.LOWER_ROMAN][i % 3], text: `%${i + 1}.`, alignment: D.AlignmentType.START, style: { paragraph: { indent: { left: 420 * (i + 1), hanging: 300 } } } })) }] },
-      sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, children }],
-    });
-    const blob = await D.Packer.toBlob(doc);
-    const data = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
-    const r = await api("/api/md", { action: "word", path, data, overwrite });
+    const r = await docWordSave(overwrite);
     if (r.exists) {
       WORD.busy = false;
       if (await askOk(tr("同じ名前の Word があります。上書きしますか？\n{0}", { 0: r.path }))) return docWord(true);
@@ -212,7 +227,8 @@ async function docWord(overwrite = false) {
     }
     const name = r.path.split("/").pop();
     await docsCheck({ self: true });
-    toast(r.downloads ? tr("Word を「ダウンロード」に保存しました（{0}。資料庫には書きません）", { 0: name }) : tr("Word を保存しました（同じフォルダの {0}）", { 0: name }), "ok", r.downloads ? null : { label: tr("開く"), run: () => openDoc(r.path) });
+    const saved = r.downloads ? tr("Word を「ダウンロード」に保存しました（{0}。資料庫には書きません）", { 0: name }) : tr("Word を保存しました（同じフォルダの {0}）", { 0: name });
+    toast(r.toc ? `${saved}\n${tr("目次のページ番号は、Word で目次を右クリックして「フィールドの更新」を押すと入ります")}` : saved, "ok", r.downloads ? null : { label: tr("開く"), run: () => openDoc(r.path) });
   } catch (e) { toast(tr("Word を作れませんでした: {0}", { 0: e.message }), "err"); }
   finally { WORD.busy = false; }
 }

@@ -246,3 +246,14 @@ Object.assign(UI_MESSAGES_EN, {
   "新しいチャットで実行し、回答をクラウド運用室に保存します。": "Runs in a new chat and saves the answer in Cloud Operations.",
   "送信して分析": "Send and analyze",
 });
+
+Object.assign(UI_MESSAGES_EN, {
+  "仕事セット": "Work sets", "続き・仕事セット": "Resume or set up", "セットを作る": "New set",
+  "タスクを選ぶ": "Choose task", "AIで提案・整理": "Suggest or organize with AI",
+  "仕事セットを確認": "Review work set", "中断して保存": "Pause and save", "作業を再開": "Resume work",
+  "前回の会話": "Previous chat", "スキルを読み込む": "Load skills", "設定を保存": "Save settings",
+  "この作業だけで使うもの": "Extras for this task", "中断後に終了するアプリを選ぶ": "Choose apps to quit after pausing",
+  "終了するアプリを選ぶ": "Choose an app to quit", "終了できるアプリはありません": "No eligible apps",
+  "名前と項目を選んでください": "Enter a name and choose an item", "項目を選んでください": "Select an item",
+  "利用できません": "Unavailable"
+});

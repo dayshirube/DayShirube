@@ -1,4 +1,4 @@
-/* Mac load history. Sampling and notifications run in the local server. */
+/* Load history of a Mac, Windows, or Windows with WSL. Sampling and notifications run in the local server. */
 "use strict";
 
 const PC_MONITOR = { hours: 1, at: null, data: null, busy: false, error: "", revealed: null, retry: null };
@@ -13,7 +13,7 @@ window.addEventListener("hashchange", () => { PC_MONITOR.revealed = null; });
 function pcMonitorNeedsRefresh() {
   const d = PC_MONITOR.data;
   return PC_MONITOR.error === "waiting" || (d?.enabled &&
-    (d.sample_error || !d.samples.length || (d.platform === "windows" && PC_MONITOR.at === null)));
+    (d.sample_error || !d.samples.length || (d.platform && PC_MONITOR.at === null)));
 }
 
 function pcRetryMonitor() {
@@ -85,6 +85,7 @@ function pcMonitorTime(at, full = false) {
 const PC_PRESSURE = { normal: ["正常", 0], warn: ["注意", 1], critical: ["危険", 2] };
 const PC_MONITOR_REASON = { both: "CPU 高負荷とメモリプレッシャー", cpu: "CPU 高負荷", memory: "メモリプレッシャー上昇" };
 const PC_WINDOWS_REASON = { both: "CPU と物理メモリの高負荷", cpu: "CPU 高負荷", memory: "物理メモリの高負荷" };
+const PC_WSL_REASON = { ...PC_WINDOWS_REASON, both: "CPU と WSL のメモリの高負荷", memory: "WSL のメモリの高負荷" };
 const pcMonitorX = (at, d) => (at - d.start) / (d.end - d.start) * 600;
 const pcMonitorPressure = (value) => PC_PRESSURE[value] ? tr(PC_PRESSURE[value][0]) : "—";
 
@@ -97,8 +98,12 @@ const PC_WINDOWS_METRICS = [
   PC_MONITOR_METRICS[0],
   { key: "memory", label: "物理メモリの使用率", max: 100, read: (row) => row[4], format: (v) => `${v}%` },
 ];
-const pcMonitorMetrics = (d) => d.platform === "windows" ? PC_WINDOWS_METRICS : PC_MONITOR_METRICS;
-const pcMonitorReason = (event) => tr((event.memory_pct == null ? PC_MONITOR_REASON : PC_WINDOWS_REASON)[event.reason]);
+const PC_WSL_METRICS = [
+  ...PC_WINDOWS_METRICS,
+  { key: "wsl", label: "WSL のメモリの使用率", max: 100, read: (row) => row[5], format: (v) => `${v}%` },
+];
+const pcMonitorMetrics = (d) => ({ windows: PC_WINDOWS_METRICS, wsl: PC_WSL_METRICS })[d.platform] || PC_MONITOR_METRICS;
+const pcMonitorReason = (event) => tr((event.memory_pct == null ? PC_MONITOR_REASON : event.inside ? PC_WSL_REASON : PC_WINDOWS_REASON)[event.reason]);
 
 function pcMonitorValue(metric, row) {
   const value = metric.read(row);
@@ -140,6 +145,9 @@ function pcMonitorChart(d, metric, max, cursor, selected) {
 }
 
 function pcMonitorReading(row, d) {
+  if (d.platform === "wsl") return tr("{0} ｜ CPU {1}% ｜ 物理メモリ {2}% ｜ WSL {3}%", {
+    0: pcMonitorTime(row[0], true), 1: row[1], 2: row[4], 3: row[5],
+  });
   if (d.platform === "windows") return tr("{0} ｜ CPU {1}% ｜ 物理メモリ {2}%", {
     0: pcMonitorTime(row[0], true), 1: row[1], 2: row[4],
   });
@@ -150,7 +158,7 @@ function pcMonitorReading(row, d) {
 
 function pcMonitorEvent(event) {
   const value = event.reason === "memory"
-    ? (event.memory_pct == null ? pcMonitorPressure(event.pressure) : `${event.memory_pct}%`)
+    ? (event.memory_pct == null ? pcMonitorPressure(event.pressure) : `${event.inside ? event.wsl_pct : event.memory_pct}%`)
     : `${event.peak_cpu}%`;
   return `<li><a class="pc-event-link" href="#/pc?event=${event.at}"><time>${pcMonitorTime(event.at, true)}</time>
     <span>${pcMonitorReason(event)}</span><b>${value}</b></a></li>`;
@@ -205,8 +213,8 @@ function pcMonitorPanel(processes) {
     ${pcMonitorMetrics(d).map((metric) => pcMonitorChart(d, metric, metric.max ?? swapMax, pcMonitorX(selected[0], d).toFixed(1), selected)).join("")}
     <div class="pc-monitor-axis">${[0, 1, 2, 3, 4].map((i) => `<span>${pcMonitorTime(d.start + (d.end - d.start) * i / 4, full && (i === 0 || i === 4))}</span>`).join("")}</div>
     <label class="pc-monitor-scrub"><span>${tr("表示時刻")}</span><input type="range" min="0" max="${d.samples.length - 1}" value="${selectedIndex}" data-pc-monitor-scrub aria-valuetext="${esc(pcMonitorReading(selected, d))}"><output data-pc-monitor-reading>${pcMonitorTime(selected[0], true)}</output></label>
-  </div>` : `<div class="ds-empty-line"><strong>${tr(!d.enabled ? "負荷の監視はオフです" : d.sample_error ? "負荷を計測できていません" : "負荷データの記録待ち")}</strong>
-    ${d.enabled && !d.sample_error ? `<small>${tr("最初の測定値を自動で表示します")}</small>` : ""}</div>`;
+  </div>` : `<div class="pc-monitor-none">${DSUI.empty({ icon: I.chart, title: tr(!d.enabled ? "負荷の監視はオフです" : d.sample_error ? "負荷を計測できていません" : "負荷データの記録待ち"),
+    body: !d.enabled ? tr("オンにすると、CPU・メモリの推移がここに並びます") : d.sample_error ? "" : tr("最初の測定値を自動で表示します") })}</div>`;
   const toggle = `<button class="btn sm pc-monitor-toggle" data-pc-monitor-toggle aria-label="${tr("負荷の監視と通知")}" aria-pressed="${d.enabled}" title="${tr("負荷の監視と通知")}"><i aria-hidden="true"></i>${tr(d.enabled ? "監視オン" : "監視オフ")}</button>`;
   const chartError = d.sample_error && selected ? `<p role="status" class="pc-chart-message">${tr("一時的に計測できません。空白は未計測です。")}</p>` : "";
   const fetchError = PC_MONITOR.error ? `<p role="status" class="pc-chart-message">${tr("負荷の履歴を更新できませんでした")} ${retry}</p>` : "";

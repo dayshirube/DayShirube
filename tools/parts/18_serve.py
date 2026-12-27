@@ -74,6 +74,7 @@ def serve(port: int = 8765) -> None:
     import update_notice
     import pc_disk
     import pc_monitor
+    import wsl_env
 
     def notify_pc_load(event):
         profile = load_profile()
@@ -82,10 +83,11 @@ def serve(port: int = 8765) -> None:
             import server_text
             say = partial(server_text.say, load_ui()["language"])
             reason = event["reason"]
-            windows = sys.platform == "win32"
+            windows = sys.platform != "darwin"
             cpu = say("CPU が最大 {n}% になりました。", n=f"{event['peak_cpu']:.0f}")
             if windows and reason in ("memory", "both"):
-                body = say("物理メモリの使用率が {n}% になりました。", n=event["memory_pct"])
+                body = say("WSL のメモリの使用率が {n}% になりました。", n=event["wsl_pct"]) if event.get("inside") else \
+                    say("物理メモリの使用率が {n}% になりました。", n=event["memory_pct"])
                 if reason == "both":
                     body += " " + cpu
             else:
@@ -99,9 +101,9 @@ def serve(port: int = 8765) -> None:
             notifier.show(title, body,
                           url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
 
-    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform in ("darwin", "win32") else None
+    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform in ("darwin", "win32") or wsl_env.is_wsl() else None
 
-    def notify_disk(event):
+    def notify_disk(event, drive=""):
         profile = load_profile()
         _, notifier = _notifier(profile.get("preferences") or {})
         if notifier:
@@ -112,9 +114,11 @@ def serve(port: int = 8765) -> None:
             notifier.show(say("ディスクの空きが少なくなっています") if low else say("ディスクの使用量が増えています"),
                           say("空きは {n} GB です。減らせるものを確かめられます。", n=free) if low else
                           say("前回の測定から {n} GB 増えました。減らせるものを確かめられます。", n=grown),
-                          url=f"http://localhost:{port}/#/pc-disk", tag="dayshirube-pc-disk")
+                          url=f"http://localhost:{port}/#/pc-disk{'?drive=' + drive if drive else ''}", tag=f"dayshirube-pc-disk{drive}")
 
-    disk = pc_disk.Disk(GEN, ROOT, notify_disk)
+    disks = {"": pc_disk.Disk(GEN, ROOT, notify_disk)}
+    if wsl_env.is_wsl():
+        disks["c"] = pc_disk.WindowsDisk(GEN, ROOT, partial(notify_disk, drive="c"))
 
     import phone_ai
     phone_requests = phone_ai.PhoneAI(chat_agents, chat_start_request, chat_poll, chat_stop, _CHAT_LOCK,
@@ -312,7 +316,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/network", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/loose-ends", "/api/network", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -629,7 +633,16 @@ def serve(port: int = 8765) -> None:
                 elif u.path == "/api/person":   # 人の時間の流れ: 議事録・メモ・日々の計画に名前が出たところ（tools/people_index.py）
                     import people_index
                     minutes = list_minutes()["minutes"]
-                    self._json(200, {"items": people_index.timeline(q.get("name") or [], minutes, MEMO_DIR, DATA / "daily"),
+                    extra = {}
+                    if q.get("person"):
+                        import packs
+                        import people_followup
+                        if packs.active(ROOT, "people"):
+                            try:
+                                extra = people_followup.detail(DATA, q["person"][0], minutes, load_projects())
+                            except (ValueError, OSError, yaml.YAMLError):
+                                extra = {"followupError": True}
+                    self._json(200, {**extra, "items": people_index.timeline(q.get("name") or [], minutes, MEMO_DIR, DATA / "daily"),
                                      "last": people_index.last_minutes(q.get("name") or [], minutes)})
                 elif u.path == "/api/activity":   # その日の実績: AI と作業していた時間帯（今日タブの右の列。tools/activity.py）
                     self._json(200, {"blocks": day_activity_blocks(to_date((q.get("date") or [""])[0] or dt.date.today().isoformat()))})
@@ -674,6 +687,11 @@ def serve(port: int = 8765) -> None:
                         self._json(403, {"error": "forbidden"})
                     else:
                         self._json(200, routines_status())
+                elif u.path == "/api/loose-ends":   # conversations that stopped halfway (parts/52_loose_ends.py)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        self._json(200, loose_ends_status())
                 elif u.path == "/api/spare":   # work for spare quota (parts/38_spare_queue.py)
                     self._json(200, spare_status())
                 elif u.path == "/api/work":   # what is running now and what finished today (tools/work_now.py)
@@ -803,6 +821,9 @@ def serve(port: int = 8765) -> None:
             if act == "changes":
                 res = codeview.changes(diff_path(arg("path")))
                 res["files"] = [f for f in res["files"] if visible(f["path"])]
+                if res.get("latest"):
+                    res["latest"]["files"] = [f for f in res["latest"]["files"] if visible(f["path"]) and
+                                              (not f["old_rel"] or visible(Path(res["repo"]) / f["old_rel"]))]
                 self._json(200, res)
             elif act == "log":
                 self._json(200, codeview.log(doc_safe_any(arg("path"))))
@@ -811,6 +832,21 @@ def serve(port: int = 8765) -> None:
                 res["files"] = [f for f in res["files"] if visible(f["path"]) and
                                 (not f["old_rel"] or visible(Path(res["repo"]) / f["old_rel"]))]
                 self._json(200, res)
+            elif act == "branch":   # everything a pull request from this branch would contain (tools/pr_check.py)
+                import pr_check
+                res = pr_check.view(doc_safe_any(arg("path")))
+                shown = [f for f in res["files"] if visible(f["path"]) and
+                         (not f["old_rel"] or visible(Path(res["repo"]) / f["old_rel"]))]
+                self._json(200, {**res, "files": shown, "hidden": len(res["files"]) - len(shown)})
+            elif act == "branch-file":
+                import pr_check
+                at = doc_safe_any(arg("path"))
+                top = codeview.repo_root(at)
+                if not top:
+                    raise FileNotFoundError("Git のリポジトリではありません")
+                for r in filter(None, (arg("rel"), arg("old_rel"))):
+                    diff_path(str(top / r), must_exist=False)
+                self._json(200, pr_check.file_between(at, arg("from"), arg("to"), arg("rel"), arg("old_rel") or None))
             elif act == "file":   # path = リポジトリの中の何か（開いているファイル）、rel = 見たいファイル
                 top = codeview.repo_root(doc_safe_any(arg("path")))
                 if not top:
@@ -1165,6 +1201,10 @@ def serve(port: int = 8765) -> None:
                 self._json(403, {"error": "forbidden"})
                 return True
             try:
+                query = parse_qs(u.query)
+                disk = disks.get((query.get("drive") or [""])[0])
+                if disk is None:
+                    raise ValueError("Unknown drive")
                 if self.command == "POST":
                     size = int(self.headers.get("Content-Length") or 0)
                     if not 0 < size <= 8192:
@@ -1180,7 +1220,7 @@ def serve(port: int = 8765) -> None:
                         disk.choices.set_auto(req["on"])
                     else:
                         raise ValueError("Unknown action")
-                self._json(200, disk.view((parse_qs(u.query).get("path") or [""])[0]))
+                self._json(200, disk.view((query.get("path") or [""])[0]))
             except (ValueError, AttributeError) as ex:
                 self._json(400, {"error": str(ex)})
             except OSError:
@@ -1265,6 +1305,22 @@ def serve(port: int = 8765) -> None:
                 except (ValueError, TypeError, RecursionError):
                     return self._json(400, {"error": "invalid_request"})
                 return self._json(200, result)
+            if self.path == "/api/chat-visuals":
+                if not self._term_ok() or self.headers.get("X-Screen-AI"):
+                    return self._json(403, {"error": "forbidden"})
+                import chat_visuals
+                try:
+                    size = int(self.headers.get("Content-Length") or 0)
+                    if size > chat_visuals.MAX_BYTES:
+                        return self._json(413, {"error": "too_large"})
+                    req = json.loads(self.rfile.read(size)) if size > 0 else None
+                    result = chat_visuals.manage(DATA, req)
+                except (ValueError, RecursionError) as exc:
+                    code = str(exc) if str(exc) in ("sensitive", "too_large") else "invalid"
+                    return self._json(400, {"error": code})
+                except OSError:
+                    return self._json(500, {"error": "unavailable"})
+                return self._json(200, result)
             if self.path == "/api/web-library":
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -1340,6 +1396,12 @@ def serve(port: int = 8765) -> None:
                             result = {"changed": people_edit.update_person(DATA, str(req.get("key") or ""), req)}
                         elif action == "talk":
                             result = people_edit.add_contact(DATA, req)
+                        elif action == "followup":
+                            import people_followup
+                            import packs
+                            if not packs.active(ROOT, "people"):
+                                raise ValueError("メンバーを有効にしてください")
+                            result = people_followup.change(DATA, req)
                         elif action == "untalk":
                             result = people_edit.remove_contact(DATA, str(req.get("id") or ""))
                         else:
@@ -2284,6 +2346,14 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, routines_action(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/loose-ends":
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    return self._json(200, loose_ends_action(req))
+                except Exception as ex:
+                    return self._json(400, {"error": str(ex)})
             if self.path == "/api/spare":
                 if not self._local_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -2513,6 +2583,24 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, {"launcher": result})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path in ("/api/meeting-prep", "/api/work-ahead"):
+                if not self._term_ok() or self.headers.get("X-Screen-AI"):
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    work = self.path == "/api/work-ahead"
+                    with worklog_lock():
+                        result = work_ahead_editor(req) if work else meeting_editor(req)
+                    if not work and req.get("action") not in ("read", "schedule", "cancel_schedule"):
+                        with _BACKUP_LOCK:
+                            backup("Meeting preparation")
+                    return self._json(200, result)
+                except ValueError as ex:
+                    return self._json(400, {"error": str(ex)})
+                except Exception:
+                    message = ("予定か記録が変わりました。読み直してください。" if self.path == "/api/work-ahead"
+                               else "会議の準備を読み書きできませんでした。")
+                    return self._json(400, {"error": message})
             if self.path == "/api/work":   # take back a change from the history, or make it again (parts/41_operations.py)
                 if not self._term_ok():
                     return self._json(403, {"error": "forbidden"})
@@ -2536,6 +2624,11 @@ def serve(port: int = 8765) -> None:
                     with worklog_lock():
                         res = operation_undo_token(req["undo"], req.get("fallback"))
                     msg = "画面: 直前の変更を元に戻す"
+                elif self.path == "/api/daily" and req.get("action") == "midday_preview":
+                    return self._json(200, {"result": midday_screen(req)})
+                elif self.path == "/api/daily" and req.get("action") == "midday_apply":
+                    res = midday_screen(req)
+                    msg = f"画面: {res['date']} の昼の組み直し"
                 elif self.path == "/api/daily" and req.get("action") == "week_schedule":
                     res = week_schedule_apply(req)
                     msg = "画面: 週の時間割を更新"
@@ -2657,11 +2750,13 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=plan_notify_loop, daemon=True).start()   # 計画の通知（OS の通知。preferences.notify_os のときだけ鳴る）
         if monitor is not None:
             threading.Thread(target=monitor.run, args=(lambda: builtin_active("pc"),), name="pc-monitor", daemon=True).start()
-        threading.Thread(target=disk.run, args=(lambda: builtin_active("pc"),), name="pc-disk-weekly", daemon=True).start()
+        for disk in disks.values():
+            threading.Thread(target=disk.run, args=(lambda: builtin_active("pc"),), name="pc-disk-weekly", daemon=True).start()
         threading.Thread(target=bots_loop, daemon=True).start()   # AI の bot（data/bots/ の enabled のものを決めた時刻に。parts/27_bots.py）
         threading.Thread(target=chat_requests_loop, daemon=True).start()
         import cli_updates
         threading.Thread(target=cli_updates.loop, args=(GEN, net_quiet), name="cli-updates", daemon=True).start()
+        threading.Thread(target=meeting_ahead_loop, args=(_BACKUP_LOCK,), name="autonomous-drafts", daemon=True).start()
         threading.Thread(target=routines_loop, name="routines", daemon=True).start()   # work the person turned on in Settings > Automatic (parts/42_routines.py)
         threading.Thread(target=spare_loop, name="spare-queue", daemon=True).start()   # read-only work on quota about to expire (parts/38_spare_queue.py)
         threading.Thread(target=skill_grow.loop, args=(ROOT, growth_folders, load_profile), daemon=True).start()

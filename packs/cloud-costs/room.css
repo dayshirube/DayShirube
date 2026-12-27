@@ -1,5 +1,5 @@
 #op-body > .op-line > div { display:flex; flex-wrap:wrap; gap:6px }
-.cr-hero { padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--surface-2) }
+.cr-hero { padding:14px 16px; border-radius:16px; border:1px solid var(--line); background:var(--surface-2) }
 .cr-hero .op-tag { background:var(--surface) }
 .cr-history,.cr-env { min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
 .cr-history small,.cr-env small,.cr-caption,.cr-legend,.cr-axis { color:var(--ink-2); font-size:calc(12px * var(--fs,1)) }
@@ -7,7 +7,7 @@
 .cr-caption b { color:var(--ink); font-size:1.14em }
 .cr-chart { display:grid; grid-template-columns:6em repeat(24,minmax(0,1fr)); gap:3px }
 .cr-axis,.cr-hour { display:grid; grid-template-rows:54px 23px 23px 22px; align-items:center; gap:3px }
-.cr-hour { grid-template-columns:minmax(0,1fr); padding:0; position:relative; border-radius:5px; font-size:calc(12px * var(--fs,1)); text-align:center; min-width:0 }
+.cr-hour { grid-template-columns:minmax(0,1fr); padding:0; position:relative; border-radius:6px; font-size:calc(12px * var(--fs,1)); text-align:center; min-width:0 }
 .cr-hour:is(:hover,:focus-visible,[aria-pressed=true]) { outline:2px solid var(--accent); z-index:1 }
 .cr-hour[aria-pressed=true] { background:var(--accent-soft) }
 .cr-hour small { text-align:left; white-space:nowrap; font-size:calc(10px * var(--fs,1)) }

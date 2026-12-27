@@ -73,11 +73,11 @@ $memory = foreach ($g in $groups) {
 """
 
 
-def processes() -> dict:
+def processes(timeout: int = 8) -> dict:
     """Measure process totals only when sustained load is detected."""
     import installed_apps
     try:
-        return installed_apps.ps_json(_PROCESS_SNAPSHOT, timeout=8) or {}
+        return installed_apps.ps_json(_PROCESS_SNAPSHOT, timeout=timeout) or {}
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired):
         _LOG.debug("Could not read the Windows process snapshot", exc_info=True)
         return {}

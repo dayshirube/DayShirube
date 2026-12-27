@@ -108,7 +108,7 @@ async function chatOpenDraft(draft, options = {}) {
 }
 
 // A new conversation keeps the old pane's text and attachments separate.
-async function chatCreateDraft(draft, { images = [], valid = () => true, proj = "", place, task = null, title, into } = {}) {
+async function chatCreateDraft(draft, { images = [], files = [], valid = () => true, proj = "", place, task = null, title, into } = {}) {
   if (!SERVED) { toast(tr("チャットは serve 経由（http://localhost:8765）で使えます"), "err"); return false; }
   if (!await chatPanelCanSwitch() || !valid()) return false;
   if (images.length && !chatAgent(chatNewAgentId()).images) throw Error(tr("チャットで画像を送れるAIを選んでください"));
@@ -124,7 +124,7 @@ async function chatCreateDraft(draft, { images = [], valid = () => true, proj = 
     return false;
   }
   if (CH.panes[i]) chatStash(CH.panes[i]);
-  const pane = chatPane({ ...(place === undefined ? {} : { place }), proj: proj || "", task: task || null, title, agent: CH.agent, draft, imgs: images, draftSlot: "screen:" + aiRequestId() });
+  const pane = chatPane({ ...(place === undefined ? {} : { place }), proj: proj || "", task: task || null, title, agent: CH.agent, draft, imgs: images, files, draftSlot: "screen:" + aiRequestId() });
   CH.panes[i] = pane;
   CH.ap = i;
   chatStash(pane);

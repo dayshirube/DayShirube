@@ -2,7 +2,7 @@
  * 実績は Claude Code・Codex の会話のやりとりの時刻から作る（GET /api/activity・tools/activity.py）。大枠ごとに重なりをまとめて1本の帯にする。
  * 予定が睡眠・休みの時間に作業していたら、帯の色を変える。 */
 const ACT = {};               // 日付 → { at: 取った時刻, blocks }
-const ACT_PX = 1.25;          // today.js の timeline と同じ（px / 分）
+const ACT_PX = 1.4;           // px per minute, also used by timeline() in today.js. A 15-minute block must fit one line of text
 const ACT_REST = /睡眠|就寝|休暇|有給|有休|代休|全休|休み/;
 const actualVisible = () => SERVED && localStorage.getItem("focus-today-actual") !== "off";
 

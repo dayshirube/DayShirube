@@ -83,7 +83,8 @@ class Commands(unittest.TestCase):
         (root / "work").mkdir()
         self.work = root / "work"
         (data / "folders.yaml").write_text(f"folders:\n  - path: {self.work}\n    project: dev\n", encoding="utf-8")
-        for name, value in (("ROOT", root), ("DATA", data), ("GEN", root / ".bridge"), ("PROJECTS", data / "projects"), ("CLAUDE_HOME", root / "claude")):
+        for name, value in (("ROOT", root), ("DATA", data), ("GEN", root / ".bridge"), ("PROJECTS", data / "projects"), ("CLAUDE_HOME", root / "claude"),
+                            ("REC_FILE", data / "recurring.yaml"), ("pack_hooks", lambda *args: [])):
             self.enterContext(patch.object(tasks, name, value))
         self.enterContext(patch("codex_stats.codex_home", return_value=root / "codex"))
 

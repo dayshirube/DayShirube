@@ -13,8 +13,11 @@ ROUTINE_NOTE = (
 def _routine_items() -> list[dict]:
     import advisory_review
     import packs
-    return [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
-            for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"] for r in p.get("routines") or []] + [*advisory_review.items(APP, GEN), backlog_routine()]
+    import launcher_actions
+    active = [p for p in packs.list_packs(ROOT, check_updates=False) if p["enabled"] and not p["error"]]
+    local = [launcher_actions.routine()] if any(p["id"] == "pc" for p in active) else []
+    return local + [{**r, "key": f"{p['id']}/{r['id']}", "pack": p["id"], "pack_name": p["name"], "official": bool(p["official"])}
+            for p in active for r in p.get("routines") or [] if f"{p['id']}/{r['id']}" != launcher_actions.WEEKLY] + [*advisory_review.items(APP, GEN), backlog_routine(), look_ahead_routine(), loose_ends_routine()]
 
 
 def _routine_agent(cfg: dict) -> str:
@@ -33,7 +36,15 @@ def _routine_agent(cfg: dict) -> str:
 def _routine_launch(item: dict, cfg: dict, message: str) -> str:
     if not any(row["key"] == item["key"] and row["ask"] == item["ask"] for row in _routine_items()):
         raise ValueError("パックの利用状態が変わりました")
+    import launcher_actions
+    if item["key"] == launcher_actions.WEEKLY:
+        row = launcher_actions.execute(DATA, GEN, {"action": "action_begin", "id": "weekly"}, load_projects, {"pc"})
+        return "local-weekly:" + row["id"]
     agent = _routine_agent(cfg)
+    if item["key"] == "core/look-ahead":   # read-only runs in the queue, not a chat (parts/48_look_ahead.py)
+        return look_ahead_start(cfg, agent, message)
+    if item["key"] == "core/loose-ends":   # an AI without tools, not a chat (parts/52_loose_ends.py)
+        return loose_ends_start(cfg, agent, message)
     title = f"{item['pack_name']}: {item['title']}"[:60]
     advisories = None
     if item["key"] == "core/advisories":
@@ -65,6 +76,12 @@ def stop_inactive_pack_work(items: list[dict]) -> None:
 
 
 def _routine_watch(job_id: str | None) -> dict | None:
+    if str(job_id or "").startswith("local-weekly:"):
+        return {"state": "done", "session": None, "error": ""}
+    if str(job_id or "").startswith("core/look-ahead:"):
+        return look_ahead_watch(job_id)
+    if str(job_id or "").startswith("core/loose-ends:"):
+        return loose_ends_watch(job_id)
     job = CHAT_JOBS.get(job_id or "")
     if not job:
         return {"state": "failed", "error": "DayShirube が終了したため、途中で止まりました"}
@@ -81,9 +98,18 @@ def _routine_watch(job_id: str | None) -> dict | None:
             "session": job.get("session")}
 
 
+_ROUTINE_AWAKE = None
+
+
 def _routine_ready(cfg: dict) -> bool:
+    global _ROUTINE_AWAKE
     import autoreload
     import time
+    if _ROUTINE_AWAKE is None:
+        import mac_awake
+        _ROUTINE_AWAKE = mac_awake.Settled()
+    if not _ROUTINE_AWAKE():
+        return False   # a Mac that wakes for a few seconds in its sleep would cut the work off
     if autoreload.holding():
         return False
     try:

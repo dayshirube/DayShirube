@@ -202,6 +202,7 @@ const subBadges = () => Object.fromEntries(Object.entries(SUB_PACK).filter(([, x
 //       task.detail（タスクの詳細の欄）・settings.integrations（設定の「連携」）・data（データを読み込んだとき。HTML は返さない）
 const PACK_SLOTS = {};
 function packSlotAdd(name, fn) { (PACK_SLOTS[name] ||= []).push(fn); }
+if (typeof peopleToday === "function") packSlotAdd("today.side", peopleToday);
 function packSlotList(name, ...args) {
   return (PACK_SLOTS[name] || []).map((fn) => { try { return fn(...args) || ""; } catch (ex) { console.error(ex); return ""; } });
 }

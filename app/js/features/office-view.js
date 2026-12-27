@@ -66,7 +66,9 @@ async function officeShow(path, cd, shell) {
     if (isDocx) {
       await officeScript("vendor/jszip.min.js");
       const preview = await officeScript("vendor/docx-preview.min.js");
+      const footers = () => box.querySelectorAll("footer p").forEach((p) => { if (/^\s*\/\s*$/.test(p.textContent)) p.remove(); });   // "n / N": Word counts the pages, this view does not
       await preview.renderAsync(buf, box, box, { inWrapper: true, ignoreLastRenderedPageBreak: true, useBase64URL: true, renderComments: false });
+      footers();
     } else {
       const { PptxViewer, RECOMMENDED_ZIP_LIMITS } = await import("/vendor/pptx-renderer.browser.es.js");
       if (!host.isConnected) return;

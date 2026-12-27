@@ -34,7 +34,7 @@ const launchChromium = require('./browser-launch.cjs');
     await folder('docs').click();
     await folder('docs').getByText('7件', { exact: true }).waitFor();
     await folder('src').getByText('1件', { exact: true }).waitFor();
-    await work.getByText('読み込み中…', { exact: true }).waitFor();
+    await work.locator('details[open] [data-skel=lines][role=status] .skel-body').waitFor();
     assert.equal(await work.locator('.doc-row').count(), 0);
     unblock();
     await work.getByRole('button', { name: /Fixture note 0/ }).click();

@@ -13,7 +13,7 @@ python3 tools/tasks.py event import <JSON|-> [--dry]  # 予定のスクショか
 python3 tools/tasks.py overdue                    # 期限を過ぎたタスクと新しい日付の案（docs/data.md「期限超過の振り分け」）
 python3 tools/tasks.py overdue apply --all        # 案のまま反映。個別は apply ID=today|tomorrow|friday|monday|nudge|none|done|dropped|keep|YYYY-MM-DD[:target|:promise] …
 python3 tools/tasks.py plan draft [日付] [--dry]  # ルールで時間割を下書き（既定は翌営業日。普段は serve が棚卸の無い夜・計画の無い朝に自動で。docs/data.md）
-python3 tools/tasks.py plan midday [--done ID …] [--left ID=分 …] [--interrupt 分:種類 …] [--now HH:MM] [--apply]  # 昼に残りの時間割を組み直す（試作。--apply が無ければ案だけ）
+python3 tools/tasks.py plan midday [--done ID …] [--left ID=分 …] [--wait ID=相手 …] [--interrupt 分:種類 …] [--now HH:MM] [--apply]  # 昼に残りの時間割を組み直す（試作。--apply が無ければ案だけ）
 python3 tools/tasks.py quick-review [日付]      # 時間割の棚卸候補を見る（省略時は今日）
 python3 tools/tasks.py quick-review apply DEV-1=done DEV-2=carry --note "準備まで済んだ"  # 棚卸を保存。--date YYYY-MM-DD で3日前まで指定
 python3 tools/tasks.py weekly                   # 今週の週報を作る・自動部分を更新（日付を付けるとその週）
@@ -37,6 +37,9 @@ python3 tools/tasks.py decision replace D-012 D-004   # D-012 が D-004 を置�
 python3 tools/tasks.py decision find 認証              # 有効なものを先に。無効なものは置き換え先も出す
 python3 tools/tasks.py contact add 田中さん --date 2026-12-20 --kind call --note "予算の相談"   # 人と話した記録（メンバー画面に出る）
 python3 tools/tasks.py contact list 田中さん          # その人と話した記録。contact remove <ID> で取り消す
+python3 tools/tasks.py contact topic 田中さん "来期の予算を聞く"
+python3 tools/tasks.py contact brief 田中さん          # open は未完の話題・約束と採用した記憶、tasks は関連する宿題、verify は要確認
+python3 tools/tasks.py contact propose 田中さん memory "年間費用も併記する" "12/12 定例で本人が希望"  # 候補のみ。memory のほか topic / give / wait。末尾に任意で期限 YYYY-MM-DD
 python3 tools/tasks.py decision missed 7              # 直近7日の log から、台帳に入れ忘れていそうな決定
 ```
 
@@ -110,6 +113,14 @@ python3 tools/tasks.py drawio build <図.drawio>   # 図の image=asset:<名前>
 python3 tools/tasks.py drawio check <図>          # 作りを確かめるだけ（ページの枠 pageWidth・pageHeight からはみ出す図形も知らせる）
 python3 tools/tasks.py doc shot <資料> [--out パス] [--width 1000] [--scale 2] [--url URL]   # 資料を資料の画面の見た目で PNG にする（AI が仕上げに見直す。編集モードが動いているとき。描けない図・読めない画像は「問題:」で出す。tools/doc_shot.py）
 python3 tools/tasks.py doc slides <資料.md> [--out フォルダ]   # スライドの素材を用意する。見出しごとの骨組み（slides.json）と、埋め込みを余白を切った画像に（SVG は元の SVG も・draw.io は2倍・Mermaid・HTML は見た目）。組むのは AI（pptx スキル）。既定の置き場は一時フォルダ。Chrome か Edge を使う（tools/doc_slides.py）
+python3 tools/tasks.py doc word <資料.md> [--overwrite] [--url URL]   # 資料の画面の［Word］と同じ .docx を同じフォルダに保存する。同じ名前があると止まる（tools/doc_shot.py。doc shot と同じく編集モードが動いているとき）
+python3 tools/tasks.py doc material <資料・フォルダ・タスク番号・URL> … [--find 語 …]   # 文書を作る前に、材料を行番号と場所つきでまとめて読む（Word・Excel・PDF も。tools/number_proof.py）
+python3 tools/tasks.py doc check <資料.md>   # 文書の数字を、末尾の <!-- doc --> の refs と照らし合わせる。食い違い・出どころのない数字があれば終了コード 1（tools/doc_proof.py）
+python3 tools/tasks.py doc sync <資料.md|ファイル.xlsx> [--dry]   # refs に cell・cells のある数字を、今の Excel の値に直す（書き方は保つ）。Excel を渡すと、同じフォルダでつながる文書を全部。前のファイルは .bridge/doc-backup/（最新50個）。人が決めることが残れば終了コード 1（tools/doc_link.py）
+python3 tools/tasks.py sheet make <内容.yaml|-> <保存先.xlsx> [--overwrite]   # 数式入りの Excel を作る。書き方は skills-global/doc-writing/sheets.md。全部の式を計算し（tools/sheet_calc.py）、エラーなら作らない（tools/sheet_make.py）
+python3 tools/tasks.py sheet show <ファイル.xlsx> [--sheet <名前>]   # 全部のセルを、番地・値・式で出す（tools/sheet_read.py）
+python3 tools/tasks.py sheet set <ファイル.xlsx> 期間=4 見積もり!B5=95000 …   # 値を変えて、つながる式を計算し直す。書式や図はそのまま。前のファイルは .bridge/sheet-backup/（最新30個）。計算できない式がつながるときは変えない
+python3 tools/tasks.py sheet check <ファイル.xlsx>   # 式の計算し直し・エラー・式に隠れた数字・出どころを確かめる。直す所があれば終了コード 1（tools/sheet_book.py）
 python3 tools/tasks.py doc cites <資料>   # 資料の出典（リンク）を1つずつ開き、開けるか（404 など）・ページの題名を一覧にする。「出典」「参考」の章の URL の無い項目も NG にする。PC の中・内側のネットワークのアドレスは開かない。問題があれば終了コード 1（tools/doc_cites.py）
 python3 tools/tasks.py doc difference 9800 10500  # 同じ単位の「比較値 − 基準値」を表示。小数・3桁区切りのカンマに対応。入力が数値でなければ終了コード 2
 python3 tools/tasks.py drawio png <図> [--page N] [--out パス] [--scale 2]   # 画像にする（AI が見た目を見直す。Chrome か Edge を画面を出さずに使う。既定の置き場は一時フォルダ。tools/drawio_png.py）

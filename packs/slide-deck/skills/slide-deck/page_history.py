@@ -19,6 +19,11 @@ def contents(page: dict) -> dict:
     return {k: v for k, v in page.items() if k not in SKIPPED}
 
 
+def _shown(page: dict) -> dict:
+    """Without refs: they only say where the numbers come from."""
+    return {k: v for k, v in page.items() if k != "refs"}
+
+
 def size(record: dict) -> int:
     return len(json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8"))
 
@@ -48,7 +53,7 @@ def keep(folder: Path, deck_id: str, page: dict, *, by: str, at: str, picture: s
     if picture:
         entry["picture"] = picture
     versions = pages.get(page["id"]) or []
-    if versions and versions[-1].get("page") == entry["page"]:
+    if versions and _shown(versions[-1].get("page") or {}) == _shown(entry["page"]):
         return
     pages[page["id"]] = [*versions, entry]
     folder.mkdir(parents=True, exist_ok=True)

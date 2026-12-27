@@ -11,7 +11,7 @@ const chatSchedule = (() => {
     const date = pd(day), lunch = lunchFor(date);
     const ms = meetingsFor(date).filter(m => !blocks.some(b => hm(b.start) === m.s && b.title.includes(m.title.replace(/（.*$/, ""))));
     if (lunch && !blocks.some(b => b.start === lunch.start && /昼|lunch/i.test(b.title))) ms.push({ ...bounds(lunch), title: tr("昼休み") });
-    return ms.concat(personalEntries(date).map(bounds));
+    return ms.concat(personalEntries(date).map(bounds), calendarBusy(day));
   }
 
   // Place each block in the earliest free interval at or after its original start.
@@ -82,7 +82,7 @@ const chatSchedule = (() => {
       paint();
     }
     function paint(refocus) {
-      const result = target < 0 ? null : simulate(blocks, target, extra, locks, external, end, split);
+      const result = target < 0 ? null : !demo && calendarPending(day) ? {error: calendarNotice()} : simulate(blocks, target, extra, locks, external, end, split);
       const changes = result?.changed?.map(b => `${label(b)}　${blocks[b.i].start}–${blocks[b.i].end} → ${range(b)}`) || [];
       const canSave = !demo && EDIT && SERVED && day >= iso(TODAY);
       const opened = $("details", body)?.open;
@@ -123,7 +123,7 @@ const chatSchedule = (() => {
           if (!box.isConnected) return;
           apply(fresh.data, false);
           if (!box.isConnected) return;
-          if (JSON.stringify(D.daily?.[date]?.blocks) !== JSON.stringify(expected) || JSON.stringify(anchors(date, expected)) !== anchorsBefore) {
+          if (calendarPending(date) || JSON.stringify(D.daily?.[date]?.blocks) !== JSON.stringify(expected) || JSON.stringify(anchors(date, expected)) !== anchorsBefore) {
             load();
             return toast(tr("予定が変わりました。新しい案を確認してください"), "warn");
           }
@@ -139,15 +139,19 @@ const chatSchedule = (() => {
   }
   function time({ p, body }) {
     function paint(n, refocus) {
+      if (calendarPending()) {
+        body.innerHTML = DSUI.empty({ icon: I.cal, title: calendarNotice() });
+        return;
+      }
       const now = nowMin(), blocks = D.daily?.[iso(TODAY)]?.blocks || [];
       const next = anchors(iso(TODAY), blocks).concat(blocks.filter(b => !skipped(b) && fixed(b)).map(bounds)).filter(b => b.e > now).sort((a,b) => a.s - b.s)[0];
       const available = next ? Math.min(n, Math.max(0, next.s - now - 5)) : n;
-      const picks = TASKS.filter(t => isActive(t) && t.status !== "waiting" && t.estimate_h > 0 && Math.ceil(60 * t.estimate_h) <= available).sort(sortTasks).slice(0,5);
+      const picks = shortSteps.picks(available);
       body.innerHTML = `<div class="ct-row"><div data-span></div><b class="ct-big">${tr("使える時間 {count}分", { count: available })}</b>
         ${next ? `<small class="ds-muted">${esc(fmtHM(next.s) + " " + planTitle(next.title))}</small>` : ""}</div>
         ${!available ? DSUI.empty({ icon: I.clock, title: tr("今は予定の時間です") })
-          : picks.length ? `<div class="ct-list">${picks.map(t => `<button type="button" class="ct-item" data-task="${esc(t.id)}"><small class="ct-min">${uiMinutes(Math.ceil(t.estimate_h * 60))}</small><span>${esc(t.next_action || t.title)}</span></button>`).join("")}</div>`
-          : DSUI.empty({ icon: I.clock, title: tr("見積が収まるタスクはありません") })}
+          : picks.length ? `<div class="ct-list">${picks.map(shortSteps.card).join("")}</div>`
+          : DSUI.empty({ icon: I.clock, title: tr("今できる一手がありません") })}
         ${available ? `<div class="ct-foot"><button type="button" class="ds-btn sm${picks.length ? "" : " primary"}" data-ask>${I.spark}${tr("AIに相談する")}</button></div>` : ""}`;
       minutes([5,15,30], n, v => paint(v, true), $("[data-span]", body));
       if (refocus) $("[data-span] [aria-pressed=true]", body)?.focus({ preventScroll: true });

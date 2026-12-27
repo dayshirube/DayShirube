@@ -17,6 +17,7 @@ FILES = {"attendance.json": "attendance", "english.json": "english",
          "reading-log.json": "reading-log", "reading-log-covers.json": "reading-log"}
 PRIVATE = {"bookkeeping", "passwords", "wardrobe"}
 OTHER = {"bots": "bots", "memos": "memo", "people.yaml": "people", "contacts.yaml": "people",
+         "people-followup.json": "people",
          "learning": "learning", "trend-watch": "trend-watch", "slide-deck": "slide-deck",
          "bookkeeping-intake": "bookkeeping", "wardrobe": "wardrobe", "jira.yaml": "engineer", "pm.yaml": "pm"}
 

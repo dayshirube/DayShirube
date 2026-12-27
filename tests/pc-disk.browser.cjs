@@ -111,6 +111,22 @@ async function run() {
     await page.locator("[data-pc-disk-ask]").click();
     await page.waitForFunction(() => /\.tart\/vms: 26\.0 GB/.test(document.querySelector("#screenChat .chat-input")?.value || ""));
     await shot("ask");
+    // WSL has two disks to choose from, and each asks for its own figures
+    const drives = [];
+    await page.unroute((u) => u.pathname === "/api/pc/disk").catch(() => {});
+    await page.route((u) => u.pathname === "/api/pc/disk", (route) => {
+      const drive = new URL(route.request().url()).searchParams.get("drive") || "";
+      drives.push(drive);
+      return route.fulfill({ json: { scanning: false, progress: 0, failed: "", disk, wsl: "Ubuntu", drive } });
+    });
+    await page.evaluate(() => { PC_DISK.data = null; location.hash = "#/pc-disk?drive=c"; });
+    const chosen = page.locator('.pc-disk-which [aria-current="page"]');
+    await page.waitForFunction(() => /drive=c/.test(document.querySelector('.pc-disk-which [aria-current="page"]')?.getAttribute("href") || ""));
+    assert.equal(drives.at(-1), "c");
+    await page.locator('.pc-disk-which a:not([aria-current])').click();
+    await page.waitForFunction(() => document.querySelector('.pc-disk-which [aria-current="page"]')?.getAttribute("href") === "#/pc-disk");
+    assert.equal(await chosen.count(), 1);
+    assert.equal(drives.at(-1), "");
     assert.deepEqual(errors, []);
     console.log("pc-disk: ok");
   } finally { await browser.close(); }

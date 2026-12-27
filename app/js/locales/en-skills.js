@@ -5,6 +5,7 @@ Object.assign(UI_MESSAGES_EN, {
   "気づき1件から案を作り、権限・承認・送信・公開・削除に関する表現を検出すると確認待ちにします":
     "Draft improvements from a single note. Even a one-line change waits for review if we detect wording about permissions, approval, sending, publishing or deletion.",
   "合うスキルが無かった依頼から、新しいスキルの案を作る": "Draft new skills from requests no skill matched",
+  "週に1回、この PC の Claude Code の会話からスキルを使わなかった依頼の文（先頭120字）を集め、使えるスキルの名前・説明と一緒に Claude Code に送り、3回以上くり返した作業の手順書の案を「スキルを育てる」に出します": "Once a week, gathers requests on this PC that Claude Code handled without a skill (first 120 characters) and sends them to Claude Code with the names and descriptions of available skills. Drafts for work repeated 3 or more times appear in Improve skills.",
   "週に1回、合うスキルが無かった依頼の文（先頭120字）と使えるスキルの名前・説明を Claude Code に送り、3回以上くり返した作業の手順書の案を「スキルを育てる」に出します":
     "Once a week, sends requests no skill matched (first 120 characters) and the names and descriptions of available skills to Claude Code, then shows drafts for work repeated 3 or more times in Improve skills",
   "新しいスキルの案": "New skill draft",

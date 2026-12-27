@@ -6,6 +6,12 @@
 
 `python3 tools/tasks.py chat-activity` は、DayShirube が同じワークスペースで起動した AI の現在と直近の稼働を JSON で返します。`--at 2026-12-02T19:41:05+09:00` を付けると、指定時刻に稼働が記録された会話を照会できます。時差を省くと PC の現地時刻で解釈します。サーバーが止まったなどで更新が途絶えたときは `status: stale` になります。
 
+`python3 tools/tasks.py pr-check [フォルダ]` は、人にレビューや承認を頼む前に、承認の取り直しにつながる抜けを調べます。相手のブランチ（既定はリモートの既定のブランチ。`--base` で変更）を取得し、遅れ・ぶつかり・コミットしていない変更・ぶつかりの印・鍵などのファイルの追加を問題として出します。Git に入れていないファイル、同じファイルの変更、新しい `.tfvars` は助言です。試験は流しません。
+
+- 終了コードは、0＝問題なし、1＝問題あり、2＝確かめられず。本人がこのまま出すと決めたときは `--accept "理由"` を付けます。
+- 結果はワークスペースの `.bridge/pr-check.json` に残し、同じコミットで30分有効です。画面の Claude のチャットは、有効な結果が無いか問題が残っていると、`gh pr create`・`gh pr ready` を止めて理由を AI に返します（下書きの PR と読むだけの操作は止めません）。Codex など、ほかの AI には指示だけで伝えます。
+- ぶつかりの事前確認は Git 2.38 以降で働きます。
+
 `python3 tools/tasks.py code-tests` は、DayShirube AI が試験を動かしてよいフォルダの一覧です。`code-tests forget <フォルダ>` で答えを消すと、次に動かすときにもう一度聞きます。
 
 `python3 tools/tasks.py attention` は、本人がチャットに使った秒数と、離席後に呼び戻された回数の計測です。AI の選び方を考えるための記録で、選び方は変えません。DayShirube Dev の見本データでは初めからオン、ほかのワークスペースではオフです。
@@ -95,6 +101,7 @@ python3 tools/tasks.py skill new <名前> --from <下書き> [--scope user|works
 python3 tools/tasks.py bots                 # AI bot の一覧と、今日動いた回数・次に動く時刻（docs/bots.md）
 python3 tools/tasks.py spare                # 空いたらやる（余った枠で読むだけの仕事）の一覧。add・show・decide・remove は docs/spare.md
 python3 tools/tasks.py routines             # 自動で始める仕事の一覧。on・off・set（日時と AI）は docs/routines.md
+python3 tools/tasks.py loose-ends           # 途中で止まっている話の一覧。task・later・drop は docs/loose-ends.md
 python3 tools/tasks.py bots run <id>        # bot を今すぐ1回動かす
 python3 tools/tasks.py bots inbox           # bot の案のうち、まだ決めていないもの
 python3 tools/tasks.py bots brief           # 朝のまとめに出す bot の結果と案（最大3件）

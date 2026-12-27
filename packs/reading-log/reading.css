@@ -9,10 +9,10 @@
 .rl-main-head p b { font-weight: 650; font-variant-numeric: tabular-nums; }
 .rl-main-head .btn { flex: none; }
 .rl-tabs {
-  display: inline-flex; flex-wrap: wrap; gap: 3px; margin: 22px 0 18px; padding: 4px; border-radius: 12px;
+  display: inline-flex; flex-wrap: wrap; gap: 3px; margin: 22px 0 18px; padding: 4px; border-radius: 10px;
   background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line);
 }
-.rl-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; font: 600 calc(13px * var(--fs, 1))/1.5 var(--font); border-radius: 9px; color: var(--ink-2); }
+.rl-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; font: 600 calc(13px * var(--fs, 1))/1.5 var(--font); border-radius: 10px; color: var(--ink-2); }
 .rl-tabs button[aria-current="page"] { color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm), 0 0 0 1px var(--ring); }
 .rl-tabs button:hover, .rl-subtle:hover { color: var(--ink); }
 .rl-main :is(button, input, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -33,7 +33,7 @@
 .rl-hero-label { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; color: #f1dfb3; font-size: calc(12px * var(--fs, 1)); font-weight: 650; }
 .rl-hero h2 {
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0;
-  font: 650 clamp(22px, 2.55vw, 34px)/1.42 "Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
+  font: 650 clamp(20px, 2.55vw, 36px)/1.42 "Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
   letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: pretty; text-shadow: 0 1px 6px #14231e98;
 }
 .rl-byline { color: #f1eee6; margin: 3px 0 0; font-size: calc(12px * var(--fs, 1)); overflow-wrap: anywhere; }
@@ -53,8 +53,8 @@
 .rl-subtle:hover { text-decoration: underline; text-underline-offset: 3px; }
 .rl-week { align-self: stretch; display: flex; flex-direction: column; }
 .rl-week-total { display: flex; align-items: baseline; gap: 5px; margin: 12px 0; font-variant-numeric: tabular-nums; }
-.rl-week-total strong { font-size: calc(43px * var(--fs, 1)); line-height: 1; font-weight: 600; letter-spacing: -.06em; }
-.rl-week-total > span { font-size: calc(15px * var(--fs, 1)); font-weight: 620; }
+.rl-week-total strong { font-size: calc(36px * var(--fs, 1)); line-height: 1; font-weight: 600; letter-spacing: -.06em; }
+.rl-week-total > span { font-size: calc(16px * var(--fs, 1)); font-weight: 620; }
 .rl-week-total small { font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
 .rl-week-days { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 4px; margin: 0 -3px 14px; }
 .rl-day { display: grid; justify-items: center; gap: 4px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
@@ -65,7 +65,7 @@
 .rl-day.is-today small { color: var(--rl-green); font-weight: 700; }
 .rl-week-note { display: flex; align-items: center; gap: 7px; margin: auto 0 0; padding-top: 13px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); }
 .rl-week-note svg { color: var(--rl-green); }
-.rl-count { color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); font-weight: 550; padding: 2px 7px; border-radius: 20px; background: var(--surface-2); white-space: nowrap; }
+.rl-count { color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); font-weight: 550; padding: 2px 7px; border-radius: 22px; background: var(--surface-2); white-space: nowrap; }
 .rl-queue .rl-panel-head { margin-bottom: 7px; }
 .rl-queue-row { display: flex; width: 100%; gap: 13px; align-items: center; padding: 12px 1px; text-align: left; }
 .rl-queue-row + .rl-queue-row { border-top: 1px solid var(--line); }
@@ -75,7 +75,7 @@
 .rl-queue-row small, .rl-queue-row > svg { color: var(--ink-2); }
 .rl-recall-body p { margin: 5px 0 0; font-size: calc(12px * var(--fs, 1)); line-height: 1.75; color: var(--ink-2); }
 .rl-recall-body { margin: 19px 0 4px; padding-left: 12px; border-left: 2px solid light-dark(#b59c64,#948259); overflow-wrap: anywhere; }
-.rl-recall-body strong { display: block; font: 600 calc(17px * var(--fs, 1))/1.6 "Hiragino Mincho ProN","Yu Mincho",serif; }
+.rl-recall-body strong { display: block; font: 600 calc(18px * var(--fs, 1))/1.6 "Hiragino Mincho ProN","Yu Mincho",serif; }
 .rl-recall > button { margin-top: 8px; color: var(--rl-green); }
 .rl-alert { padding: 15px; margin: 0 0 14px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); color: var(--ink-2); }
 .rl-alert .btn { margin-inline-start: 10px; }
