@@ -20,7 +20,14 @@ const setTab = () => { const t = new URLSearchParams(location.hash.split("?")[1]
 function viewSettings() {   // 画面の題は上の帯に出るので、見出しの行は作らない
   const tab = setTab();
   if (!SERVED && !["look", "about"].includes(tab)) return `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
-  if (tab === "usage") loadAccount(!ACCT.error && Date.now() - ACCT.seen > 60000);
+  requestAnimationFrame(() => {
+    const nav = document.querySelector(".set-nav");
+    const active = nav?.querySelector('[aria-selected="true"]');
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    const box = nav.getBoundingClientRect(), item = active.getBoundingClientRect();
+    if (item.left < box.left || item.right > box.right) nav.scrollLeft += (item.left + item.right - box.left - box.right) / 2;
+  });
+  if (tab === "usage") loadSettingsAccount();
   if (!["account", "remote", "developer", "support", "look", "about", "projects", "data", "network"].includes(tab)) loadSettings(tab === "usage" && Date.now() - SETTINGS.checkedAt > 60000);
   const nav = `<nav class="set-nav" role="tablist" aria-label="${tr("設定")}">${SET_TABS.map(([k, name, icon]) => `<a href="#/settings?tab=${k}" data-set-tab="${k}" role="tab"${k === tab ? ' class="on" aria-selected="true"' : ""}>${I[icon] || ""}<span>${esc(tr(name))}</span>${k === "developer" && D.bridge?.git ? depsBadge() : ""}</a>`).join("")}</nav>`;
   return `<div class="set-layout">${nav}<div class="set-main" data-set-main="${tab}">${settingsBody(tab)}</div></div>`;
@@ -407,7 +414,7 @@ document.addEventListener("change", (e) => {
 document.addEventListener("click", async (e) => {
   if (e.target.closest("[data-settings-reload]")) {
     if (setTab() === "support") supportRefresh();
-    else if (setTab() === "account") loadAccount(true);
+    else if (["account", "developer"].includes(setTab())) loadAccount(true);
     else loadSettings(true);
     return;
   }

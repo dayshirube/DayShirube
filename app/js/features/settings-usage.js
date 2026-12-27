@@ -8,8 +8,10 @@ const USAGE_PURPOSE = {
 
 function settingsUsage(ai) {
   const personalChat = ai?.bridge_ai && !SETTINGS.error ? ai.chat_uses_personal_api : undefined;
-  return accountUsageCard(personalChat) + trialUsageCard() + localUsageCard(ai)
-    + (ai?.usage && ai.bridge_ai && !SETTINGS.error ? usageBreakdown(ai.usage) : "");
+  const personal = ai?.key_saved || personalChat;
+  const budget = (SETTINGS.error || personal) ? localUsageCard(ai) : "";
+  const history = ai?.bridge_ai && ai.usage && !SETTINGS.error && (personal || ai.usage.groups.length);
+  return accountUsageCard(personalChat) + trialUsageCard() + budget + (history ? usageBreakdown(ai.usage) : "");
 }
 
 let trialUsageRequest = null;
@@ -107,17 +109,20 @@ function accountUsageCard(personalChat) {
   } else if (!account) {
     content = tr("読み込み中…");
   } else if (!account.linked) {
-    content = tr("アカウントをつなぐと、プランのAI利用枠を確認できます。");
+    content = `<div class="set-block"><b>${tr("ローカル（OSS）")}</b>
+      <small class="sub">${tr("DayShirube はこのまま無料で使えます。アカウントにつなぐと、AI を契約しなくても使える DayShirube AI や、スマホから開ける Cloud を申し込めます。")}</small></div>`;
   } else {
     const allowance = account.allowance;
     let details = tr("プランのAI利用枠を取得できません。");
     if (account.ai_usage_source === "payment_required") details = tr("お支払いの確認が取れるまで DayShirube AI を一時停止しています。");
+    else if (plan.ai === false) details = "";
     else if (allowance) details = accountBalance(allowance, account, personalChat);
-    else if (plan.ai === false) details = tr("このプランにはAI利用枠が含まれていません。");
     else if (account.ai_usage_source === "trial") details = tr("このアカウントでは招待試用枠を使用します。");
-    content = `<div class="set-block"><small class="sub">${tr("今のプラン")}</small><b>${esc(tr(plan.plan_name))}</b></div>${details}`;
+    const caption = plan.ai || account.ai_usage_source === "payment_required" ? `<small class="sub">${tr("今のプラン")}</small>` : "";
+    content = `<div class="set-block">${caption}<b>${esc(tr(plan.plan_name))}</b></div>${details}`;
   }
-  return `<section class="panel reveal usage-plan">${usageContract(account, I.ticket + tr("プランのAI利用枠"))}
+  const title = account?.linked && (plan?.ai || account.ai_usage_source === "payment_required") ? tr("プランのAI利用枠") : tr("今のプラン");
+  return `<section class="panel reveal usage-plan">${usageContract(account, I.ticket + title)}
     <div aria-live="polite">${content}</div></section>`;
 }
 
@@ -136,7 +141,7 @@ function accountBalance(allowance, account, personalChat) {
     rows.push([tr("追加購入分の次の期限"), acctDate(allowance.purchased_next_expiry, "Asia/Tokyo")]);
   }
   const offer = account.topup;
-  const buy = offer && account.topup_url && Number.isSafeInteger(offer.price_jpy) && offer.price_jpy > 0
+  const buy = account.plan?.active && account.plan.ai && offer && account.topup_url && Number.isSafeInteger(offer.price_jpy) && offer.price_jpy > 0
     && Number.isSafeInteger(offer.credit_microusd) && offer.credit_microusd > 0;
   const noBalance = remaining === 0 && purchased === 0;
   const exhausted = buy ? tr("AI利用枠を使い切りました。追加購入か次回の付与で再開できます。自動で追加料金はかかりません。")
@@ -153,10 +158,12 @@ function accountBalance(allowance, account, personalChat) {
 }
 
 function localUsageCard(ai) {
-  const q = ai?.quota;
+  if (SETTINGS.error) return `<section class="panel reveal"><div class="panel-head">${tr("使用量を取得できません")}
+    <button class="btn sm" data-settings-reload>${tr("再試行")}</button></div></section>`;
+  const q = ai.quota;
   let summary = tr("読み込み中…");
   let renewal = "";
-  if (SETTINGS.error || (ai?.bridge_ai && !ai.usage)) summary = tr("使用量を取得できません");
+  if (ai.bridge_ai && !ai.usage) summary = tr("使用量を取得できません");
   else if (ai && !ai.bridge_ai) summary = tr("DayShirube AI はオフです");
   else if (q) {
     summary = tr("残り {0}%", { 0: q.remaining_pct });
@@ -166,9 +173,8 @@ function localUsageCard(ai) {
   } else if (ai) summary = tr("予算目安は未設定です");
   const title = I.spark + tr("このPCの予算目安");
   let action = "";
-  if (SETTINGS.error) action = `<button class="btn sm" data-settings-reload>${tr("再試行")}</button>`;
-  else if (ai && !ai.bridge_ai) action = `<a class="btn sm" href="#/settings?tab=ai" data-set-tab="ai">${tr("設定 → AI")}</a>`;
-  const header = ai?.bridge_ai && !SETTINGS.error
+  if (ai && !ai.bridge_ai) action = `<a class="btn sm" href="#/settings?tab=ai" data-set-tab="ai">${tr("設定 → AI")}</a>`;
+  const header = ai.bridge_ai
     ? usageDisclosure("budget", title, tr("予算の設定"),
       (q && ai.usage ? settingsQuotaAmounts(q) : "") + settingsQuotaControls(ai))
     : `<div class="panel-head"><h2>${title}</h2>${action}</div>`;

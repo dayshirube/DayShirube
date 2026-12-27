@@ -19,6 +19,8 @@ Use today’s schedule, tasks, notes, documents and chat while you’re out. You
 
 Scan the QR code on your PC with your phone.
 
+Opening your PC through Cloud requires a plan that includes Cloud or an invitation. **Compare plans** shows your options. If you have an invitation and see **Use Cloud with an invitation**, expand it.
+
 1. On your PC, open Mobile in [Settings](#/settings?tab=remote) and turn on **Enable remote access**. To use Cloud, also turn on **Connect through DayShirube Cloud**. If the PC key has expired or is invalid, select **Open account** to reconnect the PC.
 2. Press **Add device** and scan the QR code with your phone’s camera. If there’s no QR code, type the 8-digit code.
 3. On your phone, press **Register**.
@@ -135,7 +137,7 @@ When connected to your PC, open More → Settings. In the phone-only version, op
 
 Use **My account** in Settings. It’s kept in Cloud, so your PC and phone show the same.
 
-What you publish as a pack author is set separately, under **Developer profile** on your PC.
+What you publish as a pack author is set separately, under **Developer profile** in [Settings → Developer](#/settings?tab=developer) on your PC.
 
 ## Add notes from other apps
 

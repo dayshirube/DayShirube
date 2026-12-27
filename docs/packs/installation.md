@@ -77,7 +77,7 @@ python3 tools/tasks.py pack revoked           # 一覧を取り直し、置き�
   - 置き場の CI は、この名義のパックと `developers/dayshirube.json` を足す・変える・消す PR を、置き場に書き込める管理者の PR だけに許す（CI がリポジトリの権限を API で確かめる。組織のメンバーを非公開にしていても判定できる）（`tools/catalog.py` の `official_gate`）。ほかの開発者ページは名前に DayShirube を使えない。
   - 申請（`tools/pack_propose.py`）は、この名義のパックなら開発者プロフィールの ID と比べず、GitHub で `dayshirube` のメンバーかを確かめる。開発者プロフィールの ID・名前には `dayshirube`・DayShirube を使えない（`tools/developer_profile.py`）。
 - `author_id` の無い古い置き場は、作者名が同じパックをまとめる。`developers` の ID は英小文字・数字・ハイフンの2〜32文字、リンクは https だけ（ほかは読まない）。
-- 自分の情報は「設定 → アカウント → 開発者プロフィール」で入れる（開発者 ID・ひとこと・リンク）。「開発者ページを見る」で手元の内容のまま確かめ、「置き場用にコピー」で `developers` の1件を JSON でコピーする。公式の置き場では `developers/<id>.json` に置いて PR を出す。
+- 自分の情報は「設定 → 開発者 → 開発者プロフィール」で入れる（開発者 ID・ひとこと・リンク）。「開発者ページを見る」で手元の内容のまま確かめ、「置き場用にコピー」で `developers` の1件を JSON でコピーする。公式の置き場では `developers/<id>.json` に置いて PR を出す。
 - アイコンは画像を選ぶと 256px（自分の画面）・128px（置き場）・64px（パック）の PNG にする。パックには古い版の本体も読める 64px を写す。
 
 - **公式の置き場**は [github.com/dayshirube/packs](https://github.com/dayshirube/packs)（`https://raw.githubusercontent.com/dayshirube/packs/main/catalog.json`）。`data/packs.yaml` に `catalogs:` が無ければこれを使う（`catalogs: []` と書くと置き場なし）。

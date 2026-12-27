@@ -161,6 +161,10 @@ Choose how usage is recorded under **Usage statistics on this PC** in [Settings 
 
 Changing the type deletes data waiting to be sent and the records for You. Totals already sent don’t change.
 
+## Plans and AI usage
+
+[Settings → Plan and usage](#/settings?tab=usage) shows your current plan and any remaining trial or plan allowance. If you register your own API key, you can set a budget for this PC. Subscribers can review payment and cancellation options here.
+
 ## Still stuck?
 
-Contact us from **Contact support** in [Settings](#/settings?tab=support).
+**Contact support** in [Settings](#/settings?tab=support) is available for free. For questions sent before linking your account, check the guest history in the same workspace for replies.

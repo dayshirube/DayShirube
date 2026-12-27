@@ -15,7 +15,7 @@ async function loadAccount(force = false) {
 }
 
 // Getting started shows the same linking inline (start-account.js).
-const acctShown = () => route() === "settings" ? ["account", "usage"].includes(setTab())
+const acctShown = () => route() === "settings" ? ["account", "usage", "developer", "remote", "ai"].includes(setTab())
   : route() === "start" ? !!document.querySelector("#view [data-start-account]")
   : !!document.querySelector("#view [data-plan-shelf]");   // the plan shelf on My packs (pack-plan.js)
 
@@ -48,9 +48,13 @@ function accountOpen(url, win) {
 const acctYen = (n) => n === 0 ? "¥0" : n ? `¥${Number(n).toLocaleString(uiLocale())}` : "—";
 const acctDate = (s, timeZone) => s ? new Date(s * 1000).toLocaleDateString(uiLocale(), { dateStyle: "medium", timeZone }) : "";
 
+function loadSettingsAccount() {
+  loadAccount(!ACCT.error && Date.now() - ACCT.seen > 60000);
+}
+
 function settingsAccount() {
   if (!SERVED) return "";
-  loadAccount();
+  loadSettingsAccount();
   const a = ACCT.data;
   const origin = new URLSearchParams(location.hash.split("?")[1]).get("start");
   const phone = origin === "phone";
@@ -70,9 +74,9 @@ function settingsAccount() {
     return back + guide + accountCard(a, true) + accountPlans(a) + support;
   }
   if (new URLSearchParams(location.hash.split("?")[1]).get("section") === "plans" && a.linked && !a.key_invalid) {
-    return accountPlans(a) + accountCard(a) + developerSettings(a.developer || {}) + support;
+    return accountPlans(a) + accountCard(a) + support;
   }
-  return accountCard(a) + developerSettings(a.developer || {}) + accountPlans(a) + support;
+  return accountCard(a) + accountPlans(a) + support;
 }
 
 // 選ぶ欄のアイコンは押すと画像を選ぶ（拡大のボタンにしない）
@@ -127,15 +131,13 @@ const DEVELOPER_ICONS = { author_icon: "", public_icon: "", pack_icon: "" };
 let developerWrites = Promise.resolve();
 
 function paintDeveloper(profile) {
+  D.developer_profile = { ...profile };
+  renderChrome();
   const preview = document.querySelector("[data-developer-preview]");
   if (!preview) return;
   preview.innerHTML = developerPickAvatar(profile.author, profile.author_icon);
   document.querySelector("[data-developer-remove]").hidden = !profile.author_icon;
   document.querySelector("[data-developer-export]").disabled = !profile.id;
-  const accountIcon = document.querySelector(".acct-avatar");
-  if (accountIcon) accountIcon.innerHTML = developerAvatar(profile.author || ACCT.data.email, profile.author_icon);
-  D.developer_profile = { ...profile };   // サイドバーの下のアイコン（D.profile はワークスペースの profile.yaml なので触らない）
-  renderChrome();
 }
 
 function saveDeveloper(change) {
@@ -425,7 +427,7 @@ document.addEventListener("click", async (e) => {
 
 // Stripe や入口から戻ってきたら、プランを読み直す（申し込みの反映をすぐ見せる。30秒に1回まで）
 window.addEventListener("focus", () => {
-  if (route() !== "settings" || !["account", "usage"].includes(setTab()) || !ACCT.data?.linked) return;
+  if (route() !== "settings" || !["account", "usage", "remote", "ai"].includes(setTab()) || !ACCT.data?.linked) return;
   if (!ACCT.refreshOnFocus && Date.now() - ACCT.seen < 30000) return;
   ACCT.refreshOnFocus = false;
   accountPost({ action: "refresh" });

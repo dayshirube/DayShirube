@@ -132,6 +132,8 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       await snap('1-unlinked');
 
       const profile = page.locator('[data-developer-form]');
+      assert.equal(await profile.count(), 0);
+      await page.getByRole('tab', { name: '開発者', exact: true }).click();
       const author = profile.locator('[name=author]');
       await author.fill('テスト開発者');
       await author.press('Enter');
@@ -157,7 +159,7 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       assert.match(await page.locator('#drawer .dev-page').innerText(), /テスト開発者[\s\S]*@test-dev[\s\S]*試しのひとこと[\s\S]*example\.com/);
       await snap('1b-developer-page');
       await page.keyboard.press('Escape');
-      assert.match(page.url(), /tab=account/, 'ドロワーを閉じても設定のタブは URL に残る');
+      assert.match(page.url(), /tab=developer/, 'ドロワーを閉じても設定のタブは URL に残る');
       assert.ok(await page.evaluate(() => !('author_icon' in (D.profile || {})) && D.developer_profile?.id === 'test-dev'), '開発者プロフィールの保存でワークスペースの profile を上書きしない');
       await page.reload();
       await profile.waitFor();
@@ -172,6 +174,8 @@ const linkedFree = { ...linked, plan: { plan: 'free', plan_name: '無料', activ
       assert.equal(state.developer.author_icon, '');
       assert.equal(state.developer.pack_icon, '', '外すと3つとも消える');
       assert.equal(await profile.locator('[data-developer-preview] img').count(), 0);
+
+      await page.getByRole('tab', { name: 'アカウント', exact: true }).click();
 
       // 2a. 接続先を編集し、入口が混んでいる場合も同じ URL でやり直す。
       assert.match(await page.locator('.acct-endpoint-chip').innerText(), /cloud\.example/, '接続先をいつも見せる');

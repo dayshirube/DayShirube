@@ -47,19 +47,40 @@ function settingsRemote() {
   const keyExpired = r.cloud_key_expires && r.cloud_key_expires <= Date.now() / 1000;
   const keyInvalid = keyExpired || r.cloud_key_rejected;
   const cloudState = keyInvalid ? ok(false, keyExpired ? tr("鍵の期限切れ") : tr("鍵が無効です")) : r.cloud_connected ? ok(true, tr("つながっています")) : r.remote_cloud && r.remote ? ok(false, r.cloud_error ? tr("つなぎ直し中") : tr("つないでいます")) : "";
-  // この PC をアカウントに結びつけるのは設定の「アカウント」（settings-account.js）。ここでは、つないだ PC をスマホから開くかどうかだけ
-  const cloud = r.cloud_ready
-    ? `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("アカウントに結びつけた PC を、スマホから開けるようにします")}</small>
-        ${keyInvalid ? `<small class="sub">${tr("設定の「アカウント」で、つなぎ直してください。")} <a href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}</a></small>` : ""}</div><span class="memo-spacer"></span>${cloudState} ${sw("remote_cloud", "DayShirube Cloud でつなぐ", r.remote_cloud, !r.remote || keyInvalid)}</div>
-      ${r.remote_cloud ? `<div class="cloud-link cloud-phone"><small class="sub">${tr("スマホで開く URL")}</small><a href="${esc(r.cloud_url)}" target="_blank" rel="noopener">${esc(r.cloud_url)}</a>
-        ${iconBtn(I.copy, tr("コピー"), `data-copy-text="${esc(r.cloud_url)}"`)}</div>` : ""}`
-    : `<div class="set-agent${r.remote ? "" : " off"}"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${tr("先にこの PC を DayShirube のアカウントにつなぎます")}</small></div><span class="memo-spacer"></span>
-        <a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}${I.arrow}</a></div>`;
-  const qrUrl = remotePairUrl(r, REMOTE.code);
+  if (r.cloud_ready && !keyInvalid) loadSettingsAccount();
+  const account = ACCT.data;
+  const invalid = keyInvalid || account?.key_invalid;
+  const pending = (!account && !ACCT.error) || ACCT.loading || ACCT.busy;
+  const unknown = ACCT.error || !account?.linked || typeof account.plan?.cloud !== "boolean" || account.cloud_access === null;
+  const available = !invalid && !unknown && (account.cloud_access ?? account.plan.cloud);
+  const legacy = !invalid && !unknown && account.cloud_access === undefined && !available;
+  const connect = `<a class="btn sm" href="#/settings?tab=account" data-set-tab="account">${tr("アカウントを開く")}${I.arrow}</a>`;
+  const row = (note, action) => `<div class="set-agent set-cloud-row"><div><b>${tr("DayShirube Cloud でつなぐ")}</b><small class="sub">${note}</small></div>${action}</div>`;
+  const toggle = sw("remote_cloud", "DayShirube Cloud でつなぐ", r.remote_cloud, !r.remote && !r.remote_cloud);
+  const controls = row(tr("アカウントに結びつけた PC を、スマホから開けるようにします"), cloudState + toggle)
+    + (r.remote_cloud ? `<div class="cloud-link cloud-phone"><small class="sub">${tr("スマホで開く URL")}</small><a href="${esc(r.cloud_url)}" target="_blank" rel="noopener">${esc(r.cloud_url)}</a>
+        ${iconBtn(I.copy, tr("コピー"), `data-copy-text="${esc(r.cloud_url)}"`)}</div>` : "");
+  let cloud;
+  if (!r.cloud_ready) cloud = row(tr("先にこの PC を DayShirube のアカウントにつなぎます"), connect);
+  else if (invalid) cloud = row(tr("設定の「アカウント」で、つなぎ直してください。"), (keyInvalid ? cloudState : "") + connect);
+  else if (pending) cloud = loadingShape("lines");
+  else if (unknown) cloud = row(tr("プランを確認できません"), `<button class="btn sm" data-acct-refresh>${tr("再試行")}</button>`);
+  else if (available) cloud = controls;
+  else {
+    cloud = row(tr("スマホからこの PC を開くには、Cloud 付きのプランが必要です。"),
+      `<a class="btn sm" href="#/settings?tab=account&section=plans" data-set-tab="account">${tr("プランを比較")}${I.arrow}</a>`);
+    // Older gateways report only the paid plan, not invitations. The gateway still checks every connection.
+    if (legacy) cloud += `<details data-cloud-invite><summary>${tr("招待で Cloud を使う")}</summary>${controls}</details>`;
+  }
+  if (r.cloud_ready && r.remote_cloud && !available && !pending && !legacy) {
+    cloud += `<button class="btn sm" data-cloud-stop ${dis}>${tr("Cloud 接続をオフにする")}</button>`;
+  }
+  const cloudPair = r.cloud_ready && (available || legacy);
+  const qrUrl = cloudPair && remotePairUrl(r, REMOTE.code);
   if (REMOTE.code && r.approve) remoteApproveWatch();
   const code = REMOTE.code && r.pair_expires ? `${remoteApproveHtml(r)}<div class="remote-pair">${qrUrl ? remotePairQr(qrUrl) : ""}<div class="remote-code">${pairCode(REMOTE.code)}
       <small class="sub">${qrUrl ? tr("スマホのカメラで QR コードを読み取ってください。読めないときは {0} を開いて、この数字を入れます（10分・5回まで）", { 0: `<b>${esc(r.cloud_url)}</b>` })
-        : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: r.cloud_connected ? tr("{0} を", { 0: `<b>${esc(r.cloud_url)}</b>` }) : tr("入口を") })}</small></div></div>` : "";
+        : tr("スマホで{0}開いて、この数字を入れてください（10分・5回まで）", { 0: cloudPair && r.cloud_connected ? tr("{0} を", { 0: `<b>${esc(r.cloud_url)}</b>` }) : tr("入口を") })}</small></div></div>` : "";
   const dev = (d) => `<div class="set-agent"><div><b>${esc(d.name)}</b><small class="sub">${tr("登録 {0}・最後 {1}", { 0: esc(when(d.created)), 1: esc(when(d.last_seen)) })}</small></div><span class="memo-spacer"></span>
       <label class="ds-switch" title="${tr("PC の画面も許可")}"><small class="sub">${tr("PC の画面も許可")}</small><input type="checkbox" data-remote-full="${esc(d.id)}" data-name="${esc(d.name)}" ${d.full ? "checked" : ""} ${dis}><span class="ds-switch-track" aria-hidden="true"></span></label>
       <button class="btn sm" data-remote-revoke="${esc(d.id)}" data-name="${esc(d.name)}" ${dis}>${tr("無効にする")}</button></div>`;
@@ -97,6 +118,7 @@ document.addEventListener("change", async (e) => {
   if (c) remotePost({ pref: c.dataset.remotePref, value: c.checked }, tr("保存しました（数秒で反映します）")).then(() => setTimeout(() => loadRemote(true), 4000));
 });
 document.addEventListener("click", async (e) => {
+  if (e.target.closest("[data-cloud-stop]")) { remotePost({ pref: "remote_cloud", value: false }, tr("保存しました（数秒で反映します）")); return; }
   if (e.target.closest("[data-remote-reload]")) { loadRemote(true); return; }
   const cp = e.target.closest("[data-copy-text]"); if (cp) { copyText(cp.dataset.copyText, tr("コピーしました")); return; }
   if (e.target.closest("[data-remote-pair]")) { const j = await remotePost({ action: "pair" }); if (j?.code) { REMOTE.code = j.code; render(false); } return; }

@@ -195,6 +195,14 @@ class AccountTest(unittest.TestCase):
         (self.ws / "data" / "profile.yaml").write_text("preferences: {}\n", encoding="utf-8")
         self.assertEqual(account.cloud_url(self.ws), cloud_link.DEFAULT_URL)
 
+    def test_cloud_invitation_is_separate_from_the_plan(self):
+        self.link()
+        for flag in (True, False, None):
+            with patch.object(cloud_link, "me", return_value={"plan": "free", "cloud": False, "cloud_access": flag}):
+                state = account.status(self.ws, refresh_plan=True)
+                self.assertIs(state["cloud_access"], flag)
+                self.assertFalse(state["plan"]["cloud"])
+
     def test_linked_reads_plan_once_and_hides_key(self):
         self.link()
         me = {"email": "alice@example.com", "plan": "ai", "plan_name": "DayShirube AI", "active": True, "status": "active",
