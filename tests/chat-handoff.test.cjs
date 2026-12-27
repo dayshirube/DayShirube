@@ -26,7 +26,9 @@ function fixture(overrides = {}) {
     // No mounted chat view, pending history fetch or active dictation.
     $: () => ({ dataset: {} }), chatSideDeferPaint: () => false,
     chatHistoryLoading: () => false, dictationFinish() {}, whisperOn: () => false,
-    chatRedactKeys: text => text,
+    chatRedactKeys: text => text, secretScan: () => [], secretMaybe: () => [],
+    aiAutoSwitch: { guard: () => null, reset() {}, start() {} },
+    claudePaygSend: send => send(), claudeBilling: {},
     ...overrides,
   });
   vm.runInContext(source('chat-handoff'), context);

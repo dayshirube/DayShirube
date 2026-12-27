@@ -11,7 +11,10 @@ const launchChromium = require('./browser-launch.cjs');
     const browser = await launchChromium();
     try {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
-      await page.addInitScript(() => localStorage.setItem('focus-chat-panes', JSON.stringify([{}])));
+      await page.addInitScript(() => {
+        localStorage.setItem('focus-chat-panes', JSON.stringify([{}]));
+        localStorage.setItem('focus-chat-tune', '1');   // without any conversation the pickers start folded (chat-tune.js)
+      });
       await page.goto(origin + '/#/chat');
       await page.waitForSelector('.chat-ctl .chat-pick-btn');
       widths[width] = await page.evaluate(() => {

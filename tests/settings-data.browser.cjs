@@ -1,4 +1,5 @@
 // Fixture only: tests/code-viewer-server.py --starter-packs --pack-data
+// Outside: a download
 const assert = require("node:assert/strict");
 const launchChromium = require("./browser-launch.cjs");
 
@@ -22,14 +23,15 @@ const launchChromium = require("./browser-launch.cjs");
     if (process.env.PACK_SHOTS) await page.screenshot({ path: process.env.PACK_SHOTS + "/desktop.png" });
     const [download] = await Promise.all([page.waitForEvent("download"), button("demo-retired", "export").click()]);
     assert.equal(download.suggestedFilename(), "demo-retired.zip");
-    assert.equal(await download.failure(), null);
+    assert.ok(await download.path());   // throws when the download failed
     await page.setViewportSize({ width: 390, height: 830 });
     await button("demo-retired", "confirm").click();
     await button("demo-retired", "cancel").click();
     await button("demo-retired", "confirm").click();
     if (process.env.PACK_SHOTS) await page.screenshot({ path: process.env.PACK_SHOTS + "/narrow.png" });
     assert.ok(await area.evaluate(e => e.scrollWidth <= e.clientWidth + 1));
-    await button("demo-retired", "delete").click();
+    const [removed] = await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/pack-data") && r.request().postDataJSON()?.action === "delete"), button("demo-retired", "delete").click()]);
+    assert.equal(removed.status(), 200);   // reloading any earlier would race with the deletion
     await button("demo-retired", "preview").waitFor({ state: "detached" });
     await page.reload();
     await button("calendar", "preview").waitFor();

@@ -54,11 +54,12 @@ node tests/guide-shot-list.test.cjs                             # 撮り方の�
 
 ### まとめて試す（`tests/verify.py`）
 
-変えたファイルか試験の名前を渡すと、構文の確認と、関係する単体テスト・ブラウザテストを並行に流し、**失敗だけ**を数行で出します（全文はログのファイル）。`playwright-core`・テスト用 Chromium・試験サーバーは自分で用意します。サンドボックスの中で動きます。
+変えたファイルか試験の名前を渡すと、構文の確認と、関係する単体テスト・Node の試験（`tests/*.test.cjs`）・ブラウザテストを並行に流し、**失敗だけ**を数行で出します（全文はログのファイル）。`playwright-core`・テスト用 Chromium・試験サーバーは自分で用意します。サンドボックスの中で動きます。
 
 ```bash
 python3 tests/verify.py app/js/features/chat-toc.js tools/agents.py   # 変えたファイル → 構文と、関係する試験
 python3 tests/verify.py chat-list test_agents 'memo-*'                # 名前で選ぶ
+python3 tests/verify.py '*.test.cjs'                                  # 種類で選ぶ（Node の試験だけをすべて）
 python3 tests/verify.py --changed --list                              # 未コミットの変更すべてで、何が流れるかを見る
 python3 tests/verify.py --outside                                     # サンドボックスの外で: 中では最後まで流せない試験をまとめて
 ```

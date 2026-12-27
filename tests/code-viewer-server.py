@@ -202,7 +202,7 @@ if '--pack-data' in sys.argv:
     for pid in ('demo-retired', 'calendar', 'bookkeeping'):
         (store / (pid + '.json')).write_text('{"fixture":true}')
 if '--browser-pack' in sys.argv:
-    (workspace / 'data/packs.yaml').write_text('installed_official: [browser]\nenabled: [browser]\n')
+    (workspace / 'data/packs.yaml').write_text('installed_official: [browser, memo]\nenabled: [browser]\n')   # reports are saved to the memos
 if '--bookkeeping' in sys.argv:
     (workspace / 'data/packs.yaml').write_text('installed_official: [bookkeeping]\nenabled: [bookkeeping]\n')
     if '--bookkeeping-entry' in sys.argv:   # chat-act-show.browser.cjs: one posted entry with a wrong amount

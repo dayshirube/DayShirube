@@ -39,6 +39,13 @@ class VerifyTest(unittest.TestCase):
             self.assertIn("test_autoreload.py", self.names(word)[1], word)
         self.assertGreater(len(self.names("chat-l*")[1]), 0)
 
+    def test_node_tests_are_found_by_name_by_kind_and_by_the_file_they_load(self):
+        for word in ("chat-handoff", "chat-handoff.test.cjs", "tests/chat-handoff.test.cjs"):
+            self.assertEqual(self.names(word)[1], ["chat-handoff.test.cjs"], word)
+        self.assertEqual(self.names("*.test.cjs")[1], sorted(p.name for p in TESTS.glob("*.test.cjs")))
+        self.assertIn("chat-handoff.test.cjs", self.names("app/js/features/chat.js")[1])
+        self.assertIn("code-viewer.test.cjs", self.names("app/js/features/code-viewer.js")[1])
+
     def test_unknown_words_and_files_elsewhere_are_reported(self):
         self.assertEqual(self.names("no-such-thing")[3], ["no-such-thing"])
         with tempfile.NamedTemporaryFile(suffix=".py") as other:
