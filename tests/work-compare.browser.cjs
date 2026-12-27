@@ -90,7 +90,18 @@ const launch = require("./browser-launch.cjs");
     await page.keyboard.press("Escape");
     await form.waitFor({state:"detached"});
     assert.equal(adds.length,0);
+    // With the plan, the assistant can be asked to correct it. Opening the request adds nothing either.
+    await page.route(url=>url.pathname==="/api/work-job",route=>route.fulfill({json:{available:true,agreed:true,busy:false,places:[],jobs:[]}}));
     await tap("found");
+    await tap("delegate");
+    const ask=page.locator(".wj-dialog");
+    assert.match(await ask.locator("[name=goal]").inputValue(),/data\/docs\/decided\.md「[^]*data\/docs\/request\.md「/);
+    if(process.env.COMPARE_ASK_SHOT)await page.screenshot({path:process.env.COMPARE_ASK_SHOT});
+    await ask.locator("[data-wj=close]").click();
+    await ask.waitFor({state:"detached"});
+    assert.equal(adds.length,0);
+    await tap("found");
+    if(process.env.COMPARE_ASK_SHOT)await panel.screenshot({path:process.env.COMPARE_ASK_SHOT.replace(".png","-0.png")});
     await tap("register");
     await form.locator("button[value=ok]").click();
     await page.locator("[data-ahead=found]").waitFor({state:"detached"});

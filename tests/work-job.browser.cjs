@@ -138,6 +138,35 @@ const launchChromium = require('./browser-launch.cjs');
     await dlg.waitFor({ state: 'detached' });
     assert.equal(await box.locator('.wj-row').count(), 0);
 
+    // Work found by another screen: the task is added on pressing, once, even when the first start is refused.
+    const added = [];
+    let settled = 0;
+    await page.exposeFunction('settledNow', () => { settled += 1; });
+    await page.route(url => url.pathname === '/api/task', async route => {
+      const body = route.request().postDataJSON();
+      added.push(body);
+      const now = await page.evaluate(() => ({ ...D, projects: D.projects.map(({ id, name, status, tasks }) => ({ id, name, status, tasks: tasks.map(({ id, title, status, priority, next_action }) => ({ id, title, status, priority, next_action })) })) }));
+      now.projects[0].tasks.push({ id: 'WEB-9', title: body.title, status: 'todo', priority: 'mid', next_action: body.next_action });
+      return route.fulfill({ json: { result: { id: 'WEB-9' }, data: now } });
+    });
+    await page.evaluate(() => { closeDrawer(); return workJob.handOver({ task: '', project: 'web', title: '手紙の締切を直す', note: '根拠', goal: '締切を5月8日に直してください', done: () => settledNow() }); });
+    await dlg.getByText('このタスクを足して').waitFor();
+    assert.equal(await dlg.locator('[name=kind]').count(), 0);
+    assert.equal(await goal.inputValue(), '締切を5月8日に直してください');
+    assert.equal(added.length, 0);
+    await shot('9-found');
+    refuse = 'いま1件を進めています。終わってから頼んでください';
+    await dlg.locator('[type=submit]').click();
+    await dlg.locator('.qr-error', { hasText: 'いま1件' }).waitFor();
+    refuse = '';
+    assert.equal(settled, 0);
+    await dlg.locator('[type=submit]').click();
+    await dlg.waitFor({ state: 'detached' });
+    assert.deepEqual([added.length, added[0].project, added[0].title, last().task, last().kind, settled], [1, 'web', '手紙の締切を直す', 'WEB-9', 'edit', 1]);
+    await page.locator('[data-work-job="WEB-9"] [data-wj=stop]').click();
+    await page.locator('[data-work-job="WEB-9"]').getByText('途中で止めました').waitFor();
+    data.jobs = [];
+
     // Without the plan the section is not there; a finished task only keeps its results.
     await page.evaluate(() => openTask('WEB-2'));
     await page.waitForTimeout(200);

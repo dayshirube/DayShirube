@@ -91,9 +91,9 @@ const workJob = (() => {
       <p role="alert" class="qr-error" hidden></p><footer>${button("close", tr("閉じる"))}${foot}</footer></form>`;
     const form = dlg.querySelector("form"), error = dlg.querySelector(".qr-error");
     const acts = { close: () => dlg.close() };
-    dlg.run = async (body) => {
+    dlg.run = async (body, before) => {
       form.inert = true; error.hidden = true;
-      try { return await send(id, body); }
+      try { if (before) id = await before(); return await send(id, body); }
       catch (e) { error.textContent = said(e.message); error.hidden = false; return null; }
       finally { form.inert = false; }
     };
@@ -113,15 +113,16 @@ const workJob = (() => {
     const next = t.next_action ? "\n" + tr("次の一手: {0}", { 0: t.next_action }) : "";
     return tr(kind === "new" ? "「{0}」に使う文書の下書きを作ってください。" : "「{0}」に関わる資料を、最新の決定に合わせて直してください。", { 0: t.title }) + next;
   }
-  /* `again`: the row whose result was not enough. */
-  function compose(id, again = null) {
-    const t = BY_ID[id], data = seen[id], kept = !again && drafts[id];
-    const kind = again?.kind || kept?.kind || firstKind(t);
+  /* `again`: the row whose result was not enough. `found`: a finding that came with its own words (see handOver). */
+  function compose(id, again = null, found = null) {
+    const t = BY_ID[id] || found, data = seen[id], kept = !again && !found && drafts[id];
+    const kind = again?.kind || (found && "edit") || kept?.kind || firstKind(t);
     const pick = (value, title, text) => `<label class="wj-kind"><input type="radio" name="kind" value="${value}" ${kind === value ? "checked" : ""}><span><b>${title}</b><small>${text}</small></span></label>`;
     const { dlg, form, acts } = dialog(id, tr(again ? "足りない資料を伝えてやり直す" : "秘書に任せる"), esc(t.title), `
       ${again ? `<label class="wj-field"><b>${tr("足りなかった資料・直したいこと")}</b><textarea name="more" rows="3" maxlength="600" required></textarea></label>`
-        : `<div class="wj-kinds" role="radiogroup" aria-label="${tr("頼む種類")}">${pick("edit", tr("資料を直す"), tr("直した見本を作ります。"))}${pick("new", tr("新しい文書を作る"), tr("下書きを1つ作ります。"))}</div>`}
+        : found ? "" : `<div class="wj-kinds" role="radiogroup" aria-label="${tr("頼む種類")}">${pick("edit", tr("資料を直す"), tr("直した見本を作ります。"))}${pick("new", tr("新しい文書を作る"), tr("下書きを1つ作ります。"))}</div>`}
       <label class="wj-field"><b>${tr("頼むこと")}</b><textarea name="goal" rows="${again ? 4 : 5}" maxlength="${again ? 1350 : 2000}" required></textarea></label>
+      ${id ? "" : `<p class="wj-say">${tr("このタスクを足して、結果をその中に残します。")}</p>`}
       ${data.agreed ? "" : `<section class="wj-first"><b>${tr("はじめに確かめてください")}</b>
         <dl><dt>${tr("探す場所")}</dt><dd>${data.places.map((p) => esc(tr(p))).join("、")}</dd>
         <dt>${tr("AI に送るもの")}</dt><dd>${tr("頼むこと、資料の名前、探すときと作るときに読む本文。DayShirube Cloud を通り、Cloud には保存しません。")}</dd>
@@ -129,19 +130,27 @@ const workJob = (() => {
         <label class="wj-agree"><input type="checkbox" name="agree" required> ${tr("この場所を探し、本文を AI に送ることに同意する")}</label></section>`}`,
       `<button type="submit" class="btn sm primary">${tr("任せる")}</button>`);
     const f = form.elements;
-    f.goal.value = again ? again.goal.slice(0, 1350) : kept?.goal || wording(t, kind);
-    let own = !!kept || !!again;
-    const chosen = () => again ? kind : form.querySelector("[name=kind]:checked").value;
+    f.goal.value = again ? again.goal.slice(0, 1350) : found?.goal || kept?.goal || wording(t, kind);
+    let own = !!kept || !!again || !!found;
+    const chosen = () => again || found ? kind : form.querySelector("[name=kind]:checked").value;
     form.addEventListener("change", (e) => { if (e.target.name === "kind" && !own) f.goal.value = wording(t, chosen()); });
     form.addEventListener("input", (e) => {
       if (e.target.name === "goal") own = true;
-      if (!again && own) drafts[id] = { kind: chosen(), goal: f.goal.value };
+      if (!again && !found && own) drafts[id] = { kind: chosen(), goal: f.goal.value };
     });
     acts.submit = async () => {
       const goal = f.goal.value.trim() + (again ? `\n\n${tr("前の結果に足りなかったこと:")}\n${f.more.value.trim()}` : "");
-      if (await dlg.run({ action: "start", goal, kind: chosen(), agree: !!f.agree?.checked, instead: again?.id || "" })) {
+      // A finding without a task gets one first. If the start is refused, the next press uses the same task.
+      const register = async () => {
+        if (id) return id;
+        const added = await api("/api/task", { action: "add", project: found.project, title: found.title, note: found.note, next_action: tr("秘書の直しを確かめて反映する") });
+        apply(added.data, false);
+        return id = added.result.id;
+      };
+      if (await dlg.run({ action: "start", goal, kind: chosen(), agree: !!f.agree?.checked, instead: again?.id || "" }, register)) {
         delete drafts[id];
         dlg.close();
+        if (found) { found.done(); openTask(id); }
         toast(tr("任せました。終わったら知らせます"));
       }
     };
@@ -183,8 +192,20 @@ const workJob = (() => {
     else if (act === "stop") { el.disabled = true; send(id, { action: "stop", id: el.dataset.id }).catch((x) => { el.disabled = false; toast(said(x.message), "warn"); }); }
   });
 
+  /* From a screen that found the work itself: { task, project, title, note, goal, done }. `task` is empty when there is none yet. */
+  async function handOver(found) {
+    if (!editing()) return;
+    try { if (await available(found.task)) compose(found.task, null, found); }
+    catch (e) { toast(said(e.message), "warn"); }
+  }
+  async function available(id = "") {
+    const data = await apiGet(`/api/work-job?task=${encodeURIComponent(id)}`);
+    if (id) take(id, data); else seen[""] = data;
+    return data.available;
+  }
+
   return {
-    card, stage,
+    card, stage, available, handOver,
     // From the panel on the right edge: a job that this page did not start, or that was running before a reload.
     follow: (rows) => { for (const r of rows) if (r.kind === "job" && r.task && !seen[r.task]?.jobs.some((x) => x.id === r.id)) refresh(r.task); },
     stop: (row) => send(row.task, { action: "stop", id: row.id }),
