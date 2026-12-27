@@ -5,6 +5,9 @@
 版の上げ方: 拡張の約束（`window.Bridge`・`api.py`）やデータの形を壊す変更は x、機能の追加は y、直しだけは z を上げる。
 
 ## 1.12.0（2026-12-22）
+- （試作）選んだ大枠のタスクだけを、DayShirube Cloud を通して自分の PC 同士でそろえるコマンド `task-sync` を足した。始めるまで何も送らない。別々の項目の変更は両方残し、同じ項目の食い違いは選ぶまでどちらも消さない。Cloud 側ではまだ有効になっていない。
+- 直した: ボードのカードをつかんで Esc でやめたあと、マウスのボタンを離すとカードの詳細が開いてしまうことがあった
+- PC のチャットの返事に出た動画・画像・PDF などの横に「Finder で表示」と「ファイルをコピー」を出し、投稿やメールへすぐ渡せるようにしました。
 - 服の「写真で仕上げる」で、特定の計算で処理が停止するおそれがある Pillow の画像演算機能（ImageMath）を読み込まないようにした。
 - Reuse the Windows preview’s installed speech tools with the shared voice setup and keep Windows Hello available in the updated password vault.
 - Wait for the dictation test to receive the first preview before checking for duplicate requests.
