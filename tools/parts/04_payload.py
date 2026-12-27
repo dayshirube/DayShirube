@@ -131,6 +131,11 @@ def _profile() -> dict:
         return {}
 
 
+def _me_icon() -> str:
+    import settings
+    return settings.me_icon(DATA)
+
+
 def _pack_ext() -> list:
     """自分の拡張（パックの画面の「自分の拡張」）。tools/packs.py の extension_items"""
     try:
@@ -252,6 +257,7 @@ def build_app() -> Path:
         **(people_followup.screen(DATA, projects, people) if people_on else {"people_topics": []}),
         "contacts": _jsonable(load_contacts()) if people_on else [],
         "me": _jsonable(load_people_doc().get("me") or {}) if people_on else {},
+        "me_icon": _me_icon(),   # the picture under the sidebar (Settings > General > Profile)
         "orgs": _jsonable(load_people_doc().get("orgs") or {}) if people_on else {},
         "daily": daily,
         "personal_schedule": schedule,

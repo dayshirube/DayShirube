@@ -285,6 +285,8 @@ Meetings, due dates, and AI chats that need approval or have finished are listed
 
 Use the profile in [Settings → General](#/settings?tab=general). For a time, select its field and pick the hour and minute, or type it. The × at the end clears a meal time. Changes are saved automatically.
 
+Select **Icon** to choose a picture. It appears beside your name at the bottom of the left menu. The trash button removes it.
+
 Breakfast, lunch, dinner and regular meetings are set here too. On free days, you can add breakfast and dinner from personal time.
 
 ![Your profile in Settings](images/settings-profile.png)

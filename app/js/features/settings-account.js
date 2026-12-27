@@ -581,3 +581,48 @@ document.addEventListener("click", e => {
   if (consent) accountDialog(false, consent.dataset.web);
   if (e.target.closest("[data-acct-devices]")) accountDialog(true, ACCT.data.keys_url);
 });
+
+// Settings > General > Profile: the person's own picture, shown under the sidebar. Kept in the workspace
+// (data/profile_icon.png), apart from the developer icon that packs publish.
+function settingsMeIcon() {
+  const icon = meIcon();
+  return `<label class="acct-dev-pick" data-tip="${esc(tr("アイコン画像を選ぶ|PNG・JPEG・WebP。正方形に切り取ります"))}">
+      ${developerPickAvatar(ME.name, icon)}
+      <span class="acct-dev-pick-ic">${I.image}</span>
+      <input type="file" data-me-icon-file accept="image/png,image/jpeg,image/webp" aria-label="${esc(tr("アイコン画像"))}">
+    </label>
+    ${iconBtn(I.trash, tr("画像を外す"), `data-me-icon-remove ${icon ? "" : "hidden"}`)}`;
+}
+
+let meIconWrites = Promise.resolve();   // one at a time, so the last choice wins
+
+function saveMeIcon(file) {
+  meIconWrites = meIconWrites.then(async () => {
+    let icon = "";
+    if (file) {
+      try {
+        const image = await createImageBitmap(file);
+        try { icon = developerIcon(image, 128); } finally { image.close(); }
+      } catch { toast(tr("アイコンの画像を読み込めません"), "err"); return; }
+    }
+    try {
+      const result = await api("/api/settings", { profile: { icon } });
+      hydrate(result.data);
+      renderChrome();
+      bridgeEmit("data");
+      toast(tr("保存しました"), "ok");
+    } catch (error) {
+      toast(tr("できませんでした: {0}", { 0: tr(error.message) }), "err");
+    }
+    const box = document.querySelector("[data-me-icon]");   // only this row: the other fields may hold a draft
+    if (box) box.innerHTML = settingsMeIcon();
+  });
+}
+
+document.addEventListener("change", (event) => {
+  const input = event.target.closest?.("[data-me-icon-file]");
+  if (input?.files[0]) saveMeIcon(input.files[0]);
+});
+document.addEventListener("click", (event) => {
+  if (event.target.closest?.("[data-me-icon-remove]")) saveMeIcon(null);
+});
