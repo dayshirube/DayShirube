@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>DayShirube · Browse</title>
+<style>
+body{font:14px/1.6 system-ui;margin:18px;width:310px;color:#17353c}small{color:#49646d}h1{font-size:17px;margin:4px 0;overflow-wrap:anywhere}
+p{padding:12px;border-radius:10px;background:#eef5f5;white-space:pre-line;overflow-wrap:anywhere}
+button{font:inherit;border:1px solid #bcd4d2;border-radius:8px;cursor:pointer;padding:7px 15px;background:white}
+#go{background:#146459;color:white}span{display:block;margin-top:10px;font-size:12px}
+</style>
+<small>DayShirube Dev　/　Browse</small>
+<div id="connection" aria-live="polite" style="font-size:12px;margin:5px 0"></div>
+<h1 id="site">このタブで検索・閲覧</h1>
+<p id="info" role="status">依頼を確認しています…</p>
+<button id="go" hidden>このタブで任せる</button> <button id="stop">中止</button>
+<span id="hint">AIには操作結果だけを返します。完了までこの小窓を開いたままにしてください。</span>
+<script src="read.js"></script><script src="popup.js"></script></html>

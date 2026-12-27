@@ -48,9 +48,9 @@ const PasswordBreach = (() => {
   }
 
   async function scan(signal, progress) {
-    const missed = new Set(PasswordVault.items.map(x => x.id)), found = new Set();
+    const missed = new Set(PasswordVault.logins.map(x => x.id)), found = new Set();
     let ranges;
-    try { ranges = await index(PasswordVault.items, signal); }
+    try { ranges = await index(PasswordVault.logins, signal); }
     catch { return {missed, found}; }
     let completed = 0;
     const queue = ranges.entries();

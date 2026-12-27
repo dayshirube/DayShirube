@@ -21,6 +21,7 @@ const PasswordRotation = (() => {
       Object.assign(handoff, {value, outcome, filledOrigin:origin, expires: Date.now() + 120000});
       return true;
     },
+    abort(request) { if (handoff === request) handoff = null; },
     detect(origin, receipt) {
       const request = target(origin, true);
       if (!request?.value || request.filledOrigin !== origin || !receipt || receipt !== request.outcome || Date.now() >= request.expires) return false;
@@ -31,7 +32,7 @@ const PasswordRotation = (() => {
   });
   async function launchChrome(direct) {
     const item = PV.items.find(x => x.id === batch.todo[0]);
-    if (!item || !item.url || handoff?.value) return;
+    if (!item || !item.url || item.pending || handoff?.value) return;
     const destination = direct ? passwordChangePage(item.url) : null;
     if (direct && !destination) return;
     const request = {item, origin:new URL(item.url).origin, destination:destination?.origin};
@@ -56,7 +57,11 @@ const PasswordRotation = (() => {
       dismiss?.();
     }
     if (!batch || !replaced) return;
-    if (handoff && !PV.items.includes(handoff.item)) handoff = null;
+    if (handoff && !PV.items.includes(handoff.item)) {
+      const staged = PV.logins.find(x => x.id === handoff.item.id && x.pending && x.pending === handoff.value);
+      if (staged) handoff.item = staged;
+      else handoff = null;
+    }
     const live = new Set(PV.items.map(x => x.id));
     const keep = id => {
       if (replaced.has(id)) batch.updated++;
@@ -84,7 +89,7 @@ const PasswordRotation = (() => {
       : link(change, tr("変更ページを開く"), "primary") + link(site, login);
   }
   function account(item, check) {
-    const row = PasswordSafety.inspect(PV.items, check).rows.find(x => x.id === item.id);
+    const row = PasswordSafety.inspect(PV.logins, check).rows.find(x => x.id === item.id);
     let site;
     try {
       const url = new URL(item.url);
@@ -218,6 +223,7 @@ const PasswordRotation = (() => {
     if (handoff?.value && ["end", "discard"].includes(name)) {
       const request = handoff;
       if (!await DSUI.confirm(tr("Chrome に入力した候補を保存せずに破棄しますか？"), {danger:true, ok:tr("候補を破棄")}) || request !== handoff) return;
+      await PV.resolvePending(request.item, false);
       handoff = null;
     }
     if (["skip", "change", "end"].includes(name)) handoff = null;

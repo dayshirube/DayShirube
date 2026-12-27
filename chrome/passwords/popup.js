@@ -1,4 +1,15 @@
 "use strict";
+// Contact the signed Dev process only. Do not pass the current URL to the health check.
+(async () => {
+  const line = document.getElementById("connection");
+  const ja = chrome.i18n.getUILanguage().startsWith("ja");
+  line.textContent = ja ? "Devとの接続を確認中…" : "Checking Dev…";
+  const reply = await chrome.runtime.sendNativeMessage("com.dayshirube.dev.passwords", {mode:"ping"}).catch(() => null);
+  const ok = reply?.status === "connected";
+  line.dataset.state = ok ? "connected" : "offline";
+  line.textContent = ok ? (ja ? "● Dev に接続済み" : "● Connected to Dev")
+    : (ja ? "Dev との接続を確認できません" : "Dev connection unconfirmed");
+})();
 const statusLine = document.querySelector("p"), fill = document.querySelector("#fill"), save = document.querySelector("#save");
 async function show() {
   const [tab] = await chrome.tabs.query({currentWindow: true, active: true});

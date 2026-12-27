@@ -18,6 +18,8 @@ const launch = require("./browser-launch.cjs");
       window.canBehind = true;
       window.webkit = { messageHandlers: { dsWeb: { postMessage: m => {
         sent.push(m);
+        if (m.op === "chromeOpen") setTimeout(() => DayShirubeHost.webAssistResult({key:m.key, result:{opened:true}}));
+        if (m.op === "chromeBrowseInfo") setTimeout(() => DayShirubeHost.webAssistResult({key:m.key, result:{browse:true}}));
         if (m.op === "webAssistInfo" && window.canBehind) setTimeout(() => DayShirubeHost.webAssistResult({ key: m.key, result: { background: true } }));
         if (m.op === "webAssistLoad" || (m.op === "show" && m.nav)) setTimeout(() => DayShirubeHost.webEvent({ id: m.id, url: m.url, title: "Page", loading: false }));
       } } } };
@@ -40,6 +42,8 @@ const launch = require("./browser-launch.cjs");
       assert.equal(reply.job, "job");
       return reply.result;
     }
+    assert.match((await run({op:"chrome-open",url:url+"/access"})).screen, /Handed the URL/);
+    assert.equal(await page.evaluate(() => sent.some(m=>m.op==="webAssist" || m.op==="show" && m.nav)), false);
     assert.match((await run({op:"web-open"})).screen, /Opened/);
     await page.waitForFunction(() => sent.some(m => m.op === "show"));
     assert.match((await run({op:"web-look",url:"https://other.org"})).error, /web-open first/);
@@ -100,6 +104,26 @@ const launch = require("./browser-launch.cjs");
     assert.deepEqual(await page.evaluate(id => [CH.cur, drawer.classList.contains("open"),
       sent.filter(m => m.op === "show").every(m => m.id === id && !m.nav), sent.find(m => m.action === "web-review").background], wid),
       ["away", true, true, false]);
+    const guiding = run({op:"chrome-guide",steps:["Details"]});
+    const guide = await page.waitForFunction(origin => {
+      const r = DayShirubeHost.chromeBrowse({origin,action:"claim"});
+      return r.status === "guide" ? r : false;
+    },url,{timeout:5000});
+    const data = await guide.jsonValue();
+    assert.equal(data.steps,undefined);
+    assert.deepEqual(data.labels,["Details"]);
+    await page.evaluate(({origin,ticket})=>DayShirubeHost.chromeBrowse({origin,ticket,action:"shown"}),
+      {origin:url,ticket:data.ticket});
+    assert.match((await guiding).screen,/first highlight/);
+    const browsing = run({op:"chrome-browse", value:"news", steps:["Details"]});
+    const plan = await page.waitForFunction(origin => {
+      const result = DayShirubeHost.chromeBrowse({origin, action:"claim"});
+      return result.status === "plan" ? result : false;
+    }, url, {timeout:5000});
+    assert.deepEqual((await plan.jsonValue()).steps, ["Details"]);
+    await page.evaluate(({origin, ticket}) => DayShirubeHost.chromeBrowse({origin, action:"done", ticket}),
+      {origin:url, ticket:(await plan.jsonValue()).ticket});
+    assert.match((await browsing).screen, /No page contents/);
     assert.deepEqual(errors, []);
     await page.route(url + "/**", r => r.fulfill({contentType:"text/html",body:
       '<h1>People</h1><button onclick="window.pressed=true">Invite</button><label>Search<input></label>' +

@@ -4,7 +4,7 @@
 const chatScreenAct = (() => {
   const FRESH_SECONDS = 20;   // a reloaded page replays old events: those are not run again
   const HOLD_TICK = 400;
-  const OFF_GROUPS = new Set(["chat", "settings", "packs", "claude", "pc"]);
+  const OFF_GROUPS = new Set(["chat", "settings", "packs", "claude", "pc", "passwords"]);
   const done = new Set();
 
   const allowed = (name) => !!name && !OFF_GROUPS.has(name) && !/^(settings|toolbox|pc-|extension)/.test(name);
@@ -60,7 +60,7 @@ const chatScreenAct = (() => {
 
   async function open(name) {
     const screens = columnScreens(), screen = screens.find((s) => s.group === name) || screens.find((s) => s.routes.includes(name));
-    if (!screen || !allowed(screen.group)) return { error: `「${name}」は開けません。開ける画面: ${screens.filter((s) => allowed(s.group)).map((s) => s.group).join(", ")}` };
+    if (!screen || !allowed(name) || !allowed(screen.group)) return { error: `「${name}」は開けません。開ける画面: ${screens.filter((s) => allowed(s.group)).map((s) => s.group).join(", ")}` };
     const route = screen.routes.includes(name) ? name : columnScreenTarget(screen);
     await chpOpen({ kind: "screen", id: screen.group });
     const frame = frameOf();
@@ -144,9 +144,10 @@ const chatScreenAct = (() => {
   }
 
   /** A website can be opened, read and filled without the person being there. Pointing at a button needs them. */
-  const outOfSight = async (run, e) => e.k === "screen-web" && e.op !== "web-review" && !front(run) && await chatWebAssist.background();
+  const outOfSight = async (run, e) => e.k === "screen-web" && !["web-review","chrome-open","chrome-browse","chrome-guide"].includes(e.op) && !front(run) && await chatWebAssist.background();
 
   async function foreground(run, e) {
+    if (e.k === "screen-web" && ["chrome-open","chrome-browse","chrome-guide"].includes(e.op)) return chatWebAssist(e, run);
     if (!chatDockFits()) return { error: "窓の幅が狭いか「画面を並べる」の表示中のため、右に画面を開けません。窓を広げるか並べる表示を閉じてもらってから、もう一度試してください" };
     return e.k === "screen-web" ? chatWebAssist(e, run) : perform(e, run.job);
   }

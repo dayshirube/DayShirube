@@ -7,9 +7,24 @@ import Foundation
       ChromeBridge.relay(origin)
       return
     }
+    var guide = true
     ChromeBridge.listenForChrome { req, done in
-      guard let origin = req["origin"] as? String, origin == "https://login.example.test" else {
+      guard let origin = req["origin"] as? String,
+            origin == (req["mode"] as? String == "browse" ? "https://docs.example.test" : "https://login.example.test") else {
         done(["status": "missing"]); return
+      }
+      if req["mode"] as? String == "browse" {
+        if req["action"] as? String == "claim" {
+          if guide {
+            guide = false
+            done(["status":"guide", "labels":["Windows","検索欄"], "ticket":UUID().uuidString,
+                  "until":Date().timeIntervalSince1970 * 1000 + 30000])
+            return
+          }
+          done(["status":"plan", "ticket":UUID().uuidString, "query":"fixture",
+                "steps":["Windows","Read"], "until":Date().timeIntervalSince1970 * 1000 + 30000])
+        } else { done(["status":"ok"]) }
+        return
       }
       let loginReceipt = "0123456789abcdefghijklmn"
       let createReceipt = "abcdefghijklmnopqrstuvwx"

@@ -215,6 +215,10 @@ Line up edges and spacing with **Align**. Cut a photo down with **Crop**, and br
 
 Put them in the Passwords pack, then copy an ID or password with one press. They’re encrypted and never given to AI.
 
+Use **Connection PIN** for a named device. Verify your identity to copy the PIN. It stays out of login suggestions and breach checks. When copying selected secrets from Notes, check the option to treat them as PINs. Originals stay in Notes. Ordinary note text is never imported.
+
+In Dev on Mac, generated passwords filled in Chrome can be encrypted as pending. Choose **Confirm success** once the site accepts the change or **Discard candidate** to keep the old login. The backup date records when export started on this device. Check the destination for the file.
+
 Open **Password checkup**, filter the entries, then select **Change one by one**. Select **Prepare a new password** to enter or generate a password. Change it on the site first. Check **I changed it on the site**, then select **Save and continue** to update the vault.
 
 Choose **Open password settings** for a supported Google, personal Microsoft, GitHub, X, Netflix or Spotify login. Check the destination and the signed-in account before changing the password. You can also use the saved login page.

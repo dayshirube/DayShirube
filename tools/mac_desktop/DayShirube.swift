@@ -909,15 +909,17 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
     #if CHROME_DEV
     if IS_DEV && directURL == nil {
       ChromeBridge.listenForChrome { [weak self] request, finish in
-        guard let self, self.ledger, let url = self.web.url, url.scheme == "http",
+        guard let self, (request["mode"] as? String == "browse" || self.ledger), let url = self.web.url, url.scheme == "http",
               ["localhost", "127.0.0.1"].contains(url.host ?? ""), url.port == 8771 else {
           finish(["status": "locked"]); return
         }
-        if request["receipt"] == nil {
+        let browsing = request["mode"] as? String == "browse"
+        if !browsing && request["receipt"] == nil {
           NSApp.activate(ignoringOtherApps: true)
           self.window.makeKeyAndOrderFront(nil)
         }
-        self.web.callAsyncJavaScript("return await window.DayShirubeHost.chromePassword(request)",
+        let script = browsing ? "return window.DayShirubeHost.chromeBrowse(request)" : "return await window.DayShirubeHost.chromePassword(request)"
+        self.web.callAsyncJavaScript(script,
           arguments: ["request": request], in: nil, in: .page) { result in
             if case .success(let value) = result, let reply = value as? [String: Any] { finish(reply) }
             else { finish(["status": "cancel"]) }
@@ -1207,6 +1209,26 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
         }
         reply(answer)
       }
+    #if CHROME_DEV
+    case "chromeOpen":
+      guard let key = b["key"] as? String else { return }
+      guard IS_DEV, directURL == nil, o.port == 8771,
+            let url = URL(string: b["url"] as? String ?? ""), url.scheme == "https",
+            url.host?.isEmpty == false, url.user == nil, url.password == nil,
+            url.port == nil, url.query == nil, url.fragment == nil,
+            let chrome = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") else {
+        callHost("webAssistResult", ["key":key, "result":["opened":false]]); return
+      }
+      NSWorkspace.shared.open([url], withApplicationAt:chrome, configuration:NSWorkspace.OpenConfiguration()) { [weak self] app, error in
+        DispatchQueue.main.async { self?.callHost("webAssistResult", ["key":key, "result":["opened":app != nil && error == nil]]) }
+      }
+    #endif
+    case "chromeBrowseInfo":
+      #if CHROME_DEV
+      if let key = b["key"] as? String {
+        callHost("webAssistResult", ["key": key, "result": ["browse": IS_DEV && directURL == nil && o.port == 8771]])
+      }
+      #endif
     case "webAssistInfo":   // the screen asks whether this app can work on a page that is not on screen
       if let key = b["key"] as? String { callHost("webAssistResult", ["key": key, "result": ["background": true]]) }
     case "webAssistLoad":   // open a page for the AI without showing it
@@ -1646,7 +1668,7 @@ final class Host: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigatio
 let args = Array(CommandLine.arguments.dropFirst())
 #if CHROME_DEV
 if let origin = args.first, origin.hasPrefix("chrome-extension://") {
-  guard IS_DEV, origin == ChromeBridge.caller, ChromeBridge.trustedParent() else { exit(1) }
+  guard IS_DEV, (origin == ChromeBridge.caller || origin == ChromeBridge.browseCaller), ChromeBridge.trustedParent() else { exit(1) }
   ChromeBridge.relay(origin)
   exit(0)
 }

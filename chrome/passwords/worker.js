@@ -8,7 +8,7 @@ async function mark(tabId, status) {
   const color = success ? "#167648" : status === "waiting" ? "#2362cc" : "#a64326";
   await Promise.all([
     chrome.action.setBadgeBackgroundColor({tabId, color}),
-    chrome.action.setBadgeText({tabId, text: success ? "✓" : status === "waiting" ? "…" : status === "kept" ? "" : "!"}),
+    chrome.action.setBadgeText({tabId, text: success ? "✓" : status === "waiting" ? "…" : status === "pending" ? "…" : status === "kept" ? "" : "!"}),
     chrome.action.setTitle({tabId, title: words[status]}),
   ]).catch(() => {});
 }
@@ -77,7 +77,7 @@ async function start(tab, saving = false, expires = Date.now() + 8000) {
             target:{tabId, documentIds:[task.documentId]}, func:watchChange,
             args:[task.ticket, origin, result.outcome, false],
           }).catch(() => {});
-        } else if (mode !== "aborted") status = ["saved", "separate", "kept"].includes(result?.status) ? result.status : "unsaved";
+        } else if (mode !== "aborted") status = ["saved", "separate", "kept", "pending"].includes(result?.status) ? result.status : "unsaved";
       }
       await mark(tabId, status);
       pending = null;

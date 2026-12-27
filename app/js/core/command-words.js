@@ -45,6 +45,9 @@ function approvalWhy(card) {
 /* What the AI says it is doing comes first and is labelled as its words; what DayShirube read from the command follows. */
 // Present only structured data supplied by the approval server. A preview is never parsed as an instruction.
 const WEB_APPROVALS = new Map([
+  ["chrome-open", ["Chromeで開く", "開くことを許可"]],
+  ["chrome-guide", ["Chromeで場所を案内", "案内を許可"]],
+  ["chrome-browse", ["Chromeで検索・閲覧", "この操作を許可"]],
   ["web-open", ["ページを開いて読む", "開いて読むことを許可"]],
   ["web-look", ["ページを読む", "読み取りを許可"]],
   ["web-fill", ["空欄に入力", "入力を許可"]],
@@ -88,8 +91,16 @@ function approvalDetails(card) {
     covered = true;
     field("対象", w.url);
     if (w.target) field(w.op === "web-fill" ? "入力欄" : "操作項目", w.target);
-    if (w.value) field("入力内容", w.value);
-    if (w.op === "web-open" || w.op === "web-look") {
+    if (w.value) field(w.op === "chrome-browse" ? "検索語" : "入力内容", w.value);
+    if (w.op === "chrome-open") {
+      field("許可の範囲", tr("Chromeで開くだけです。ページの内容はAIに渡りません。"));
+    } else if (w.op === "chrome-guide") {
+      field("許可の範囲", tr("選んだタブで場所を示します。クリックや入力は行いません。"));
+      warning = tr("許可後に対象タブでBrowse拡張を開いてください。");
+    } else if (w.op === "chrome-browse") {
+      field("許可の範囲", tr("Chromeで選んだタブだけ。検索と表示された順のクリックを1回行います。"));
+      warning = tr("検索語はサイトに送られます。許可後にChromeでBrowse拡張を開いてください。");
+    } else if (w.op === "web-open" || w.op === "web-look") {
       field("AI に渡す情報", tr("ページの本文と操作項目"));
       field("許可の範囲", tr("今回の依頼中は同じサイトを再度読めます。開く・入力・強調は毎回確認します。"));
       warning = tr("ログイン状態や個人情報が含まれる場合があります。");

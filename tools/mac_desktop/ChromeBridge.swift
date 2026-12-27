@@ -6,6 +6,7 @@ import Security
 import Darwin
 
 enum ChromeBridge {
+  static let browseCaller = "chrome-extension://pmkehihgphpakenlnifpdmldcihmnjel/"
   static let caller = "chrome-extension://aedhahkimjhjkceglmncbiolejgkcidb/"
   typealias Message = [String: Any]
   typealias Completion = (Message) -> Void
@@ -130,8 +131,29 @@ enum ChromeBridge {
     return ["origin": origin, "mode": mode, "count": count, "length": length]
   }
 
+  // Browsing messages cannot name password operations or carry page content.
+  static func browseRequest(_ input: Message?) -> Message? {
+    guard let m = input, m["mode"] as? String == "browse",
+          let origin = m["origin"] as? String, origin.utf8.count < 170,
+          let u = URLComponents(string: origin), u.scheme == "https",
+          let host = u.percentEncodedHost, !host.isEmpty, origin == "https://" + host,
+          let action = m["action"] as? String else { return nil }
+    if action == "claim" { return m.count == 3 ? m : nil }
+    guard m.count == 4, ["check","done","stop","blocked","changed","shown"].contains(action),
+          let ticket = m["ticket"] as? String, UUID(uuidString: ticket) != nil else { return nil }
+    return m
+  }
+
+  // Health checks carry no site, identifiers or form data and never enter the vault.
+  private static func health(_ m: Message?) -> Message? {
+    guard let m, m.count == 1, m["mode"] as? String == "ping" else { return nil }
+    return ["mode":"ping"]
+  }
+
   static func relay(_ origin: String) {
-    guard origin == caller, let req = request(receive(STDIN_FILENO, limit: 32768)) else { return }
+    guard origin == caller || origin == browseCaller else { return }
+    let input = receive(STDIN_FILENO, limit: 32768)
+    guard let req = health(input) ?? (origin == caller ? request(input) : browseRequest(input)) else { return }
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
     guard fd >= 0 else { return }
     defer { close(fd) }
@@ -159,7 +181,14 @@ enum ChromeBridge {
         let fd = accept(server, nil, nil)
         if fd < 0 { if errno == EINTR { continue }; return }
         configure(fd, 3)
-        guard sameBuild(fd), let req = request(receive(fd, limit: 32768)) else { close(fd); continue }
+        guard sameBuild(fd) else { close(fd); continue }
+        let input = receive(fd, limit: 32768)
+        if health(input) != nil {
+          send(fd, ["status":"connected"])
+          close(fd)
+          continue
+        }
+        guard let req = request(input) ?? browseRequest(input) else { close(fd); continue }
         DispatchQueue.main.async {
           var sent = false
           let finish: Completion = { msg in

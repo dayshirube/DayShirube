@@ -13,7 +13,7 @@
   const host = (url) => { try { return new URL(url).host; } catch { return ""; } };
   function shown(groups) {
     const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
-    return PV.items.filter((x) => (!S.reusedOnly || groups.has(x.id)) && (!S.cat || catOf(x) === S.cat)
+    return PV.items.filter((x) => !x.draftOnly && (!S.reusedOnly || groups.has(x.id)) && (!S.cat || catOf(x) === S.cat)
       && words.every((w) => [x.title, x.user, x.url, x.note].join("\n").toLowerCase().includes(w)))
       .sort((a, b) => (S.reusedOnly && groups.get(a.id) - groups.get(b.id)) || a.title.localeCompare(b.title, undefined, { numeric: true }));
   }
@@ -30,7 +30,7 @@
       <ol>${rows}</ol></section>`;
   }
   function row(x, group) {
-    const tag = group ? tr("使い回し #{0}", {0: group}) : "";
+    const tag = x.kind === "pin" ? tr("接続用PIN") : group ? tr("使い回し #{0}", {0: group}) : "";
     const count = x.history?.length || 0, expanded = count > 0 && S.history === x.id;
     const past = count ? `<button type="button" class="btn sm pw-toggle" aria-expanded="${expanded}" data-pw-history="${esc(x.id)}" aria-label="${esc(x.title + " · " + tr("変更履歴") + " " + count)}">${I.clock}<span>${esc(tr("履歴"))}</span>${count}</button>` : "";
     const copy = (kind, word, text, off) => `<button type="button" class="btn sm" data-pw-${kind}="${esc(x.id)}" title="${esc(text)}" aria-label="${esc(`${x.title}: ${text}`)}"${off ? " disabled" : ""}>${I.copy}${esc(word)}</button>`;
@@ -41,12 +41,12 @@
         <span class="pw-title"><b>${esc(x.title)}</b>${tag ? `<span class="badge st-waiting pw-reuse-tag">${esc(tag)}</span>` : ""}</span>${sub ? `<span>${sub}</span>` : ""}</button>
       <span class="pw-cat">${CATS[x.category] ? esc(tr(CATS[x.category])) : ""}</span>
       <span class="pw-date" title="${esc(tr("パスワードを最後に変えた日"))}">${esc((x.changed || "").replaceAll("-", "/"))}</span>
-      <span class="pw-act">${past}${copy("user", "ID", tr("ID をコピー"), !x.user)}${copy("copy", tr("パスワード"), tr("パスワードをコピー"))}${x.url
+      <span class="pw-act">${past}${copy("user", "ID", tr("ID をコピー"), !x.user)}${copy("copy", x.kind === "pin" ? "PIN" : tr("パスワード"), x.kind === "pin" ? tr("PINをコピー") : tr("パスワードをコピー"))}${x.url
         ? `${DSUI.iconButton(I.link, `${x.title}: ${link}`, { href: x.url, tip: link })}`
         : `${DSUI.iconButton(I.link, `${x.title}: ${link}`, { tip: link, disabled: true })}`}</span>${expanded ? historyPanel(x) : ""}</li>`;
   }
   function list() {
-    const groups = PasswordSafety.reuseGroups(PV.items);
+    const groups = PasswordSafety.reuseGroups(PV.logins);
     if (!groups.size) S.reusedOnly = false;
     const items = shown(groups);
     const notice = groups.size ? `<div class="ds-card pw-reuse">
@@ -55,6 +55,7 @@
         <button type="button" class="btn sm" data-pw-reuse aria-pressed="${S.reusedOnly}">${esc(tr(S.reusedOnly ? "絞り込みを解除" : "使い回しだけ表示"))}</button>
       </div>` : "";
     if (items.length) return notice + `<ul class="ds-card pw-list">${items.map(x => row(x, groups.get(x.id))).join("")}</ul>`;
+    if (PV.items.length && PV.items.every(x => x.draftOnly)) return "";
     return PV.items.length ? notice + DSUI.empty({ title: tr("見つかりませんでした") })
       : DSUI.empty({ title: tr("まだ何も入っていません"), body: tr("よく使うものから1件入れてみましょう。"), button: { label: tr("追加"), primary: true, data: { "pw-add": "1" } } });
   }
@@ -62,7 +63,7 @@
     const s = PV.state, item = (act, name, note = "") => ({ attrs: `data-pw-do="${act}"`, name: tr(name), note: note && tr(note) });
     return pickHtml({ label: tr("その他の操作"), icon: "ellipsis", iconOnly: true, down: true, actions: true, cls: "pw-menu", groups: [
       { h: tr("控え"), items: [item("export", "控えを書き出す", "故障や買い替えに備えるファイル"), item("import", "控えを読み込む")] },
-      { h: tr("取り込む"), items: [...(s.app ? [item("keychain", "右パネルで保存したログインを移す")] : []), item("memo", "メモ帳の「🔒 秘密」から移す")] },
+      { h: tr("取り込む"), items: [...(s.app ? [item("keychain", "右パネルで保存したログインを移す")] : []), item("memo", "メモ帳の「🔒 秘密」からコピー")] },
       { h: tr("開き方"), items: [item("pass", "合言葉を変える"), ...(s.touch ? [item("touch", s.enrolled ? "Touch ID で開くのをやめる" : "Touch ID で開けるようにする")] : []),
         { ...item("minutes", "自動で閉じるまでの時間"), note: tr("{0}分", { 0: PV.minutes() }) },
         ...(s.quickKey ? [{ ...item("quick", s.quickOn ? "どのアプリからも呼び出すのをやめる" : "どのアプリからも呼び出す"), note: s.quickKey }] : [])] },
@@ -81,17 +82,46 @@
       buttons: [{ label: tr("合言葉を決める"), icon: I.shield, data: { "pw-setup": "1" } }] }));
     if (!s.open) return wrap(DSUI.welcome({ art: WELCOME_ART, title: tr("鍵がかかっています"), buttons: [{ label: tr(s.enrolled ? "Touch ID で開く" : "合言葉で開く"), icon: I.shield, data: { "pw-open": "1" } }] }));
     if (S.safety && PasswordRotation.active) return wrap(PasswordRotation.view(breach));
-    if (S.safety) return wrap(PasswordSafety.view(PV.items, S.safety, breach));
+    if (S.safety) return wrap(PasswordSafety.view(PV.logins, S.safety, breach));
     return wrap(`<div class="ds-bar">
         <input type="search" class="ds-input pw-q" data-pw-q value="${esc(S.q)}" placeholder="${esc(tr("サービス名・ID で探す"))}" aria-label="${esc(tr("サービス名・ID で探す"))}" autocomplete="off" spellcheck="false">
         <div data-pw-cats></div><span class="ds-spacer"></span>
         <button type="button" class="btn" data-pw-safety>${I.chart}${esc(tr("安全性チェック"))}</button>
         <button type="button" class="btn" data-pw-close>${I.shield}${tr("鍵をかける")}</button>${menu()}
+        <button type="button" class="btn" data-pw-pin>＋ ${esc(tr("接続用PIN"))}</button>
         <button type="button" class="btn primary" data-pw-add>${I.plus}${tr("追加")}</button>
       </div>
+      ${statusPanel()}
       ${PV.generatedHost ? `<div class="ds-card ds-bar pw-pending"><span>${esc(tr("{0} で生成したパスワードは、鍵をかけると消えます。", {0: PV.generatedHost}))}</span>
         <button type="button" class="btn" data-pw-generated>${esc(tr("保存する"))}</button></div>` : ""}
       <div data-pw-list>${list()}</div>`);
+  }
+
+  function statusPanel() {
+    const info = PV.backupState();
+    const note = info ? tr("控えの書き出し開始 {0}", {0:new Date(info.at).toLocaleString()}) +
+      (info.stale ? " · " + tr("その後に変更あり") : " · " + tr("その後の変更なし")) : tr("この端末での控えの書き出し記録なし");
+    const status = '<div class="pw-backup-note">' + esc(note) + '</div>';
+    return status + PV.items.filter(x => x.pending).map(x =>
+      `<div class="ds-card pw-reuse"><div><strong>${esc(tr("確認待ち"))} · ${esc(x.title)}</strong>
+        <div>${esc([host(x.url), x.user].filter(Boolean).join(" · "))}</div>
+        <div>${esc(tr("サイトでの変更・登録が成功したら確定してください。"))}</div></div>
+        ${[["copy","候補をコピー"],["discard","候補を破棄"],["accept","成功を確認"]].map(([action,label]) =>
+          `<button type="button" class="btn sm${action === "accept" ? " primary" : ""}" data-pw-pending="${action}" data-key="${esc(x.id)}">${esc(tr(label))}</button>`).join("")}</div>`).join("");
+  }
+  async function candidate(id, action) {
+    const item = find(id);
+    if (!item?.pending) return;
+    if (action === "copy") {
+      await PV.confirmOwner(tr("候補をコピー"));
+      if (find(id) === item) await PV.copy(item.pending,tr("候補をコピーしました"));
+      return;
+    }
+    const accept = action === "accept";
+    const ok = await DSUI.dialog({title:accept ? tr("サイトでの成功を確認しましたか？") : tr("候補を破棄しますか？"),
+      body:[item.title, item.user, host(item.url)].filter(Boolean).join(" · "),
+      ok:accept ? tr("保管庫に確定") : tr("候補を破棄")});
+    if (ok) await PV.resolvePending(item,accept);
   }
 
   // Unbiased random password. Look-alike characters (0/O, 1/l/I) are left out because people sometimes retype them.
@@ -105,6 +135,7 @@
   }
   function passwordTools(x, length) {
     const input = document.querySelector('.ds-modal [name="value"]'); if (!input) return;
+    input.setAttribute("data-private","");
     const box = document.createElement("div"); box.className = "pw-tools";
     box.innerHTML = `${DSUI.iconButton("eye", tr("表示"), { data: { k: "peek" }, on: false })}<button type="button" class="ds-btn" data-k="make">${esc(tr(length ? "作り直す" : "自動で作る"))}</button>`;
     input.closest(".ds-field").after(box);
@@ -143,26 +174,33 @@
     passwordTools(null, length);
     return done;
   });
-  async function edit(key) {
+  async function edit(key, pin = false) {
     await PV.open();
     const x = key ? find(key) : null;
     if (key && !x) return;
+    if (x?.pending) return DSUI.toast(tr("先に確認待ちの候補を確認してください"));
+    if (x?.kind === "pin") {
+      pin = true;
+      await PV.confirmOwner(tr("接続用PINを確認"));
+      if (find(key) !== x) return;
+    }
     const done = DSUI.dialog({
-      title: x ? x.title : tr("パスワードを追加"), ok: tr("保存"),
+      title: x ? x.title : pin ? tr("接続用PINを追加") : tr("パスワードを追加"), ok: tr("保存"),
       values: x ? { title: x.title, user: x.user, url: x.url, category: x.category, note: x.note } : { category: CATS[S.cat] ? S.cat : "" },
       fields: [
-        { name: "title", label: tr("サービス名"), required: true, maxlength: 80, autocomplete: "off", placeholder: tr("例: 会社の Wi-Fi") },
+        { name: "title", label: pin ? tr("端末の名前") : tr("サービス名"), required: true, maxlength: 80, autocomplete: "off", placeholder: tr("例: 会社の Wi-Fi") },
         { name: "user", label: tr("ID・メールアドレス"), maxlength: 200, autocomplete: "off" },
-        { name: "value", label: tr("パスワード"), type: "password", required: !x, mono: true, maxlength: 5000, autocomplete: "new-password", placeholder: x ? tr("変えないときは空のまま") : "" },
+        { name: "value", label: pin ? "PIN" : tr("パスワード"), type: "password", required: !x, mono: true, maxlength: 5000, autocomplete: "new-password", placeholder: x ? tr("変えないときは空のまま") : "" },
         { name: "url", label: tr("ログインページ"), maxlength: 500, autocomplete: "off", inputmode: "url", placeholder: "https://" },
         { name: "category", label: tr("分類"), type: "select", options: [{ value: "", label: tr("なし") }, ...Object.entries(CATS).map(([value, text]) => ({ value, label: tr(text) }))] },
         { name: "note", label: tr("補足"), maxlength: 200, autocomplete: "off" },
       ],
-      onSave: (v) => PV.put(PV.entry(v, x), x).then(() => ({})),
+      onSave: (v) => PV.put(PV.entry(pin ? {...v,kind:"pin"} : v, x), x).then(() => ({})),
       ...(x ? { more: { label: tr("削除"), danger: true, confirm: tr("「{0}」を削除しますか？元に戻せません。", { 0: x.title }) },
         onMore: () => PV.save((items) => items.filter((y) => y.id !== x.id)).then(() => ({ deleted: true })) } : {}),
     });
     passwordTools(x);
+    if (pin) document.querySelector('.ds-modal [data-k="make"]')?.remove();
     const r = await done;
     if (r) DSUI.toast(tr(r.deleted ? "削除しました" : "保存しました"));
   }
@@ -214,14 +252,19 @@
     await PV.confirmOwner(tr("控えを書き出す"));
     const r = await passDialog({ title: tr("控えを書き出す"), ok: tr("書き出す"), fields: passFields(tr("控えの合言葉")),
       body: tr("USB メモリなど、この PC の外に置いてください。開くには、ここで決める合言葉が要ります。"),
-      onSave: async (v) => { const { box, raw } = await B.create(v.pass, PV.items); raw.fill(0); return { box, n: PV.items.length }; } });
+      onSave: async (v) => { const tag = PV.backupTag(), snapshot = PV.items;
+        if (!tag) throw new Error(tr("保管庫を開いてください"));
+        const {box,raw} = await B.create(v.pass, snapshot); raw.fill(0);
+        if (!PV.state.open) throw new Error(tr("保管庫を開いてください"));
+        return {box, n:snapshot.length, tag}; } });
     if (!r) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(r.box, null, 1) + "\n"], { type: "application/octet-stream" }));
     a.download = `dayshirube-passwords-${DSUI.date.iso(new Date())}.dsvault`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    DSUI.toast(tr("{0}件の控えを書き出しました", { 0: r.n }));
+    PV.noteExport(r.tag);
+    DSUI.toast(tr("{0}件の書き出しを開始しました。保存先を確認してください。", {0:r.n}));
   }
   function importFile() {
     const input = document.createElement("input"); input.type = "file"; input.accept = ".dsvault";
@@ -247,7 +290,7 @@
       } });
     if (!ok) return;
     await PV.open();
-    const FIELDS = ["title", "user", "value", "url", "category", "note"], mine = new Map(PV.items.map((x) => [x.id, x])), fresh = [], differ = []; let same = 0;
+    const FIELDS = ["title", "user", "value", "url", "category", "note", "kind", "pending", "draftOnly"], mine = new Map(PV.items.map((x) => [x.id, x])), fresh = [], differ = []; let same = 0;
     for (const x of incoming) {
       if (!x || typeof x.id !== "string" || typeof x.value !== "string" || !x.value) continue;
       const item = PV.fromBackup(x), cur = mine.get(x.id);
@@ -270,22 +313,22 @@
     if (r) DSUI.toast(tr("追加 {0}件・置き換え {1}件", { 0: fresh.length, 1: r.swapped }));
   }
 
-  // ---------- move from the memo vault ----------
+  // ---------- copy selected entries from the memo vault ----------
   async function fromMemo() {
     await PV.open();
     const items = (await loadSecrets(true)).filter((x) => !APP_KEYS.test(x.name));
     if (!items.length) return DSUI.toast(tr("移せるものはありません"));
-    const r = await DSUI.dialog({ title: tr("メモ帳の「🔒 秘密」から移す"), ok: tr("移す"),
-      body: tr("移したものはメモ帳の保管庫から消えます。メモや AI の連携で使っている鍵は選ばないでください。"),
-      fields: [{ name: "names", type: "checks", label: tr("移すもの"), required: true, options: items.map((x) => ({ value: x.name, label: x.memos?.length ? `${x.name}（${tr("メモ {0}件で使用中", { 0: x.memos.length })}）` : x.name })) }],
+    const r = await DSUI.dialog({ title: tr("メモ帳の「🔒 秘密」からコピー"), ok: tr("コピー"),
+      body: tr("元の秘密はメモ帳に残ります。連携用の鍵は選ばないでください。"),
+      fields: [{name:"pin", type:"check", label:tr("選んだものを接続用PINとしてコピーする")},
+        { name: "names", type: "checks", label: tr("コピーするもの"), required: true, options: items.map((x) => ({ value: x.name, label: x.memos?.length ? `${x.name}（${tr("メモ {0}件で使用中", { 0: x.memos.length })}）` : x.name })) }],
       onSave: async (v) => {
         const moved = [];
-        for (const name of v.names) moved.push(PV.entry({ title: name, value: (await secApi({ action: "get", name })).value, note: items.find((x) => x.name === name)?.note }));
+        for (const name of v.names) moved.push(PV.entry({ kind: v.pin ? "pin" : undefined, title: name, value: (await secApi({ action: "get", name })).value, note: items.find((x) => x.name === name)?.note }));
         await PV.save((all) => [...all, ...moved]);
-        for (const name of v.names) SEC.list = (await secApi({ action: "delete", name })).secrets;   // only after the ledger is saved
         return { n: moved.length };
       } });
-    if (r) DSUI.toast(tr("{0}件を移しました", { 0: r.n }));
+    if (r) DSUI.toast(tr("{0}件をコピーしました", { 0: r.n }));
   }
   async function fromKeychain() {
     const r = await PV.takeKeychain();
@@ -306,10 +349,10 @@
   window.addEventListener("pagehide", clearBreach);
   async function checkBreach(root) {
     if (breach?.controller) { clearBreach(); render(false); return; }
-    if (!PV.state.open || !PV.items.length || !S.safety) return;
+    if (!PV.state.open || !PV.logins.length || !S.safety) return;
     const ticket = generation;
     const consent = DSUI.dialog({
-      title: tr("保管庫の{0}件を照合しますか？", {0:PV.items.length}),
+      title: tr("保管庫の{0}件を照合しますか？", {0:PV.logins.length}),
       body: tr("現在のパスワードを端末内でハッシュ化し、先頭5文字だけを Pwned Passwords に送ります。パスワード本体、ID、サイト名、履歴、合言葉は送りません。接続元の IP アドレスは照合先に伝わります。"),
       ok: tr("漏えいを照合"),
     });
@@ -323,7 +366,7 @@
       if (controller.signal.aborted) return;
       breach.completed = completed;
       const status = document.querySelector('.pw-safety .ps-breach [role="status"]');
-      if (status) status.textContent = tr("照合中 · {0} / {1}", {0:completed, 1:PV.items.length});
+      if (status) status.textContent = tr("照合中 · {0} / {1}", {0:completed, 1:PV.logins.length});
     });
     if (controller.signal.aborted || !PV.state.open || route() !== id) return;
     breach = result;
@@ -336,7 +379,7 @@
     const redraw = () => { root.querySelector("[data-pw-list]").innerHTML = list(); };
     const cats = root.querySelector("[data-pw-cats]");
     if (cats) {
-      const items = [...Object.entries(CATS), ["none", "分類なし"]].map(([value, text]) => ({ value, label: tr(text), count: PV.items.filter((x) => catOf(x) === value).length })).filter((x) => x.count);
+      const items = [...Object.entries(CATS), ["none", "分類なし"]].map(([value, text]) => ({ value, label: tr(text), count: PV.items.filter((x) => !x.draftOnly && catOf(x) === value).length })).filter((x) => x.count);
       if (S.cat && !items.some((x) => x.value === S.cat)) { S.cat = null; redraw(); }
       if (items.length > 1) DSUI.chips(cats, { items, value: S.cat, onChange: (v) => { S.cat = v; redraw(); } });
     }
@@ -346,12 +389,14 @@
       const b = e.target.closest("button"); if (!b) return;
       const d = b.dataset;
       try {
-        if (d.pwDo) await ACTIONS[d.pwDo]();
+        if (d.pwPending) { if (e.isTrusted) await candidate(d.key,d.pwPending); }
+        else if ("pwPin" in d) await edit(null, true);
+        else if (d.pwDo) await ACTIONS[d.pwDo]();
         else if ("pwGenerated" in d) await PV.saveGenerated();
         else if ("pwAdd" in d) await edit();
         else if (d.pwRotate) {
           if (["chrome", "chromeChange", "saveDetected"].includes(d.pwRotate) && !e.isTrusted) return;
-          if (d.pwRotate === "start") PasswordRotation.start(PasswordSafety.targets(PV.items, S.safety, breach));
+          if (d.pwRotate === "start") PasswordRotation.start(PasswordSafety.targets(PV.logins, S.safety, breach).filter(id => !find(id)?.pending));
           else await PasswordRotation.action(d.pwRotate, generate);
           if (route() === id) render(false);
         }
@@ -376,7 +421,12 @@
         else if (d.pwPast) await PV.manageHistory(d.key, d.pwPast, Number(d.index));
         else if (d.pwEdit) await edit(d.pwEdit);
         else if (d.pwUser) await copyText(find(d.pwUser).user, tr("ID をコピーしました"));
-        else if (d.pwCopy) { await PV.open(); const x = find(d.pwCopy); await PV.copy(x.value, tr("「{0}」のパスワードをコピーしました", { 0: x.title })); }
+        else if (d.pwCopy && e.isTrusted) {
+          await PV.open(); const x = find(d.pwCopy);
+          if (!x || x.draftOnly) return;
+          if (x.kind === "pin") await PV.confirmOwner(tr("接続用PINを確認"));
+          if (find(x.id) === x) await PV.copy(x.value, x.kind === "pin" ? tr("PINをコピーしました") : tr("「{0}」のパスワードをコピーしました", {0:x.title}));
+        }
         else if ("pwSetup" in d) await setup();
         else if ("pwOpen" in d) await PV.open();
         else if ("pwClose" in d) PV.lock();

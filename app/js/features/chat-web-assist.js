@@ -109,6 +109,17 @@ const chatWebAssist = (() => {
     const url = new URL(e.url);
     if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash)
       return { error: "Invalid HTTPS address." };
+    if (e.op === "chrome-open") {
+      if (!(await ask({op:"chromeBrowseInfo"}, 1500))?.browse) return {error:"Requires DayShirube Dev for Mac."};
+      return (await ask({op:"chromeOpen", url:url.href}, 8000))?.opened
+        ? {screen:"Handed the URL to Chrome. Page contents and connection status are unknown."}
+        : {error:"Chrome launch unconfirmed. Do not retry automatically."};
+    }
+    if (e.op === "chrome-browse" || e.op === "chrome-guide") {
+      if (!(await ask({op: "chromeBrowseInfo"}, 1500))?.browse)
+        return {error: "Requires DayShirube Dev for Mac with the Browse extension."};
+      return chatChromeBrowse(e, chat);
+    }
     return e.op === "web-open" ? open(chat, url, behind) : act(chat, e, url, chat?.job);
   }
 

@@ -139,7 +139,8 @@
     const here = make("div", { position: "absolute", left: "-3px", display: "none", padding: "3px 10px", borderRadius: "999px", whiteSpace: "nowrap",
       background: accent(), color: "#fff", font: "600 12px/18px system-ui, sans-serif", boxShadow: "0 0 0 2px #fff" });
     ring.append(halo, here);
-    const bubble = make("div", { position: "fixed", left: "0", top: "0", zIndex: Z + 1, maxWidth: "320px", minWidth: "220px", boxSizing: "border-box",
+    const bubble = make("div", { position: "fixed", left: "0", top: "0", zIndex: Z + 1, boxSizing: "border-box",
+      maxWidth: "min(320px, 100vw - 16px)", minWidth: "min(220px, 100vw - 16px)", overflowWrap: "anywhere", whiteSpace: "normal",
       padding: "12px 14px", borderRadius: "12px", background: "var(--surface, #fff)", color: "var(--ink, #1f2937)", font: "var(--font, 14px system-ui, sans-serif)", fontSize: "14px",
       lineHeight: "1.55", border: "1px solid var(--line, rgba(0,0,0,.12))", boxShadow: "0 10px 30px rgba(15, 23, 42, .22)", opacity: "0",
       transition: moving() ? "opacity .2s" : "none" });

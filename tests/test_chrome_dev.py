@@ -37,6 +37,23 @@ class ChromeDevTest(unittest.TestCase):
                     chrome_dev.register(exe, profile, remove=remove)
                 self.assertEqual(target.read_text(), "{}")
 
+    def test_browse_registration_is_separate(self):
+        manifest = json.loads((ROOT / "chrome/browse/manifest.json").read_text())
+        digest = hashlib.sha256(base64.b64decode(manifest["key"])).hexdigest()[:32]
+        identity = "".join(chr(97 + int(x, 16)) for x in digest)
+        self.assertEqual(chrome_dev.BROWSE_CALLER, f"chrome-extension://{identity}/")
+        self.assertNotEqual(chrome_dev.CALLER, chrome_dev.BROWSE_CALLER)
+        self.assertIn(chrome_dev.BROWSE_CALLER, (ROOT / "tools/mac_desktop/ChromeBridge.swift").read_text())
+        with tempfile.TemporaryDirectory() as folder:
+            profile = Path(folder)
+            exe = profile / "Dev"
+            exe.touch(mode=0o700)
+            chrome_dev.register(exe, profile, browse=True)
+            target = profile / "NativeMessagingHosts" / (chrome_dev.BROWSE_HOST + ".json")
+            self.assertEqual(json.loads(target.read_text())["allowed_origins"], [chrome_dev.BROWSE_CALLER])
+            chrome_dev.register(exe, profile, browse=True, remove=True)
+            self.assertFalse(target.exists())
+
     @unittest.skipUnless(sys.platform == "darwin", "macOS only")
     def test_native_host_rejects_other_callers_and_invalid_requests(self):
         with tempfile.TemporaryDirectory() as folder:
