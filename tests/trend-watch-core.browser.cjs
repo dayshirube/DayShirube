@@ -75,6 +75,8 @@ async function availablePort() {
         slot, id: slot, title: "Headline " + slot, theme: "Science", next: ["Topic"],
         blocks: [{type: "p", text: "Summary"}], cover: {image: "test.png"}
       }));
+      stories[0].blocks.unshift({type: "callout", kind: "ai", watch: true, title: "Next", text: "Watch this"});
+      stories[0].note = "Assumed rate";
       fs.mkdirSync(path.join(editions, date), {recursive: true});
       fs.writeFileSync(path.join(editions, date, "test.png"), PNG);
       fs.writeFileSync(path.join(editions, date, "edition.js"), "TREND.edition(" + JSON.stringify({date, stories}) + ");");
@@ -82,6 +84,12 @@ async function availablePort() {
     }
     await page.reload();
     const key = () => view.locator(".tw-story").getAttribute("data-key");
+    if (!source) {   // what to watch next and the caveats sit beside the article, not in it
+      await view.locator(".tw-rail").getByText("Watch this").waitFor();
+      await view.locator(".tw-rail").getByText("Assumed rate").waitFor();
+      assert.equal(await view.locator(".tw-story").getByText("Watch this").count(), 0);
+      assert.equal(await view.locator(".tw-story").getByText("Summary").count(), 1);
+    }
     const seen = new Set();
     const dates = fs.readdirSync(editions).filter(name => /^\d{4}-/.test(name)).sort().reverse();
     for (const date of dates) {

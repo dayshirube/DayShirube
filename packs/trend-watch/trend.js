@@ -76,9 +76,13 @@
         <span class="tw-cover-pic">${pic(s.cover, base)}</span>
         <span class="tw-cover-meta">${slotTag(s)}<small>${esc([s.theme, s.status].filter(Boolean).join(" · "))}</small>${S.store.read[keyOf(s.id)] ? '<i class="tw-read">既読</i>' : ""}</span>
         <b>${esc(s.title)}</b><span class="tw-cover-kinds">${kinds(s).map(esc).join(" · ")}</span></button>`).join("");
+  // What to watch next and the caveats sit beside the article, so the text can close on its own ending.
+  const bodyOf = (st) => (st.blocks || []).filter((b) => !b.watch);
   function railHtml(st, base) {
     const key = keyOf(st.id), rail = [];
     if (st.why) rail.push(`<div class="ds-card"><div class="ds-h">なぜ今日これ</div><p class="tw-why">${inline(st.why)}</p></div>`);
+    for (const b of (st.blocks || []).filter((x) => x.watch)) rail.push(`<div class="ds-card"><div class="ds-h">次に追う指標</div><p class="tw-why">${inline(b.text || "")}</p></div>`);
+    if (st.note) rail.push(`<div class="ds-card"><div class="ds-h">前提と注意</div><p class="tw-why">${inline(st.note)}</p></div>`);
     if (st.quiz) rail.push(`<div class="ds-card" data-rail-quiz>${render([{ type: "quiz", ...st.quiz }], { base })}</div>`);
     if (st.terms?.length) rail.push(`<div class="ds-card"><div class="ds-h">ことば<small>「学ぶ」で学習ノートへ</small></div><dl class="tw-terms">${st.terms.map((t, i) =>
       `<dt><span>${esc(t.term)}</span>${learnBtn(termItem(st, t).id, `data-study-term="${i}"`)}</dt><dd>${inline(t.text)}</dd>`).join("")}</dl></div>`);
@@ -130,13 +134,13 @@
           <h2>${esc(st.title)}</h2>
           <p class="tw-lead">${inline(st.lead || "")}</p>
           <section class="td-deep" aria-label="記事の深掘り"></section>
-          ${render(st.blocks, { base })}
+          ${render(bodyOf(st), { base })}
           <footer class="tw-foot">${footHtml(ed, st)}</footer>
         </article>
         <aside class="tw-rail">${railHtml(st, base)}</aside>
       </div>
       <section class="tw-more">${moreHtml(ed, key)}</section>`;
-      mount(app.querySelector(".tw-story"), st.blocks, ctx);
+      mount(app.querySelector(".tw-story"), bodyOf(st), ctx);
       TWDeep.mount(app.querySelector(".td-deep"), ed.date, st);
     }
     const rq = app.querySelector("[data-rail-quiz]"); if (rq) mount(rq, [{ type: "quiz", ...st.quiz }], ctx);

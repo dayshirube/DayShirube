@@ -8,6 +8,7 @@
     widgets: {},
     stories: [
       {
+        main: true, point: "…",
         id: "…", slot: "work", theme: "…", status: "初掲載", read: "4分", short: "…",
 
         title: "…",
@@ -18,6 +19,7 @@
 
 
           { type: "callout", kind: "me", text: "…" },
+          { type: "p", text: "…" },
         ],
         quiz: { q: "…", choices: ["…", "…", "…"], answer: 0, explain: "…" },
         terms: [{ term: "…", text: "…" }],
@@ -25,9 +27,9 @@
         ask: ["…"],
         sources: [{ title: "…", by: "…", kind: "公式", url: "https://…" }],
       },
-      { id: "…", slot: "interest",  },
-      { id: "…", slot: "world",  },
-      { id: "…", slot: "detour",  },
+      { point: "…", id: "…", slot: "interest",  },
+      { point: "…", id: "…", slot: "world",  },
+      { point: "…", id: "…", slot: "detour",  },
     ],
     briefs: [
       { theme: "…", title: "…", by: "…", url: "https://…" },

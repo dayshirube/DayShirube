@@ -51,6 +51,8 @@ const TYPES = [...VISUAL, "p", "h", "kpis", "table", "timeline", "cards", "callo
 const SCENE = ["torus", "tube", "helix", "coils", "sphere", "latCircle", "geoPath", "geoPoint", "line", "label"];
 const LICENSE = /^(public domain|pd\b|cc0|cc by(-sa)? \d)/i;
 const MERMAID = /^\s*(flowchart|graph|sequenceDiagram|timeline|mindmap|stateDiagram|classDiagram|gantt|pie|quadrantChart|xychart)/;
+// From this issue on: one main story (long, first) and three short ones, each written toward an ending decided beforehand.
+const MAIN_SINCE = "2026-12-28", MAIN_LEN = [1500, 2000], SHORT_LEN = [200, 450];
 const str = (v) => typeof v === "string" && v.trim().length > 0;
 const https = (v) => typeof v === "string" && /^https:\/\/[^\s]+$/.test(v);
 const len = (v) => [...String(v || "")].length;
@@ -268,6 +270,17 @@ function covers(stories) {
   for (const s of stories) if (s.cover && s.cover.image && !(s.blocks || []).some((b) => b && b.type === "image" && b.src === s.cover.image)) W(`${s.id} 表紙`, "表紙の写真はクレジットが出ません。同じ写真を記事の image にも置いてください");
 }
 
+function ending(st, blocks) {
+  const w = st.id || "(id なし)", n = len(blocks.filter((b) => b && b.type === "p").map((b) => String(b.text || "").replace(/\*\*|\s/g, "")).join(""));
+  if (!str(st.point)) E(w, "point（オチを1文で）がありません。書く前に決めます");
+  if (blocks.filter((b) => b && !b.watch).at(-1)?.type !== "p") E(w, "最後は、オチに着地する段落（p）で終えます。注意や前提は note に書きます");
+  if (st.main) {
+    if (n < MAIN_LEN[0]) E(w, `主役の本文が短いです（${n}字）。${MAIN_LEN[0]}〜${MAIN_LEN[1]}字に。言い換えで延ばさず、調べ足してください`);
+    else if (n > MAIN_LEN[1]) W(w, `主役の本文が長いです（${n}字）。${MAIN_LEN[1]}字までに`);
+    if ((st.sources || []).length < 3) W(w, "主役の出典が3つより少ないです。経緯や反対の見方を、別の資料でも確かめてください");
+  } else if (n < SHORT_LEN[0] || n > SHORT_LEN[1]) W(w, `短い記事の本文は300字ほどにします（今 ${n}字。目安 ${SHORT_LEN[0]}〜${SHORT_LEN[1]}字）`);
+}
+
 function story(st, ed, ids) {
   const w = st.id || "(id なし)";
   if (!/^[a-z0-9-]+$/.test(st.id || "")) E(w, "id は英小文字・数字・ハイフンにします"); else if (ids.has(st.id)) E(w, "id が重なっています");
@@ -279,10 +292,13 @@ function story(st, ed, ids) {
   if (len(st.lead) > 120) W(w, `lead が長いです（${len(st.lead)}字）。2文・120字までに`);
   if (!st.cover) E(w, "cover（表紙の絵）がありません"); else if (st.cover.svg) svg(`${w} 表紙`, st.cover.svg, true); else file(`${w} 表紙`, st.cover.image, 1.5);
   const blocks = Array.isArray(st.blocks) ? st.blocks : [];
-  if (blocks.length < 4) E(w, `blocks が少なすぎます（${blocks.length}個）。4個以上`);
+  const shaped = date >= MAIN_SINCE, least = shaped && !st.main ? 2 : 4;
+  if (blocks.length < least) E(w, `blocks が少なすぎます（${blocks.length}個）。${least}個以上`);
+  if (shaped) ending(st, blocks);
+  if (st.note !== undefined && !str(st.note)) E(w, "note は文で書きます（要らなければ消します）");
   blocks.forEach((b, i) => block(`${w} › ${i + 1}番目 ${b && b.type}`, b, ed));
   const kinds = new Set(blocks.map((b) => b && b.type).filter((t) => VISUAL.includes(t)));
-  if (!kinds.size) E(w, "見せるブロック（写真・図・立体・スライド・動画・さわる部品など）が1つもありません"); else if (kinds.size < 2) W(w, "見せ方が1種類だけです。もう1種類あると伝わります");
+  if (!kinds.size) E(w, "見せるブロック（写真・図・立体・スライド・動画・さわる部品など）が1つもありません"); else if (kinds.size < 2 && !shaped) W(w, "見せ方が1種類だけです。もう1種類あると伝わります");
   if (!Array.isArray(st.sources) || !st.sources.length) E(w, "sources（確かめたページ）がありません");
   for (const s of st.sources || []) { if (!str(s.title) || !https(s.url) || !str(s.by)) E(w, `出典に title・by・https の url が要ります（${s.title || s.url || "?"}）`); if (!["公式", "報道", "資料"].includes(s.kind)) E(w, "出典の kind は 公式・報道・資料 のどれかにします"); }
   quiz(`${w} › quiz`, st.quiz);
@@ -312,7 +328,8 @@ if (ed) {
   const ids = new Set(), kinds = new Set();
   covers(stories);
   for (const st of stories) { for (const k of story(st, ed, ids)) kinds.add(k); leftovers(st, st.id || "記事"); }
-  if (kinds.size < 4) E("号", `見せ方が ${kinds.size} 種類です（${[...kinds].join("・") || "なし"}）。写真・図・動く図解・スライド・立体・関係図・動画・試算・さわる部品から4種類以上`);
+  if (date >= MAIN_SINCE && (stories.filter((s) => s.main === true).length !== 1 || stories[0]?.main !== true)) E("号", "主役（main: true）を1件だけ決めて、stories の先頭に置きます");
+  if (date < MAIN_SINCE && kinds.size < 4) E("号", `見せ方が ${kinds.size} 種類です（${[...kinds].join("・") || "なし"}）。写真・図・動く図解・スライド・立体・関係図・動画・試算・さわる部品から4種類以上`);
   if (!Array.isArray(ed.themes) || !ed.themes.length) W("号", "themes（登録テーマ）がありません");
   try { const store = JSON.parse(fs.readFileSync(STORE, "utf8"));
     if (Array.isArray(store.themes) && JSON.stringify(store.themes) !== JSON.stringify(ed.themes)) W("号", `themes が保存先（${store.themes.join("・")}）と違います`); } catch {}

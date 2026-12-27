@@ -72,7 +72,7 @@ async function run() {
               date: edition.date,
               stories: edition.stories.map(({ id, blocks, quiz }) => ({
                 id,
-                types: blocks.map(({ type, src }) => type === "video" && !src ? "videoLink" : type),
+                types: blocks.filter((b) => !b.watch).map(({ type, src }) => type === "video" && !src ? "videoLink" : type),
                 quizAnswer: quiz?.answer,
               })),
             };

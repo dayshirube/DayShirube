@@ -309,7 +309,7 @@ Add sites you use often with **Add**, and put some first with **Choose sites to 
 
 ## Read Daily Trends
 
-Say what interests you, and four articles arrive: work, interests, the world and something off the beaten path. Start by asking AI for the first issue in Resources → Daily Trends. You need an AI that can search the web, and Node.js.
+Say what interests you, and four articles arrive: work, interests, the world and something off the beaten path. The first is a longer read, and the other three are short. Start by asking AI for the first issue in Resources → Daily Trends. You need an AI that can search the web, and Node.js.
 
 On desktop, review and send requests for a new issue or questions about an article in the small chat at the bottom right.
 
