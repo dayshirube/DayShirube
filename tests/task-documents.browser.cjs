@@ -86,7 +86,7 @@ const launchChromium = require("./browser-launch.cjs");
       assert.match(await slot.innerText(), lang === "en" ? /Related documents/ : /関連資料/);
       assert.ok(await slot.evaluate(el => el.scrollWidth <= el.clientWidth));
       assert.match(await rows.nth(1).innerText(), lang === "en" ? /Hide/ : /資料を隠す/);
-      if (process.env.TASK_DOCUMENT_SHOTS) await slot.screenshot({path: "app/guide/" + lang + "/images/task-documents.png"});
+      if (process.env.TASK_DOCUMENT_SHOTS) await slot.screenshot({path: process.env.TASK_DOCUMENT_SHOTS + "/task-documents-" + lang + ".png"});
     }
     reader = await launchChromium();
     const other = await reader.newPage();
@@ -134,7 +134,7 @@ const launchChromium = require("./browser-launch.cjs");
           openTask("MISC-902");
         }, lang);
         await picks.waitFor();
-        await picks.screenshot({path:"app/guide/"+lang+"/images/task-recommendations.png"});
+        await picks.screenshot({path: process.env.TASK_RECOMMENDATION_SHOTS + "/task-recommendations-" + lang + ".png"});
       }
     }
     const suggested = picks.locator('[data-ref-path$="/note-4.md"]');
@@ -187,7 +187,7 @@ const launchChromium = require("./browser-launch.cjs");
           openTask(t.id);
         }, ja);
         await picks.getByText(snippet, {exact:false}).waitFor();
-        await picks.screenshot({path:"app/guide/"+lang+"/images/task-body-match.png"});
+        await picks.screenshot({path: process.env.TASK_RECOMMENDATION_SHOTS + "/task-body-match-" + lang + ".png"});
         await page.unroute(url);
       }
     }

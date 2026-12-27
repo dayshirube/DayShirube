@@ -6,8 +6,9 @@ const os = require("node:os");
 const path = require("node:path");
 const net = require("node:net");
 const { once } = require("node:events");
-const { spawn, execFileSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 const core = path.resolve(__dirname, "..");
 const pack = path.resolve(process.argv[4]);
@@ -15,8 +16,6 @@ const shots = process.argv[5];
 
 async function run() {
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), "hello-pack-test-"));
-  // A home of its own. With yours the server reads your whole AI chat history, and every save waits for it.
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "hello-pack-home-"));
   let server, browser;
   try {
     fs.cpSync(path.join(core, "template/workspace"), ws, { recursive: true });
@@ -50,9 +49,8 @@ tasks:
     const port = probe.address().port;
     await new Promise((done) => probe.close(done));
     const origin = "http://127.0.0.1:" + port;
-    const PYTHONUSERBASE = execFileSync("python3", ["-c", "import site; print(site.getuserbase())"], { encoding: "utf8" }).trim();
     server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], { cwd: ws, stdio: "ignore",
-      env: { ...process.env, BRIDGE_HOME: ws, HOME: home, USERPROFILE: home, PYTHONUSERBASE, CODEX_HOME: path.join(home, ".codex"), BRIDGE_AUTORELOAD: "0" } });
+      env: { ...ownHome(), BRIDGE_HOME: ws } });
     for (let attempts = 0; ; attempts++) {
       try { const res = await fetch(origin + "/data.js"); await res.arrayBuffer(); if (res.ok) break; } catch {}
       if (attempts === 80 || server.exitCode !== null) throw Error("試験サーバーが起動しませんでした");
@@ -136,7 +134,7 @@ tasks:
   } finally {
     await browser?.close();
     server?.kill();
-    for (const dir of [ws, home]) fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(ws, { recursive: true, force: true });
   }
 }
 run().catch((e) => { console.error(e); process.exit(1); });

@@ -50,6 +50,7 @@ import prepush  # noqa: E402
 import verify_outside  # noqa: E402
 
 UNIT, BROWSER = "test_*.py", "*.browser.cjs"
+PHOTOS = "guide-shots"   # guide-shots*.browser.cjs overwrite the photos of the guide: run by hand, never as a check
 RELATED_MAX = 12   # related tests per changed file; the rest is named, never dropped silently
 SHOWN = 12         # lines of one failure
 PACKS = "tests/pack-browser-server.py"   # serves BRIDGE_HOME as it is: only ever a throwaway workspace
@@ -227,7 +228,10 @@ def resolve(words: list[str]) -> tuple[list[Path], list[Path], list[str], list[s
         tests += hits
         if not hits:
             unknown.append(word)
-    return list(dict.fromkeys(files)), list(dict.fromkeys(tests)), notes, unknown
+    photos = [t.name for t in dict.fromkeys(tests) if t.name.startswith(PHOTOS)]
+    if photos:
+        notes.append("not run, because they retake the photos of the guide: " + " ".join(photos))
+    return list(dict.fromkeys(files)), [t for t in dict.fromkeys(tests) if t.name not in photos], notes, unknown
 
 
 def run(cmd: list[str], env: dict[str, str], timeout: int, log: Path, outside: bool = False) -> tuple[int, float]:

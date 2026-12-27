@@ -7,10 +7,11 @@ const net = require("node:net");
 const { execFileSync, spawn } = require("node:child_process");
 const { once } = require("node:events");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 async function test() {
   const root = path.resolve(__dirname, ".."), ws = fs.mkdtempSync(path.join(os.tmpdir(), "security-watch-test-"));
-  const cli = path.join(root, "tools/tasks.py"), env = { ...process.env, BRIDGE_HOME: ws };
+  const cli = path.join(root, "tools/tasks.py"), env = { ...ownHome(), BRIDGE_HOME: ws };
   let server, browser;
   try {
     fs.cpSync(path.join(root, "template/workspace"), ws, { recursive: true });

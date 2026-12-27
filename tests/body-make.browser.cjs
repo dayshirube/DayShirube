@@ -8,6 +8,7 @@ const net = require("node:net");
 const {once} = require("node:events");
 const {spawn} = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 const waitFor = async predicate => {
   for (let i=0;i<100;i++) {if (await predicate()) return; await new Promise(resolve => setTimeout(resolve,80));}
@@ -26,7 +27,7 @@ const waitFor = async predicate => {
     const port = probe.address().port;
     await new Promise(resolve => probe.close(resolve));
     const origin = `http://127.0.0.1:${port}`;
-    server = spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:ws,env:{...process.env,BRIDGE_HOME:ws},stdio:"ignore"});
+    server = spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:ws,env:{...ownHome(),BRIDGE_HOME:ws},stdio:"ignore"});
     await waitFor(async () => {try {const response = await fetch(origin + "/packs.js"); await response.arrayBuffer(); return response.ok;} catch {return false;}});
     browser = await launch();
     const page = await browser.newPage({viewport:{width:1340,height:1040},reducedMotion:"reduce",locale:"ja-JP"});

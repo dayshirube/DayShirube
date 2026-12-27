@@ -8,6 +8,7 @@ const net = require("node:net");
 const { once } = require("node:events");
 const { spawn } = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 const core = path.resolve(__dirname, "..");
 const pack = path.resolve(process.argv[4]);
@@ -61,7 +62,7 @@ tasks:
     const port = probe.address().port;
     await new Promise((done) => probe.close(done));
     const origin = "http://127.0.0.1:" + port;
-    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], { cwd: ws, env: { ...process.env, BRIDGE_HOME: ws }, stdio: "ignore" });
+    server = spawn("python3", [path.join(core, "tools/tasks.py"), "serve", String(port)], { cwd: ws, env: { ...ownHome(), BRIDGE_HOME: ws }, stdio: "ignore" });
     for (let attempts = 0; ; attempts++) {
       try { const res = await fetch(origin + "/data.js"); await res.arrayBuffer(); if (res.ok) break; } catch {}
       if (attempts === 80 || server.exitCode !== null) throw Error("試験サーバーが起動しませんでした");

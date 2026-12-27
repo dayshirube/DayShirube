@@ -7,6 +7,7 @@ const net = require("node:net");
 const {once} = require("node:events");
 const {spawn} = require("node:child_process");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 async function run() {
   const core = path.resolve(__dirname, "..");
@@ -25,7 +26,7 @@ async function run() {
     await once(probe,"listening");
     const port=probe.address().port; await new Promise(ok=>probe.close(ok));
     const origin="http://127.0.0.1:"+port;
-    server=spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:ws,env:{...process.env,BRIDGE_HOME:ws},stdio:"ignore"});
+    server=spawn("python3",[path.join(core,"tools/tasks.py"),"serve",String(port)],{cwd:ws,env:{...ownHome(),BRIDGE_HOME:ws},stdio:"ignore"});
     let ready=false;
     for(let i=0;i<120 && !ready;i++) {
       if(server.exitCode!==null) throw Error("fixture server stopped");

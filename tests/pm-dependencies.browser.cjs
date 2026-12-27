@@ -8,6 +8,7 @@ const { once } = require("node:events");
 const { execFileSync, spawn } = require("node:child_process");
 const choose = require("./ds-pick.cjs");
 const launch = require("./browser-launch.cjs");
+const { ownHome } = require("./own-home.cjs");
 
 function day(offset) {
   const date = new Date();
@@ -110,7 +111,7 @@ async function run() {
   try {
     const wiki = await fixture(core, ws);
     const taskScript = path.join(__dirname, "pack-browser-server.py");
-    const env = { ...process.env, BRIDGE_HOME: ws };
+    const env = { ...ownHome(), BRIDGE_HOME: ws };
     const cleared = execFileSync("python3", [taskScript, "pm", "set", "REL-2", "depends_on="], { cwd: ws, env, encoding: "utf8" });
     assert.match(cleared, /前提課題 OPS-2 → なし/);
     assert.match(await fs.readFile(path.join(ws, "data/projects/release.yaml"), "utf8"), /depends_on: \[\]/);

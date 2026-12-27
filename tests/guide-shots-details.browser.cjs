@@ -195,6 +195,7 @@ async function run() {
       },
       "chat-claude-speed": async name => {
         await chat({});
+        await page.locator('[data-chat-tune][aria-expanded="false"]').click();   // the pickers start folded
         await page.locator(".chat-ctl .chat-pick", { hasText: L("Opus の高速モード") }).locator("[data-chat-pick]").click();
         await save(name, page.locator(".chat-pick.open [role=listbox]"));
       },
