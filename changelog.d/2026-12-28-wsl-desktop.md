@@ -1,1 +1,0 @@
-- Windows 11 の WSL 2（Ubuntu 24.04）で、今までの作業フォルダを専用ウィンドウで開ける「DayShirube (WSL)」の試験版を追加した。
