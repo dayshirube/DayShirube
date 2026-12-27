@@ -2,7 +2,7 @@
 
 The gateway decides what to look for, what to write, and whether the result is right. This side decides what may be read and
 changed: originals are never written, and a result whose sources changed meanwhile is not shown as finished.
-Used by `tasks.py work-job` (parts/55_work_job.py). How it works: docs/commands/work-job.md.
+Used by `tasks.py work-job` (parts/55_work_job.py) and, from the screen, by work_job_desk.py. How it works: docs/commands/work-job.md.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import uuid
 from datetime import datetime
@@ -29,6 +30,11 @@ MAX_LOOKS = 30       # the gateway stops a search earlier; this ends the loop if
 REPAIRS = 1
 MASK = "[REDACTED]"
 OUTCOMES = ("done", "nothing", "handback", "changed", "failed")
+GATE = threading.RLock()   # job.json is read by the screen while a job writes it
+
+
+class Stopped(Exception):
+    """The person stopped this job. An answer that arrives later is thrown away."""
 
 
 class Refused(Exception):
@@ -301,7 +307,15 @@ def _write(f: Path, text: str) -> None:
         stream.write(text)
 
 
-def start(ws: Path, goal: str, conf: dict, *, may_edit=True, may_create=True, now: datetime | None = None, tell=lambda stage: None) -> dict:
+def save(ws: Path, record: dict) -> None:
+    f = home(ws) / record["id"] / "job.json"
+    with GATE:
+        _write(f.with_suffix(".tmp"), json.dumps(record, ensure_ascii=False, indent=1))
+        os.replace(f.with_suffix(".tmp"), f)
+
+
+def start(ws: Path, goal: str, conf: dict, *, may_edit=True, may_create=True, now: datetime | None = None, tell=lambda stage: None,
+          task: str = "", began=lambda record: None, stop: threading.Event | None = None) -> dict:
     """Do one job and keep its result next to, never over, the originals. Returns the record."""
     import cloud_link
     goal = goal.strip()
@@ -310,41 +324,72 @@ def start(ws: Path, goal: str, conf: dict, *, may_edit=True, may_create=True, no
     if _hide(goal) != goal:
         raise ValueError("依頼にパスワードやトークンらしい文字があります。除いてから頼んでください")
     now = now or datetime.now()
+    stop = stop or threading.Event()
     desk = Desk(ws)
     if not desk.places:
         raise ValueError("探せる資料がありません")
     job = {"goal": goal, "today": f"{now:%Y-%m-%d}（{'月火水木金土日'[now.weekday()]}）", "folders": desk.folders(), "may_edit": may_edit, "may_create": may_create}
-    record = {"id": f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(2)}", "goal": goal, "at": now.isoformat(timespec="seconds"), "state": "running"}
+    record = {"id": f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(2)}", "goal": goal, "at": now.isoformat(timespec="seconds"), "state": "running",
+              **({"task": task} if task else {}), "may_edit": may_edit, "may_create": may_create}
     folder = home(ws) / record["id"]
     spent: dict = {}
+    cloud = over_cloud(conf, job, spent)
 
     def keep(**fields):
         record.update(fields, **spent)
-        _write(folder / "job.json", json.dumps(record, ensure_ascii=False, indent=1))
+        save(ws, record)
+
+    def go_on():
+        if stop.is_set():
+            raise Stopped
+
+    def ask(stage, given):
+        go_on()
+        answer = cloud(stage, given)
+        go_on()
+        return answer
+
+    def at(stage):
+        with GATE:
+            go_on()
+            keep(stage=stage)
+        tell(stage)
     keep()
+    began(record)
     try:
-        end = run(desk, job, over_cloud(conf, job, spent), tell)
-    except cloud_link.JobTooLong as ex:
-        end = {"outcome": "handback", "message": str(ex), "result": None, "sources": list(desk.docs)}
+        try:
+            end = run(desk, job, ask, at)
+        except cloud_link.JobTooLong as ex:
+            end = {"outcome": "handback", "message": str(ex), "result": None, "sources": list(desk.docs)}
+        result = end.pop("result") or {"copies": {}, "draft": ""}
+        for name, text in result["copies"].items():
+            _write(folder / "copies" / name, text)
+        if result["draft"]:
+            _write(folder / "draft.md", result["draft"] + "\n")
+        with GATE:   # a stop pressed before this line wins
+            go_on()
+            keep(state=end.pop("outcome"), **end, draft=bool(result["draft"]), changes={k: desk.changes(k, v) for k, v in result["copies"].items()},
+                 versions={k: desk.seen[k] for k in result["copies"]}, seen=dict(desk.seen), ended=datetime.now().isoformat(timespec="seconds"))
+    except (Stopped, KeyboardInterrupt) as ex:
+        with GATE:   # the screen may have put this record away already
+            kept = json.loads((folder / "job.json").read_text(encoding="utf-8"))
+            record.update(kept, state="stopped", message="途中で止めました")
+            keep()
+        if isinstance(ex, KeyboardInterrupt):
+            raise
     except BaseException as ex:
-        stopped = isinstance(ex, KeyboardInterrupt)
-        keep(state="failed", message="途中で止めました" if stopped else str(ex) if isinstance(ex, RuntimeError) else type(ex).__name__)
+        keep(state="failed", message=str(ex) if isinstance(ex, RuntimeError) else
+             "DayShirube Cloud につながらないか、ファイルを保存できませんでした" if isinstance(ex, OSError) else type(ex).__name__)
         raise
-    result = end.pop("result") or {"copies": {}, "draft": ""}
-    for name, text in result["copies"].items():
-        _write(folder / "copies" / name, text)
-    if result["draft"]:
-        _write(folder / "draft.md", result["draft"] + "\n")
-    keep(state=end.pop("outcome"), **end, draft=bool(result["draft"]), changes={k: desk.changes(k, v) for k, v in result["copies"].items()},
-         versions={k: desk.seen[k] for k in result["copies"]})
     return record
 
 
 def records(ws: Path) -> list[dict]:
     out = []
-    for f in sorted(home(ws).glob("*/job.json"), reverse=True):
-        try:
-            out.append(json.loads(f.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
+    with GATE:
+        for f in sorted(home(ws).glob("*/job.json"), reverse=True):
+            try:
+                out.append(json.loads(f.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                continue
     return out

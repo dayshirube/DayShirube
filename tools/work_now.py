@@ -1,7 +1,8 @@
 """What DayShirube is running now and what finished today, for the panel on the right edge (app/js/features/work-panel.js).
 
 Conversations come from chat_activity.py. Scheduled AIs (bots.py) and the spare quota queue (spare_queue.py) run
-outside the chat, so they are read from their own objects. Read only: stopping goes through /api/chat and /api/spare.
+outside the chat, so they are read from their own objects. Work handed over from a task (work_job_desk.py) is passed in
+as `jobs`. Read only: stopping goes through /api/chat, /api/bots, /api/spare and /api/work-job.
 """
 from __future__ import annotations
 
@@ -67,12 +68,12 @@ def spare(queue) -> list[dict]:
              "agent": r["ran_by"], "started": r["started"]} for r in queue.running_items()]
 
 
-def snapshot(gen, now: float, *, manager=None, queue=None) -> dict:
+def snapshot(gen, now: float, *, manager=None, queue=None, jobs=()) -> dict:
     active, recent = chats(gen, now)
     did = ai_history.by_conversation(gen.parent, _midnight(now))
     for row in recent:
         row["did"] = did.get(row["session"])
-    return {"at": now, "active": [*active, *bots(manager), *spare(queue)], "recent": recent}
+    return {"at": now, "active": [*active, *bots(manager), *spare(queue), *jobs], "recent": recent}
 
 
 def _stamp(path):

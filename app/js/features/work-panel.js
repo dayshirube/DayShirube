@@ -19,7 +19,7 @@ const workPanel = (() => {
     if (run) return chatRunLine(run);
     const time = r.started ? chatElapsed(Date.now() - r.started * 1000) : "";
     const what = r.kind === "chat" ? (r.phase === "approval" ? tr("許可待ち") : (CHAT_PHASE[r.phase] || CHAT_PHASE.think)({ phase: r.phase, pname: r.tool || "" }))
-      : r.kind === "bot" ? tr("定時の AI") : tr("空いた枠の作業");
+      : r.kind === "bot" ? tr("定時の AI") : r.kind === "job" ? workJob.stage(r) : tr("空いた枠の作業");
     return [what, time].filter(Boolean).join(" · ");
   }
   const waiting = (r) => r.kind === "chat" && (CH.runs[r.id] ? !!chatWaitingApproval(CH.runs[r.id]) : r.phase === "approval");
@@ -131,6 +131,7 @@ const workPanel = (() => {
       asking = true;
       try {
         data = await apiGet("/api/work"); failed = false;
+        workJob.follow(data.active);
         for (const key of stopping) if (!data.active.some((r) => keyOf(r) === key)) stopping.delete(key);
       } catch { failed = true; } finally { asking = false; }
       paint();
@@ -159,7 +160,7 @@ const workPanel = (() => {
     armed = ""; stopping.add(key); paint();
     try {
       await (r.kind === "chat" ? api("/api/chat", { action: "stop", job: r.id })
-        : r.kind === "bot" ? api("/api/bots", { action: "stop", bot: r.id }) : api("/api/spare", { action: "stop" }));
+        : r.kind === "bot" ? api("/api/bots", { action: "stop", bot: r.id }) : r.kind === "job" ? workJob.stop(r) : api("/api/spare", { action: "stop" }));
     } catch (e) { stopping.delete(key); toast(e.message, "warn"); }
     load();
   }
@@ -168,6 +169,7 @@ const workPanel = (() => {
     if (!r) return;
     show(false);
     if (r.kind === "bot") location.hash = "#/bots";
+    else if (r.kind === "job") { if (BY_ID[r.task]) openTask(r.task); }
     else if (r.kind === "spare") location.hash = "#/claude";
     else if (r.session) chatNotice(r.session);
     else location.hash = "#/chat";

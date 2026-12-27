@@ -1,11 +1,12 @@
-# Part of tasks.py: `tasks.py work-job`, one piece of work handed to DayShirube Cloud (tools/work_job.py).
+# Part of tasks.py: one piece of work handed to DayShirube Cloud, from `tasks.py work-job` (tools/work_job.py) and from a task on
+# the screen (tools/work_job_desk.py).
 #
 # Loaded into the namespace of tasks.py like the other parts (docs/code-structure.md).
 from __future__ import annotations
 
 WORK_JOB_STAGES = {"find": "資料を探しています", "make": "作っています", "check": "検査しています"}
 WORK_JOB_STATES = {"done": "✓ できました（検査に合格）", "nothing": "－ 今は変える必要がありません", "handback": "？ 確認が必要なため、止めました",
-                   "changed": "！ 作業中に資料が変わったため、成果を出していません", "failed": "✗ 最後まで終わりませんでした", "running": "… 途中です（または途中で止まりました）"}
+                   "changed": "！ 作業中に資料が変わったため、成果を出していません", "failed": "✗ 最後まで終わりませんでした", "stopped": "－ 途中で止めました", "running": "… 途中です（または途中で止まりました）"}
 
 
 def _work_job_show(r: dict) -> None:
@@ -28,7 +29,7 @@ def _work_job_show(r: dict) -> None:
         print("読めなかったもの: " + "、".join(r["unusable"]))
     if r.get("cost_microusd") is not None:
         print(f"\nAI の枠: 約{r['cost_microusd'] / 1e6:.4f}ドル（{r.get('steps', 0)}回）")
-    print("元の資料は変えていません。")
+    print("画面から、元の資料に反映済みです。" if r.get("applied") else "元の資料は変えていません。")
 
 
 def work_job_cmd(args: list[str]) -> int:
@@ -66,3 +67,57 @@ def work_job_cmd(args: list[str]) -> int:
     print()
     _work_job_show(record)
     return 0 if record["state"] in ("done", "nothing", "handback") else 1
+
+
+# ---- from a task on the screen (/api/work-job, app/js/features/work-job.js) ----
+def work_job_running() -> list[dict]:
+    import work_job_desk
+    return work_job_desk.running(ROOT)
+
+
+def work_job_status(task: str) -> dict:
+    import account
+    import work_job_desk
+    return {"available": not net_quiet() and account.work_jobs(ROOT), **work_job_desk.status(ROOT, task)}
+
+
+def _work_job_note(record: dict, text: str) -> None:
+    """Leave one line in the task. A task that is gone, or a wish not to be recorded, does not undo the work."""
+    try:
+        with worklog_lock():
+            work_log(record.get("task") or "", {"log": text})
+    except (KeyError, ValueError, RuntimeError, OSError) as ex:
+        sys.stderr.write(f"[work-job] not written to the task: {ex}\n")
+
+
+def work_job_act(req: dict) -> dict:
+    import work_job_desk
+    action, job, task = req.get("action"), str(req.get("id") or ""), str(req.get("task") or "")
+    if action == "start":
+        import cloud_link
+        try:
+            _task_and_project(task)
+        except KeyError:
+            raise ValueError("このタスクは見つかりません。画面を読み直してください") from None
+        conf = cloud_link.load(ROOT)
+        if not conf:
+            raise ValueError("先に、設定の「アカウント」から DayShirube Cloud につないでください")
+        started = work_job_desk.begin(ROOT, conf, goal=str(req.get("goal") or ""), task=task, kind=str(req.get("kind") or ""),
+                                      agree=req.get("agree") is True, instead=str(req.get("instead") or ""))
+        return {"id": started, **work_job_status(task)}
+    if action == "stop":
+        work_job_desk.stop(ROOT, job)
+    elif action == "dismiss":
+        work_job_desk.dismiss(ROOT, job)
+    elif action in ("apply", "take_back"):
+        record = getattr(work_job_desk, action)(ROOT, job)
+        docs_invalidate()
+        files = "、".join(Path(f).name for f in (record["applied"]["files"] if action == "apply" else record["files"]))
+        if action == "apply":
+            sources = "、".join(Path(f).name for f in record.get("sources") or [])
+            _work_job_note(record, f"秘書に任せた結果を資料に反映した: {files}（使った資料: {sources}）")
+        else:
+            _work_job_note(record, f"秘書に任せた結果の反映を元に戻した: {files}")
+    else:
+        raise ValueError("unknown action")
+    return work_job_status(task)
