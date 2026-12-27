@@ -61,9 +61,9 @@ class Link(Gate):
         super().__init__(self.send)
         self.cloud, self.user, self.down, self.rng, self.loss, self.lose_answer = cloud, user, False, None, 0, False
 
-    def projects(self):
+    def units(self):
         self.fresh()
-        return super().projects()
+        return super().units()
 
     def send(self, body):
         if self.down or (self.rng and self.rng.random() < self.loss):
@@ -581,9 +581,23 @@ class Scenario(unittest.TestCase):
         self.both()
         self.same()
 
+    def test_ended_and_shared_again_is_not_taken_for_the_same_one(self):
+        self.a.link.close(self.a.c.state["unit"])
+        self.a.c.store.unlink()
+        self.a.restart()
+        self.a.create("only in the new one", "GROW-3")
+        self.a.c.start()
+        self.a.c.sync()
+        self.b.edit("GROW-1", next_action="written for the old one")
+        before = self.b.path.read_text(encoding="utf-8")
+        with self.assertRaises((c.Paused, c.Refused)):
+            self.b.c.sync()
+        self.assertEqual(self.b.path.read_text(encoding="utf-8"), before)
+        self.assertNotIn("written for the old one", self.cloud.text())
+
     def test_sharing_ended_elsewhere_keeps_the_file(self):
         self.b.edit("GROW-1", status="done")
-        self.a.link.close("grow")
+        self.a.link.close(self.a.c.state["unit"])
         before = self.b.path.read_text(encoding="utf-8")
         with self.assertRaises((c.Paused, c.Refused)):
             self.b.c.sync()

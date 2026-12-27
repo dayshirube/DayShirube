@@ -162,7 +162,7 @@ class Client:
             raise Paused("git_sync")
         if self.state:
             raise Paused("already_on")
-        self.state = {"cursor": 0, "snap": {}, "device": secrets.token_hex(8), "held": {}, "marks": {}, "outbox": [], "renumbered": {}, "buried": {}}
+        self.state = {"unit": None, "cursor": 0, "snap": {}, "device": secrets.token_hex(8), "held": {}, "marks": {}, "outbox": [], "renumbered": {}, "buried": {}}
 
     def preview(self):
         """What starting would send, for the person to look at first."""
@@ -177,7 +177,7 @@ class Client:
         before, doc = self.read()
         prefix = doc.project()["prefix"]
         number = max([int(t.rsplit("-", 1)[1]) for t in doc.ids if re.search(r"-\d+$", t)], default=0) + 1
-        self.gate.open(self.project, prefix, str(doc.project().get("name") or self.project)[:200], number)
+        self.state["unit"] = self.gate.open(self.project, prefix, str(doc.project().get("name") or self.project)[:200], number)
         for task in doc.ids:
             old = [digest(encode(v)) for v in (doc.task(task).get("log") or [])[:-FIRST_LOGS]]
             if old:
@@ -187,7 +187,8 @@ class Client:
 
     def join(self):
         self._begin()
-        prefix = self.gate.projects()[self.project]["prefix"]
+        found = self.gate.projects()[self.project]
+        self.state["unit"], prefix = found["unit"], found["prefix"]
         for path in self.file.parent.glob("*.yaml"):
             mine = TaskFile(path.read_text(encoding="utf-8")).project()
             if path == self.file or mine.get("prefix") == prefix:
@@ -210,7 +211,7 @@ class Client:
         while True:
             number = self.numbers.take()
             if number is None:
-                self.numbers.add(self.gate.reserve(self.project))
+                self.numbers.add(self.gate.reserve(self.state["unit"]))
                 continue
             task = f"{doc.project()['prefix']}-{number}"
             if task not in doc.ids and task not in state["snap"]:
@@ -245,7 +246,7 @@ class Client:
         self.recover()
         text, _ = self.read()             # a file nobody can read stops the round before anything moves
         if (self.state.get("settled") == sha(text) and not self.state["outbox"] and len(self.numbers) >= 3
-                and not self.gate.news(self.project, self.state["cursor"])):
+                and not self.gate.news(self.state["unit"], self.state["cursor"])):
             return {"held": self.shown(), "blocked": self.blocked}
         self.blocked = {}
         self.state["settled"] = None      # an old copy saved over this round would look exactly like the last one
@@ -255,7 +256,7 @@ class Client:
             self._retry(step)
         self._push()
         if len(self.numbers) < 3:
-            self.numbers.add(self.gate.reserve(self.project))
+            self.numbers.add(self.gate.reserve(self.state["unit"]))
         self.state["settled"] = sha(self.read()[0]) if not self.blocked else None
         self.save()
         return {"held": self.shown(), "blocked": self.blocked}
@@ -339,7 +340,7 @@ class Client:
     def _pull(self):
         text, doc = self.read()
         state = copy.deepcopy(self.state)
-        incoming = self.gate.pull(self.project, state["cursor"])
+        incoming = self.gate.pull(state["unit"], state["cursor"])
         for item in incoming["tasks"]:
             task = item["task"]
             snap = state["snap"].get(task)
@@ -552,7 +553,7 @@ class Client:
         operation = self.state["outbox"][0]
         task, kind = operation["task"], operation["kind"]
         try:
-            result = self.gate.commit(self.project, self.state["device"], operation)
+            result = self.gate.commit(self.state["unit"], self.state["device"], operation)
         except Refused as exc:
             if str(exc) == "no_project":      # sharing was ended from another PC
                 raise Paused("closed") from exc

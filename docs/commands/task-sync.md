@@ -43,17 +43,19 @@ python3 tools/tasks.py task-sync end <大枠>          # すべての PC でや�
 | `tools/parts/54_task_sync.py` | `serve` の裏の処理と `task-sync` のコマンド |
 | `.bridge/task-sync/` | PC ごとの状態（前回そろった値・途中の送信・取り置いた番号）。バックアップと Git の対象外 |
 
-入口には `POST /sync/tasks` に JSON を1つ送る。`do` が操作の名前で、大枠は `project` で指す。
+入口には `POST /sync/tasks` に JSON を1つ送る。`do` が操作の名前で、共有したもの（まとまり）は `unit` で指す。`unit` は共有を始めるたびに入口が新しく付ける印で、大枠の名前とは別。やめて始め直すと変わるので、前の共有の続きと取り違えない。
 
 | `do` | ほかの項目 | 答え |
 |---|---|---|
-| `projects` | なし | `projects`（大枠ごとの `name`・`prefix`・`seq`）。変化の確認はこれ1回だけ |
-| `open` | `prefix`・`name`・`number` | 空 |
+| `units` | なし | `units`（`unit` ごとの `kind`・`format`・`id`・`name`・`prefix`・`seq`）。変化の確認はこれ1回だけ |
+| `open` | `kind`・`format`・`id`・`prefix`・`name`・`number` | `unit` |
 | `pull` | `since`・`after` | `seq`・`tasks`・`more`。`more` なら、`since` は変えずに `after` を `seq` にして続きを聞く |
 | `reserve` | なし | `numbers`（この PC に取り置いた番号） |
 | `commit` | `device`・`op` | `status`（`ok`・`taken`・`missing`・`deleted`・`edited`）と、確定した変更番号・食い違い |
 | `close` | なし | 空。預けた内容を消す |
 
-`op.op` は1回の操作の印で、返事を受け取れずに送り直しても二重に入らない。断るときは 401（接続切れ）・402（契約なし）・404（この入口では使えない）・409（`error` に理由の語: `no_project`・`already_there`・`too_many_projects`・`too_large`・`full`・`bad_request`）。
+`op.op` は1回の操作の印で、返事を受け取れずに送り直しても二重に入らない。断るときは 401（接続切れ）・402（契約なし）・404（この入口では使えない）・409（`error` に理由の語: `no_project`・`already_there`・`too_many_projects`・`unknown_kind`・`too_large`・`full`・`bad_request`）。
+
+`kind` は種類、`format` はその種類の形式の版。いまは `tasks` の1だけで、`id` は大枠の id。PC は、自分の版で読めない種類や形式には触れず、`task-sync list` で件数を知らせる。
 
 試験: `tests/test_task_sync.py`（2台の場面と、通信切れ・途中停止を混ぜたでたらめな操作。`FIRST`・`SEEDS` で回数を変える）、`tests/test_task_sync_gate.py`（やり取りとコマンド）。

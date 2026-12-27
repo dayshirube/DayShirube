@@ -14,6 +14,7 @@ import task_sync
 from file_lock import exclusive
 from task_sync import Paused, Refused
 
+KIND, FORMAT = "tasks", 1   # what this version shares, and the newest format of it that it can read
 IN_USE_SECONDS = 60         # between two questions to the gateway while someone is at the PC
 AWAY_SECONDS = 600
 LOOK_SECONDS = 5            # between two looks at the files here, which cost nothing
@@ -28,45 +29,55 @@ class Stopped(Exception):
 
 
 class Gate:
-    """`ask` sends one request body and returns the answer. The project list is fetched once per round."""
+    """`ask` sends one request body and returns the answer. The list of units (what is shared) is fetched once per round."""
 
     def __init__(self, ask):
-        self.ask, self._projects = ask, None
+        self.ask, self._units = ask, None
 
-    def projects(self):
-        if self._projects is None:
-            self._projects = self.ask({"do": "projects"})["projects"]
-        return self._projects
+    def units(self):
+        if self._units is None:
+            self._units = self.ask({"do": "units"})["units"]
+        return self._units
 
     def fresh(self):
-        self._projects = None
+        self._units = None
 
-    def news(self, project, since):
-        if project not in self.projects():
+    def projects(self):
+        """The shared projects this version can read, by their id."""
+        return {v["id"]: {**v, "unit": unit} for unit, v in self.units().items() if v["kind"] == KIND and v["format"] <= FORMAT}
+
+    def beyond(self):
+        """What a newer version shared and this one cannot read: other kinds, and projects in a newer format."""
+        return [v for v in self.units().values() if v["kind"] != KIND or v["format"] > FORMAT]
+
+    def news(self, unit, since):
+        if unit not in self.units():
             raise Refused("no_project")
-        return self.projects()[project]["seq"] > since
+        return self.units()[unit]["seq"] > since
 
-    def pull(self, project, since):
+    def pull(self, unit, since):
         tasks, after, more = {}, since, True
         while more:
-            page = self.ask({"do": "pull", "project": project, "since": since, "after": after})
+            page = self.ask({"do": "pull", "unit": unit, "since": since, "after": after})
             tasks |= {item["task"]: item for item in page["tasks"]}      # changed again between two pages: the later one has it all
             after, more = page["seq"], page["more"]
         return {"seq": after, "tasks": list(tasks.values())}
 
     def open(self, project, prefix, name, number):
-        self.ask({"do": "open", "project": project, "prefix": prefix, "name": name, "number": number})
+        unit = self.ask({"do": "open", "kind": KIND, "format": FORMAT, "id": project, "prefix": prefix, "name": name,
+                         "number": number})["unit"]
+        self.fresh()
+        return unit
+
+    def close(self, unit):
+        self.ask({"do": "close", "unit": unit})
         self.fresh()
 
-    def close(self, project):
-        self.ask({"do": "close", "project": project})
-        self.fresh()
+    def reserve(self, unit):
+        return self.ask({"do": "reserve", "unit": unit})["numbers"]
 
-    def reserve(self, project):
-        return self.ask({"do": "reserve", "project": project})["numbers"]
-
-    def commit(self, project, device, operation):
-        return self.ask({"do": "commit", "project": project, "device": device, "op": operation})
+    def commit(self, unit, device, operation):
+        return self.ask({"do": "commit", "unit": unit, "device": device, "op": operation})
 
 
 def over_https(conf: dict) -> Gate:
@@ -127,6 +138,12 @@ class Shared:
                 return path
         return usual
 
+    def _unit(self, project):
+        found = self.gate.projects().get(project)
+        if not found:
+            raise Paused("too_new" if any(v["id"] == project and v["kind"] == KIND for v in self.gate.beyond()) else "not_shared")
+        return found["unit"]
+
     def client(self, project):
         if not re.fullmatch(r"[\w-]{1,64}", project):       # it becomes part of a file name
             raise Paused("missing")
@@ -139,8 +156,7 @@ class Shared:
             return client.sync()
 
     def join(self, project):
-        if project not in self.gate.projects():
-            raise Paused("not_shared")
+        self._unit(project)
         with self.locked():
             client = self.client(project)
             client.join()
@@ -156,8 +172,9 @@ class Shared:
 
     def end(self, project):
         """Stop everywhere and have the gateway forget the project. Every PC keeps its file."""
-        self.gate.close(project)
-        if project in self.names():
+        here = project in self.names()
+        self.gate.close(self.client(project).state["unit"] if here else self._unit(project))     # a list needs a plan, ending does not
+        if here:
             self.leave(project)
 
     def choose(self, project, task, name, choice, seen):

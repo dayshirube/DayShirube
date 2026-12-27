@@ -109,14 +109,14 @@ class Rounds(Workspace):
         self.asked.clear()
         writes = self.cloud.writes
         self.shared(self.a).round()
-        self.assertEqual((self.asked, self.cloud.writes), (["projects"], writes))
+        self.assertEqual((self.asked, self.cloud.writes), (["units"], writes))
 
     def test_the_question_is_asked_again_every_round(self):
         again = self.shared(self.a)
         again.round()
         self.asked.clear()
         again.round()
-        self.assertEqual(self.asked, ["projects"])
+        self.assertEqual(self.asked, ["units"])
 
     def test_one_broken_file_does_not_stop_the_other_project(self):
         self.grow.write_text("tasks: [", encoding="utf-8")
@@ -166,6 +166,25 @@ class Rounds(Workspace):
         self.assertEqual(other.gate.projects(), {})
         with self.assertRaisesRegex(task_sync.Paused, "not_shared"):
             other.join("grow")
+
+    def test_what_a_newer_version_shared_is_said_and_left_alone(self):
+        ask = self.shared(self.a).gate.ask
+        ask({"do": "open", "kind": "skill", "format": 1, "id": "grow", "prefix": "S", "name": "a skill", "number": 1})
+        ask({"do": "open", "kind": "tasks", "format": 2, "id": "later", "prefix": "LATER", "name": "Later", "number": 1})
+        other = self.shared(self.b)
+        self.assertEqual(sorted(other.gate.projects()), ["grow", "home"])
+        self.assertEqual([v["name"] for v in other.gate.beyond()], ["a skill", "Later"])
+        with self.assertRaisesRegex(task_sync.Paused, "too_new"):
+            other.join("later")
+        self.assertTrue(other.join("grow")["held"] == {})
+        self.assertFalse((self.b / "data/projects/later.yaml").exists())
+
+    def test_ending_works_without_a_plan_or_a_list(self):
+        shared = self.shared(self.a)
+        self.asked.clear()
+        shared.end("grow")
+        self.assertEqual(self.asked, ["close"])
+        self.assertEqual(shared.names(), ["home"])
 
     def test_a_file_with_another_name(self):
         self.write(self.a, "work", project("work", "WORK", "four"), file="my work")

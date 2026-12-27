@@ -13,6 +13,8 @@ TASK_SYNC_WORDS = {
     "already_here": "この PC に、同じ番号の頭文字の大枠があります",
     "already_on": "この PC では、すでに同期しています",
     "not_shared": "その大枠は同期されていません",
+    "too_new": "新しい版の DayShirube で同期された大枠です。この PC の DayShirube を更新してください",
+    "unknown_kind": "この入口では、まだ同期できない種類です",
     "git_sync": "GitHub を使う同期（pcsync）と一緒には使えません",
     "missing": "大枠のファイルが見つかりません",
     "busy": "ファイルが続けて書き換わっているため、あとでやり直します",
@@ -132,6 +134,8 @@ def task_sync_cmd(args: list[str]) -> int:
         if sub == "list":
             for project, p in shared.gate.projects().items():
                 print(f"{'●' if project in shared.names() else '○'} {project}: {p['name']}（{p['prefix']}）")
+            if newer := shared.gate.beyond():
+                print(f"ほかに {len(newer)}件あります。この PC の DayShirube を更新すると受け取れます")
         elif sub == "preview":
             seen = shared.client(rest[0]).preview()
             print(f"送るもの: タスク {seen['tasks']}件・進捗の記録 {seen['logs']}件")
