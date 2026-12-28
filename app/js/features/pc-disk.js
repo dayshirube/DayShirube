@@ -204,14 +204,14 @@ document.addEventListener("click", async (e) => {
 
 // Reopening the tab (including from a notification) should not reuse an old reading.
 window.addEventListener("hashchange", () => {
-  if (route() === "pc-disk" && PC_DISK.data && !PC_DISK.loading && !PC_DISK.starting && SERVED) {
+  if (typeof route === "function" && route() === "pc-disk" && PC_DISK.data && !PC_DISK.loading && !PC_DISK.starting && SERVED) {
     pcDiskPick();
     pcDiskLoad();
   }
 });
 
 function pcDiskRefreshCapacity() {
-  if (document.hidden || route() !== "pc-disk" || !SERVED || PC_DISK.loading || PC_DISK.starting) return;
+  if (document.hidden || typeof route !== "function" || route() !== "pc-disk" || !SERVED || PC_DISK.loading || PC_DISK.starting) return;
   const d = PC_DISK.data;
   if (d?.auto && d.capacity && !d.scanning && Date.now() / 1000 - d.capacity.at >= 3600) pcDiskLoad();
 }

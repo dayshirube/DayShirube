@@ -106,6 +106,10 @@ function render(animate = true, opts = {}) {
     if (held && !opts.ifChanged) view.dataset.packStale = "1";   // redrawn when the AI is done (js/core/screen-act.js)
     return;
   }
+  if (same && opts.ifChanged && r === "chat" && LAST_VIEW.r === r && chatPatchView(view, html, LAST_VIEW.html)) {
+    LAST_VIEW = { r, html };
+    return;
+  }
   // A pack that put its question beside itself keeps its frame: rebuilding it would lose the reader's place and answers.
   const aside = same && typeof screenChat !== "undefined" && screenChat.held(r);
   const keep = same ? {

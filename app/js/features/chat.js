@@ -196,26 +196,40 @@ function chatAfterDoneSoon() {
     if (COLUMN_FRAME) window.parent.syncNotificationHistory?.();
   }, 1500);
 }
-// 一覧（新着・応答中の印、使用量）だけが変わったときは、その部分だけを差し替える。
-// 画面全体を作り直すと、一瞬入れ替わって見え、画像の高さが戻るまで位置もずれる。ほかも変わっていれば、いつもどおり描き直す。
-// 履歴は chatPaintLog が差分だけ描くので、比べるときは外す（返事の途中に一覧を取り直しても描き直さない）
-const CHAT_SOFT_SIDE = [".chat-side-list", ".chat-side-foot"];
 function chatPaintSoft() {
-  if (!chatVisible()) return;
-  if (chatSideDeferPaint(chatPaintSoft)) return;
-  const view = $("#view");
-  if (route() !== "chat" || view.dataset.route !== "chat" || LAST_VIEW.r !== "chat" || !$(".chat-side-list", view)) { render(false, { ifChanged: true }); return; }
-  if (IME.on && view.contains(document.activeElement)) { IME.wait = true; return; }
-  const html = viewHtml("chat");
-  if (html === LAST_VIEW.html) return;
-  const parse = (h) => { const t = document.createElement("template"); t.innerHTML = `<div>${h}</div>`; return t.content.firstElementChild; };   // template の中は画像を読みに行かない
-  const nu = parse(html), old = parse(LAST_VIEW.html);
-  const parts = CHAT_SOFT_SIDE.map((s) => nu.querySelector(s)?.innerHTML);
-  const rest = (d) => { d.querySelectorAll([...CHAT_SOFT_SIDE, ".chat-log"].join(",")).forEach((el) => el.replaceChildren()); return d.innerHTML; };
-  if (rest(nu) !== rest(old)) { render(false); return; }
-  CHAT_SOFT_SIDE.forEach((s, k) => { const el = $(s, view); if (!el || parts[k] == null || el.innerHTML === parts[k]) return; const top = el.scrollTop; el.innerHTML = parts[k]; el.scrollTop = top; });
+  if (chatVisible() && !chatSideDeferPaint(chatPaintSoft)) render(false, { ifChanged: true });
+}
+
+// Both a session refresh and a workspace pull can see a new clock, draft or streamed text.
+// Compare only what requires a new layout. Leave the live rows and composer in place.
+const CHAT_SOFT_SIDE = [".chat-side-list", ".chat-side-foot", ".chat-side.rail"];
+function chatPatchView(view, html, previous) {
+  if (!$(".chat-layout", view)) return false;
+  const parse = (h) => {
+    const t = document.createElement("template");
+    t.innerHTML = `<div>${h}</div>`;
+    return t.content.firstElementChild;
+  };
+  const next = parse(html), old = parse(previous);
+  const parts = CHAT_SOFT_SIDE.map(s => next.querySelector(s)?.innerHTML);
+  for (const input of next.querySelectorAll(".chat-input")) {
+    if (chatTa(input.dataset.pane)?.value !== input.value) return false;
+  }
+  const layout = (root) => {
+    root.querySelectorAll([...CHAT_SOFT_SIDE, ".chat-log", ".chat-status", ".chat-input"].join(",")).forEach(el => el.replaceChildren());
+    return root.innerHTML;
+  };
+  if (layout(next) !== layout(old)) return false;
+  CHAT_SOFT_SIDE.forEach((s, k) => {
+    const el = $(s, view);
+    if (!el || parts[k] == null || el.innerHTML === parts[k]) return;
+    const top = el.scrollTop;
+    el.innerHTML = parts[k];
+    el.scrollTop = top;
+  });
   CH.panes.forEach((_, i) => chatPaintLog(i));
-  LAST_VIEW = { r: "chat", html };
+  chatStatusPaint();
+  return true;
 }
 // After a reload, a running conversation returns only to the window that sent it.
 // A window where a new conversation is being written stays as it is, whatever else is running.
