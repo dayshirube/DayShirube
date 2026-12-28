@@ -34,7 +34,7 @@ const ended = [{ id: "E-1", title: "Achieved there", status: "done", last_touche
     const errors = []; page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => { if (window !== top) return; localStorage.setItem("focus-tour-off", "1"); localStorage.setItem("focus-edit", "on"); });
     let list = tasks(); const sent = [];
-    const projects = () => given ? JSON.parse(given) : [{ id: "T", name: "Test", status: "active", tasks: list }, { id: "E", name: "Ended", status: "done", tasks: ended }];
+    const projects = () => given ? JSON.parse(given) : [{ id: "T", name: "Test", status: "active", tasks: list }, { id: "E", name: "Ended", status: "done", tasks: ended }, { id: "misc", name: "Other", status: "active", tasks: [] }];
     let base;
     await page.route((url) => url.pathname.endsWith("/data.js"), async (route) => {
       const res = await route.fetch();
@@ -43,8 +43,9 @@ const ended = [{ id: "E-1", title: "Achieved there", status: "done", last_touche
     await page.route((url) => ["/api/status", "/api/task"].includes(url.pathname), async (route) => {
       const req = route.request().postDataJSON(); sent.push({ path: new URL(route.request().url()).pathname, ...req });
       list = list.map((t) => t.id !== req.id ? t : { ...t, ...(req.fields || { status: req.status, next_up: req.next_up }) });
+      if (req.action === "add") list.push({ id: "T-14", title: req.title, status: "todo" });
       base ||= await page.evaluate(() => JSON.parse(JSON.stringify(window.TASK_DATA)));
-      return route.fulfill({ json: { result: { id: req.id, changed: ["x"], undo: "u", prev: {} }, data: { ...base, projects: projects() } } });
+      return route.fulfill({ json: { result: { id: req.action === "add" ? "T-14" : req.id, changed: ["x"], undo: "u", prev: {} }, data: { ...base, projects: projects() } } });
     });
     await page.goto(`${process.argv[4] || "http://127.0.0.1:8976"}/#/board`);
     await page.locator(".board .b-col").first().waitFor();
@@ -104,6 +105,39 @@ const ended = [{ id: "E-1", title: "Achieved there", status: "done", last_touche
     assert.equal(await page.locator(`${col("next")} .b-list > .b-card`).count(), 5);
     assert.equal(await page.locator(`${col("next")} .b-fold .b-card`).count(), 1, "the rest is folded, not lost");
     if (shots) await page.screenshot({ path: `${shots}/board-test.png`, fullPage: true });
+    // Remembering the last destination must not override a single active filter.
+    await page.evaluate(() => localStorage.setItem("focus-add-proj", "misc"));
+    await page.locator("#filters [data-chat-pick]").press("Enter");
+    await page.locator('#filters [data-proj="T"]').press("Enter");
+    await page.keyboard.press("Escape");
+    const destination = page.locator("dialog[open] select[name=project]");
+    await page.evaluate(() => {
+      (D.daily ||= {})[iso(VDAY())] = { blocks: [{ start: "10:00", end: "11:00", title: "Planning" }] };
+      linkBlock(0);
+    });
+    assert.equal(await destination.inputValue(), "T", "link a new task from the schedule");
+    await page.keyboard.press("Escape");
+    await destination.waitFor({ state: "detached" });
+    await page.keyboard.press("n");
+    assert.equal(await destination.inputValue(), "T");
+    await page.locator('dialog[open] input[name="title"]').fill("Filtered task");
+    await page.locator("dialog[open] button[value=ok]").click();
+    await page.waitForFunction(() => BY_ID["T-14"] && localStorage.getItem("focus-add-proj") === "T");
+    assert.equal(sent.at(-1)?.project, "T");
+    await page.evaluate(() => { void taskDlg(null, { project: "misc" }); });
+    assert.equal(await destination.inputValue(), "misc", "an explicit suggestion wins");
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await page.evaluate(() => {
+      const active = PROJECTS.filter(p => p.status !== "done");
+      const defaults = [taskAddProject(active, "E")];
+      state.proj.add("misc");
+      defaults.push(taskAddProject(active));
+      state.proj.clear();
+      defaults.push(taskAddProject(active));
+      localStorage.setItem("focus-add-proj", "E");
+      defaults.push(taskAddProject(active), taskAddProject(active.filter(p => p.id !== "misc")));
+      return defaults;
+    }), ["T", "T", "T", "misc", "T"], "ended suggestions, multiple filters and stale preferences");
     assert.deepEqual(errors, []);
     console.log("Passed board columns, folds, backlog, picking, dragging and the limit");
   } finally { await browser.close(); }

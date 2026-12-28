@@ -70,13 +70,13 @@ function linkedBlock(b, id) {
 function linkBlock(bi) {
   const blocks = planBlocks(); const b = blocks[bi]; if (!b) return;
   const opts = TASKS.filter(isActive).sort((x, y) => String(y.last_touched || "").localeCompare(String(x.last_touched || "")) || sortTasks(x, y));
-  const projs = PROJECTS.filter((p) => p.status !== "done"); const lastP = localStorage.getItem("focus-add-proj");
+  const projs = PROJECTS.filter((p) => p.status !== "done"); const defaultProject = taskAddProject(projs);
   const dlg = document.createElement("dialog"); dlg.className = "ask tl-dlg tl-link-dlg";
   dlg.innerHTML = `<form method="dialog">
     <h3>${tr("{0}–{1} {2} のタスク", { 0: esc(b.start), 1: esc(b.end), 2: esc(blockLabel(b)) })}</h3>
     ${opts.length > 8 ? `<input name="q" type="search" placeholder="${tr("タスクを絞り込む")}" autocomplete="off">` : ""}
     <div class="tl-link-list">${opts.map((t) => `<button type="button" class="tl-link-opt" data-id="${esc(t.id)}" style="--pc:${t.project.color}"><span class="task-id">${esc(t.id)}</span><b>${esc(t.title)}</b><small>${esc(t.project.short || t.project.name)}・${tr(STATUS[t.status] || t.status)}</small></button>`).join("") || `<div class="sub">${tr("終わっていないタスクがありません。下で作れます。")}</div>`}</div>
-    ${projs.length ? `<div class="tl-link-new"><input name="title" placeholder="${tr("新しいタスクを作って付ける（タイトル）")}" value="" autocomplete="off"><select name="project" aria-label="${tr("大枠")}">${projs.map((p) => `<option value="${esc(p.id)}" ${p.id === lastP ? "selected" : ""}>${esc(p.short || p.name)}</option>`).join("")}</select><button type="button" class="btn primary" data-new>${tr("作って付ける")}</button></div>` : ""}
+    ${projs.length ? `<div class="tl-link-new"><input name="title" placeholder="${tr("新しいタスクを作って付ける（タイトル）")}" value="" autocomplete="off"><select name="project" aria-label="${tr("大枠")}">${projs.map((p) => `<option value="${esc(p.id)}" ${p.id === defaultProject ? "selected" : ""}>${esc(p.short || p.name)}</option>`).join("")}</select><button type="button" class="btn primary" data-new>${tr("作って付ける")}</button></div>` : ""}
     <p class="err" hidden></p>
     ${askActions(null)}
   </form>`;

@@ -169,7 +169,7 @@ flowchart TD
 
 サーバーを起動して `http://localhost:8765/` を開きます。詳しくは [docs/screens.md](docs/screens.md) を見ます。
 
-![未着手・進行中・待ち・完了の4列にタスクが並ぶボード](app/guide/ja/images/board.png)
+![次にやる・進行中・待ち・実績の4列と、その下にバックログがあるボード](app/guide/ja/images/board.png)
 
 **「ボード」** では、タスクの状態・期限・次の一手をまとめて確認できます。
 

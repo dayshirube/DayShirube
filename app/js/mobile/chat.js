@@ -193,7 +193,14 @@ const queueHtml = () => (M.run?.queue || []).map((x, k) => `<div class="m-queued
   ${mX(`data-unqueue="${k}"`, tr("取り消して入力欄に戻す"))}</div>`).join("");
 const imgsHtml = () => M.imgs.map((x, k) => `<span class="m-thumb"><button type="button" data-chat-image-preview="${k}" aria-haspopup="dialog" aria-label="${tr("添付画像 {0} を拡大", { 0: k + 1 })}"><img src="${esc(x.url)}" alt=""></button></span>`).join("");
 // 入力欄の上（送信待ち・添付する画像）だけを描き直す
+function fitChatInput(input) {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 140) + "px";
+}
 function paintBar() {
+  // Prefilled drafts do not fire an input event, including after the agent list loads.
+  const input = $("#m-chat-in");
+  if (input?.value && !input.style.height) fitChatInput(input);
   const q = $("#m-chat-queue"), im = $("#m-chat-imgs"), fl = $("#m-chat-files"), pad = $(".m-chat-pad");
   if (q) q.innerHTML = queueHtml();
   if (im) im.innerHTML = imgsHtml();
@@ -635,7 +642,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("input", (e) => {
   if (e.target.id === "m-sheet-q") { M.sheetQ = e.target.value; paintSheetList(); return; }
-  if (e.target.id === "m-chat-in") { M.chatText = e.target.value; e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 140) + "px"; }
+  if (e.target.id === "m-chat-in") { M.chatText = e.target.value; fitChatInput(e.target); }
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "m-speed") { M.chat.speed = e.target.value; saveChoice(); render(); return; }

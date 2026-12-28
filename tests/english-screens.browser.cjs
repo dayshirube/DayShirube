@@ -34,8 +34,11 @@ const leftovers = () => {
   const walk = (el) => {
     if (/^(SCRIPT|STYLE|TEMPLATE)$/.test(el.tagName) || el.translate === false && el.getAttribute("translate") === "no") return;
     if (el.lang === "ja" && el !== document.documentElement) return;   // the name of the language itself
+    // The English guide quotes the Japanese pairing button next to its English translation.
+    const pairingLabel = el.matches('[data-guide-body="start"] strong') && el.nextSibling?.textContent.startsWith(" (Connect this PC)");
     for (const name of ["title", "aria-label", "placeholder", "alt", "label", "data-tip"]) { const v = el.getAttribute(name); if (v && JA.test(v)) found.add(`[${name}] ${v}`); }
     for (const node of el.childNodes) {
+      if (pairingLabel && node.nodeType === 3 && node.data === "この PC をつなぐ") continue;
       if (node.nodeType === 3 && JA.test(node.data)) found.add(node.data.trim().replace(/\s+/g, " "));
       else if (node.nodeType === 1) walk(node);
     }
