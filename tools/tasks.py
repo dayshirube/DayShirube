@@ -99,6 +99,10 @@ if __name__ == "__main__" and sys.argv[1:3] == ["pack", "check"] and "--release"
     import pack_release_check
     sys.exit(pack_release_check.cli(sys.argv[3:]))
 
+if __name__ == "__main__" and sys.argv[1:2] == ["serve"]:   # before any other part of the app is read
+    import autoreload
+    autoreload.mark(Path(__file__).resolve().parent)
+
 yaml_cache.install()   # 同じ中身の YAML は解析し直さない（/api/data を速くする。tools/yaml_cache.py）
 
 APP = Path(__file__).resolve().parent.parent   # アプリ本体（Bridge のリポジトリ: app/ tools/ docs/ skills/）

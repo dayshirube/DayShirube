@@ -251,6 +251,15 @@ def wait_for_predecessor(pid: int, port: int) -> None:
     raise SystemExit("前の DayShirube が終了しなかったため、再起動できませんでした")
 
 
+def serve_managed(proc: subprocess.Popen, launch) -> int:
+    """Stay until the server ends. The Windows app watches this process, so a restart asked for on the screen
+    replaces only the server below it."""
+    from autoreload import RESTART_EXIT
+    while (code := proc.wait()) == RESTART_EXIT:
+        proc = launch()
+    return code
+
+
 def _main(argv: list[str]) -> int:
     def opt(name: str) -> str | None:
         return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else None
@@ -327,15 +336,19 @@ def _main(argv: list[str]) -> int:
             process_options["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
         if managed and log_path.is_file() and log_path.stat().st_size >= 5 * 1024 * 1024:
             log_path.replace(log_path.with_suffix(".log.1"))
-        log = log_path.open("ab") if detach else None
-        try:
-            proc = subprocess.Popen(args, cwd=str(ws), env=env, stdout=log, stderr=log,
-                                    stdin=sys.stdin if managed else subprocess.DEVNULL if detach else None,
-                                    start_new_session=detach and not windows,
-                                    **process_options)
-        finally:
-            if log:
-                log.close()
+
+        def launch() -> subprocess.Popen:
+            log = log_path.open("ab") if detach else None
+            try:
+                return subprocess.Popen(args, cwd=str(ws), env=env, stdout=log, stderr=log,
+                                        stdin=sys.stdin if managed else subprocess.DEVNULL if detach else None,
+                                        start_new_session=detach and not windows,
+                                        **process_options)
+            finally:
+                if log:
+                    log.close()
+
+        proc = launch()
     for _ in range(120):
         if proc is not None and proc.poll() is not None:
             raise SystemExit(f"DayShirube を起動できませんでした（ログ: {log_path}）" if detach else proc.returncode or 1)
@@ -354,7 +367,7 @@ def _main(argv: list[str]) -> int:
         if managed:
             say("DAYSHIRUBE_OWNED=1")
         say(f"DAYSHIRUBE_READY={url}")
-        return proc.wait() if managed else 0
+        return serve_managed(proc, launch) if managed else 0
     if window:
         say(f"DAYSHIRUBE_READY={url}")
         return 0

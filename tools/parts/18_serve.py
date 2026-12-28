@@ -2491,7 +2491,7 @@ def serve(port: int = 8765) -> None:
                             except (ValueError, OSError, subprocess.TimeoutExpired) as ex:
                                 sys.stderr.write(f"Mac の再起動を予約できませんでした: {ex}\n")
                                 return self._json(503, {"error": "Mac のログインセッションで再起動できません。DayShirube を終了し、ログイン中の Mac から開き直してください"})
-                    autoreload.restart(fresh_process=sys.platform == "darwin")
+                    autoreload.restart(fresh_process=sys.platform == "darwin" or managed_desktop)
                 return self._json(200, {"ok": True, "started": started})
             if self.path == "/api/reload-now":  # 画面の「今すぐ切り替える」: 進行中のチャットを待たずに新しいコードで起動し直す（tools/autoreload.py）
                 if not self._local_ok():
