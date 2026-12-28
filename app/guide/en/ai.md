@@ -139,6 +139,7 @@ Start another chat without waiting for a reply.
 - **Read the icons** A glowing orb beside a chat means it needs your approval. If you see a spinner and “Open to let AI use the screen”, open that chat so the AI can continue.
 - **Ask for more**: a message sent during a reply is **Queued** and goes out when the reply is done, even if you have moved to another conversation.
 - **Stop**: press **Stop**.
+- **Running in the background**: when AI leaves something like a test app running, it’s listed above the message box after the reply is done. **Stop** there stops only that. You can keep chatting while it runs. Changing the model or other settings before you send also stops it.
 - **Rename**: double-click the chat’s name at the top.
 - **More**: the … at the top has **Delegate work**, **Log to task** and **Save as a skill**.
 - **Delegation cards**. When a card says “When the result comes back, this chat will continue through review,” the original chat can review changes and run checks after all the results come back.

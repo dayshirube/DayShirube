@@ -15,7 +15,8 @@ TOLD_LATER_SECONDS = 3   # a task that ended during the reply: its turn starts r
 
 
 class Prompts:
-    """The questions of one process. Closing the input ends the CLI, and it can no longer ask after that."""
+    """The questions of one process. Closing the input ends the CLI, and it can no longer ask after that.
+    approvals: None when the CLI denies instead of asking; the input is then only kept for background tasks."""
 
     def __init__(self, approvals, stdin):
         self.approvals, self.stdin = approvals, stdin
@@ -24,6 +25,8 @@ class Prompts:
         self.cancelled: set[str] = set()
         self.asking: set[str] = set()   # questions whose answer has not been written yet
         self.tasks = False      # background tasks are running
+        self.task_ids: set[str] = set()
+        self.requests = 0
         self.ended = False      # a background task ended during this reply, and the AI may not have been told yet
         self.holding = False    # the reply ended, and the input stays open for background tasks
         self.timer: threading.Timer | None = None
@@ -37,12 +40,14 @@ class Prompts:
         if kind == "control_cancel_request":
             rid = str(j.get("request_id"))
             self.cancelled.add(rid)
-            self.approvals.cancel(rid)
+            if self.approvals is not None:
+                self.approvals.cancel(rid)
             return True
         if kind == "control_response":
             return True
         if kind == "system" and j.get("subtype") == "background_tasks_changed":
-            running = bool(j.get("tasks"))
+            self.task_ids = {str(task.get("task_id")) for task in j.get("tasks") or []}
+            running = bool(self.task_ids)
             self.ended = self.ended or self.tasks and not running
             self.tasks = running
             if self.holding and not self.tasks:
@@ -63,6 +68,26 @@ class Prompts:
             self._close_after(TOLD_LATER_SECONDS)
         else:
             self.close()
+
+    def wait(self) -> None:
+        """The reply is done and the process stays for its background commands (chat_held.py), which the CLI ends in time."""
+        self.holding = True
+        self._stop_timer()
+
+    def resume(self) -> bool:
+        """Another message is about to be written. False when the input has closed."""
+        self.holding = self.ended = False
+        self._stop_timer()
+        with self.lock:
+            return not self.closed
+
+    def say(self, line: str) -> bool:
+        return self._write(line)
+
+    def stop_task(self, task: str) -> bool:
+        self.requests += 1
+        return self._write(json.dumps({"type": "control_request", "request_id": f"stop-{self.requests}",
+                                       "request": {"subtype": "stop_task", "task_id": task}}) + "\n")
 
     def close(self) -> None:
         self._stop_timer()
@@ -97,7 +122,7 @@ class Prompts:
         name, inp = ask.get("tool_name"), ask.get("input")
         if self.closed:
             return   # the CLI has already refused it
-        if ask.get("subtype") != "can_use_tool" or not isinstance(name, str) or not isinstance(inp, dict):
+        if self.approvals is None or ask.get("subtype") != "can_use_tool" or not isinstance(name, str) or not isinstance(inp, dict):
             self._send(rid, {"subtype": "error", "error": "unsupported"})
             return
         self.asking.add(rid)
@@ -115,12 +140,15 @@ class Prompts:
             self.asking.discard(rid)
 
     def _send(self, rid: str, response: dict) -> None:
-        line = json.dumps({"type": "control_response", "response": {**response, "request_id": rid}}, ensure_ascii=False)
+        self._write(json.dumps({"type": "control_response", "response": {**response, "request_id": rid}}, ensure_ascii=False) + "\n")
+
+    def _write(self, line: str) -> bool:
         with self.lock:
             if self.closed:
-                return
+                return False
             try:
-                self.stdin.write(line + "\n")
+                self.stdin.write(line)
                 self.stdin.flush()
             except (OSError, ValueError):
-                pass   # the CLI stopped
+                return False   # the CLI stopped
+            return True

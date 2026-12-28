@@ -103,9 +103,9 @@ def unwatch_tests(token: str | None) -> None:
         desk.close()
 
 
-def user_line(content) -> str:
-    """最初の発言（stream-json の1行）"""
-    return json.dumps({"type": "user", "message": {"role": "user", "content": content}}, ensure_ascii=False) + "\n"
+def user_line(content, uid: str | None = None) -> str:
+    """One message as a stream-json line. The CLI repeats `uid` when it starts on the message."""
+    return json.dumps({"type": "user", **({"uuid": uid} if uid else {}), "message": {"role": "user", "content": content}}, ensure_ascii=False) + "\n"
 
 
 def _mask(text: str) -> str:

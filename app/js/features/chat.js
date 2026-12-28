@@ -216,7 +216,7 @@ function chatPatchView(view, html, previous) {
     if (chatTa(input.dataset.pane)?.value !== input.value) return false;
   }
   const layout = (root) => {
-    root.querySelectorAll([...CHAT_SOFT_SIDE, ".chat-log", ".chat-status", ".chat-input"].join(",")).forEach(el => el.replaceChildren());
+    root.querySelectorAll([...CHAT_SOFT_SIDE, ".chat-log", ".chat-status", ".chat-apps", ".chat-input"].join(",")).forEach(el => el.replaceChildren());
     return root.innerHTML;
   };
   if (layout(next) !== layout(old)) return false;
@@ -229,6 +229,7 @@ function chatPatchView(view, html, previous) {
   });
   CH.panes.forEach((_, i) => chatPaintLog(i));
   chatStatusPaint();
+  chatApps.paint();
   return true;
 }
 // After a reload, a running conversation returns only to the window that sent it.
@@ -249,6 +250,7 @@ async function chatLoadList() {
     const savedQueues = CH.restored ? [] : await chatOutbox.read().catch(() => []);
     const queuesByJob = new Map(savedQueues.filter(x => !x.dispatching).map(x => [x.job, x]));
     CH.fetching = null; CH.activeUpdates = null; CH.stale = false; CH.list = chatReading(r); CH.limits = r.limits; CH.cli = r.cli; CH.agents = r.agents || null; CH.defaultMode = r.default_mode; CH.askMode = r.ask_mode;
+    if (typeof chatApps !== "undefined") chatApps.set(r.apps);
     CH.developmentProject = r.development_project;
     for (const [sid, state] of activeUpdates) { const row = chatSess(sid); if (row) Object.assign(row, state); }
     clearTimeout(chatTitleRefresh);
@@ -725,6 +727,7 @@ function chatApply(run, r) {
       if (msgs === CH.msgs) chatWatch.paint();
     }
     else if (e.k === "toolerr") msgs.push({ role: "toolerr", text: chatFailureText(e) });
+    else if (e.k === "apps_ended") msgs.push({ role: "meta", text: tr("設定を変えて送ったため、裏の作業を止めました: {0}", { 0: e.names.join(tr("、")) }) });
     else if (e.k === "approve" || e.k === "approved") {
       approvalEvent = true;
       const wasWaiting = !!chatWaitingApproval(run);
@@ -1612,6 +1615,7 @@ function chatPaneHtml(i, compact = false) {
           ${aiAutoSwitch.banner(CH.panes[i],i)}
           ${chatHandoffBarHtml()}
           <div data-claude-billing="${esc(chatAgentId())}">${claudeBilling.banner(chatAgentId())}</div>
+          <div class="chat-apps" data-pane="${i}">${chatApps.html(i)}</div>
           <div class="chat-queue" data-pane="${i}">${chatQueueHtml(i)}</div>
           <div class="chat-imgs" data-pane="${i}">${chatImgsHtml(i)}</div>
           ${dictationMeterHtml(CH.panes[i])}

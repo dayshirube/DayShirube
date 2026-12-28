@@ -80,6 +80,7 @@ class BackgroundShells:
     def __init__(self):
         self.pending: dict[str, str] = {}
         self.running: dict[str, str] = {}
+        self.since: dict[str, int] = {}
         self.tasks: dict[str, str] = {}
 
     def started(self, c: dict, parent: str | None) -> None:
@@ -92,10 +93,12 @@ class BackgroundShells:
         # Start the clock on confirmation, excluding time waiting for approval.
         if key in self.pending:
             self.running[key] = self.pending.pop(key)
-            return {"k": "shell", "id": key, "s": "run", "desc": self.running[key], "at": _now()}
+            self.since[key] = _now()
+            return {"k": "shell", "id": key, "s": "run", "desc": self.running[key], "at": self.since[key]}
 
     def _finish(self, key: str) -> dict | None:
         self.pending.pop(key, None)
+        self.since.pop(key, None)
         if self.running.pop(key, None) is not None:
             return {"k": "shell", "id": key, "s": "done"}
 

@@ -1090,17 +1090,23 @@ def _chat_emit_done(job: dict, event: dict) -> None:
 
 
 def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str | None = None,
-                   tests_token: str | None = None) -> None:
-    import time
-    job = CHAT_JOBS[jid]
-    proc = job["proc"]
-    approvals = job.get("approvals")
+                   tests_token: str | None = None, current=None) -> None:
+    """Read one process to its end. current: the job it works on now and whether that one is finished already,
+    for a process that serves several messages (chat_held.py)."""
+    current = current or (lambda job=CHAT_JOBS[jid]: (jid, job, False))
+    proc = current()[1]["proc"]
+    approvals = current()[1].get("approvals")
     try:
         reader()
     except (OSError, ValueError) as exc:
-        chat_stop(jid, requested=False)
-        _chat_emit_done(job, {"k": "done", "ok": False, "text": str(exc)})
+        now, job, finished = current()
+        if finished:
+            chat_kill(proc)
+        else:
+            chat_stop(now, requested=False)
+            _chat_emit_done(job, {"k": "done", "ok": False, "text": str(exc)})
     finally:
+        now, job, finished = current()
         if outside_token:
             chat_approve.unwatch_outside(outside_token)
         if tests_token:
@@ -1111,44 +1117,51 @@ def _chat_read_job(jid: str, reader, tmp: Path | None = None, outside_token: str
         for pipe in (proc.stdin, proc.stdout, proc.stderr):
             if pipe is not None:
                 pipe.close()
-        ended = time.time()
         if tmp is not None:
             shutil_rm(tmp)
         if job["proc"] is proc:
-            chat_watch.discard(GEN, jid)
-        with _CHAT_LOCK:
-            development = job["proc"] is proc and job.get("development")
-        if development:
-            _chat_commit_development(job, proc.returncode)
-        # 引き継いだジョブでは最後の AI だけが通知する。OS の通知処理はチャットのロックの外で行う。
-        if job["proc"] is proc:
-            try:
-                notify_chat_completed(jid, job)
-            except Exception as ex:
-                sys.stderr.write(f"チャットの完了を通知できませんでした: {ex}\n")
-        title_context = None
-        with _CHAT_LOCK:
-            if job["proc"] is proc:
-                job["activity_ended"] = ended
-                try:
-                    title_context = _chat_claim_title(job)
-                except OSError as exc:
-                    sys.stderr.write(f"会話名の準備に失敗しました: {exc}\n")
-                chat_request_completed(job)
-                job["saving"] = True
-                job["done"] = True
-                for record in pack_hooks("chat_completed"):
-                    try:
-                        record(jid, job)
-                    except Exception as ex:
-                        sys.stderr.write(f"パックにチャットの完了を記録できませんでした: {ex}\n")
+            chat_watch.discard(GEN, job.get("watch") or now)
+        if not finished:
+            _chat_finish_job(now, job, proc, proc.returncode)
+
+
+def _chat_finish_job(jid: str, job: dict, proc, exit_code: int) -> None:
+    """The reply is over: commit, notify, name the conversation and save. The process may go on (chat_held.py)."""
+    import time
+    ended = time.time()
+    with _CHAT_LOCK:
+        development = job["proc"] is proc and job.get("development")
+    if development:
+        _chat_commit_development(job, exit_code)
+    # 引き継いだジョブでは最後の AI だけが通知する。OS の通知処理はチャットのロックの外で行う。
+    if job["proc"] is proc:
         try:
-            _chat_save_after(job)
-        finally:
-            if job["proc"] is proc:
-                job.pop("saving", None)
-        if title_context:
-            _chat_finish_title(job, title_context)
+            notify_chat_completed(jid, job)
+        except Exception as ex:
+            sys.stderr.write(f"チャットの完了を通知できませんでした: {ex}\n")
+    title_context = None
+    with _CHAT_LOCK:
+        if job["proc"] is proc:
+            job["activity_ended"] = ended
+            try:
+                title_context = _chat_claim_title(job)
+            except OSError as exc:
+                sys.stderr.write(f"会話名の準備に失敗しました: {exc}\n")
+            chat_request_completed(job)
+            job["saving"] = True
+            job["done"] = True
+            for record in pack_hooks("chat_completed"):
+                try:
+                    record(jid, job)
+                except Exception as ex:
+                    sys.stderr.write(f"パックにチャットの完了を記録できませんでした: {ex}\n")
+    try:
+        _chat_save_after(job)
+    finally:
+        if job["proc"] is proc:
+            job.pop("saving", None)
+    if title_context:
+        _chat_finish_title(job, title_context)
 
 
 def _chat_commit_development(job: dict, exit_code: int) -> None:
@@ -1336,7 +1349,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
     DayShirube の会話 ID を、現在の AI のセッション ID に解決して起動する。
     handoff_from（今の AI のセッション）があれば agent に引き継ぐ: 引き継ぎメモ（handoff_note で手直しできる）を発言の頭に付けて送る。
     前に使った AI なら、そのセッションを再開して、離れていた間のやり取りだけを渡す。"""
-    import autoreload, chat_development, codex_accounts, settings
+    import autoreload, chat_development, chat_held, codex_accounts, settings
     from secrets_vault import redact
     # Do this before skill selection, titles, handoff and job persistence.
     user_request = redact(message)   # what is recorded or read by other AIs never has the values sent as they are
@@ -1364,7 +1377,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             title = _chat_handoff_source(session)["title"]
             plan = _chat_handoff_plan(session, agent)
             resume, through = plan["resume"], plan["count"]
-            if agent == "claude" and resume and resume in claude_running():
+            if agent == "claude" and resume and resume in claude_running() and not chat_held.find(resume):
                 raise ValueError("戻る先の Claude の会話がデスクトップアプリなどで開いたまま動いています。閉じてから送ってください")
             note = (handoff_note or "").strip()[:20000] or redact(plan["note"])
             seg = {"agent": agent, "start": plan["start"], "note": note, "message": user_request}
@@ -1373,7 +1386,7 @@ def chat_start(message: str, session: str | None, model: str | None, mode: str, 
             if active_session is not None and active_session != native:
                 raise ValueError("この会話の AI が切り替わりました。会話を開き直してください")
             agent = _chat_agent_of(native)
-            if agent == "claude" and native in claude_running():
+            if agent == "claude" and native in claude_running() and not chat_held.find(native):
                 raise ValueError("この会話はデスクトップアプリなどで開いたまま動いています。そちらで続けるか、閉じてから話しかけてください")
         agent = agent or "claude"
         adapter = chat_agent_adapter(agent)
@@ -1676,13 +1689,25 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     # A returned result cannot grant access to a folder by mentioning its path.
     for d in _chat_mentioned_dirs("" if fresh_sends else message, cwd) if mode != "reply" else []:
         argv += ["--add-dir", d]
+    import ai_history, chat_held
+    # A process that still runs a background command of this conversation takes the message, so the command stays up.
+    # With other settings it cannot: it ends first, and the conversation resumes in a new process.
+    fit = {"exe": exe, "agent": agent, "cwd": str(cwd), "mode": mode, "model": model, "effort": effort, "speed": speed, "ask": ask,
+           "language": language, "plan": [plan_deny, plan_env], "watch": [watch_calls, watch_outside, fresh_sends],
+           "unrecorded": ai_history.no_record(redact(message))}
+    ended_apps = []
+    if held := chat_held.find(session) if not replacement else None:
+        if held.settled and held.fit == fit and not seg and not handoff_from:
+            if followed := held.follow(message, imgs, images, title, effects, skill_hint, extra_system, history_start):
+                return followed
+        ended_apps = [app["desc"] for app in held.apps()]
+        held.end()
     jid = replacement or (effects.id if effects else uuid.uuid4().hex[:12])
     env = dict(account_env, BRIDGE_HOME=str(ROOT), DAYSHIRUBE_CHAT_JOB=jid, **chat_watch.prepare(GEN, jid), **chat_steps.CLAUDE_ENV, **plan_env)
     env["PATH"] = str(Path(exe).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
     job = CHAT_JOBS.get(jid, {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")})
     events = job["events"]
     approvals = chat_approve.Approvals(events.append) if ask and mode != "auto-deny" else None
-    import ai_history
     turn = ai_history.Turn(ROOT, job, env, jid, agent, (seg or {}).get("message") or redact(message),
                            session, thread, job.get("history_turn"))
     if approvals:
@@ -1690,6 +1715,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         approvals.history = turn.approval
     if user_denies:   # 画面にも出す（AI の返事だけだと「チャットの作り」と誤解されやすい）
         events.append({"k": "toolerr", "text": CLAUDE_DENY_NOTICE})
+    if ended_apps:
+        events.append({"k": "apps_ended", "names": ended_apps})
     outside_token = None
     guard = None
     try:
@@ -1704,6 +1731,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             approval_args, approval_env = approvals.launch_options()
             argv.extend(approval_args)
             env.update(approval_env)
+        if ask:
+            argv.extend(chat_held.ARGS)
         proc = journal_owner.launch(ROOT, argv, claude=True, cwd=cwd, stdin=subprocess.PIPE if stream_in else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, start_new_session=True)
     except OSError:
         chat_approve.unwatch_outside(outside_token)
@@ -1711,7 +1740,7 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             approvals.close()
         raise
     import chat_approve_stdio
-    prompts = chat_approve_stdio.Prompts(approvals, proc.stdin) if approvals is not None else None
+    prompts = chat_approve_stdio.Prompts(approvals, proc.stdin) if ask else None   # without approvals (auto-deny) it only keeps the input
     activity_started = time.time()
     if replacement:
         job.setdefault("activity_prior", []).append(chat_activity.entry(jid, job, ended=activity_started))
@@ -1720,13 +1749,13 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     job.update(proc=proc, session=thread, native=session, approvals=approvals,
                title=title or redact(message).strip() or f"（画像 {len(imgs)}枚）", cwd=str(cwd), agent=agent,
                handoff_from=handoff_from, seg=seg, through=through,
-               activity_started=activity_started, activity_ended=None, activity_exe=exe, activity_model=model)
+               activity_started=activity_started, activity_ended=None, activity_exe=exe, activity_model=model, watch=jid)
     measurement = effects or job.get("effects")
     if measurement:
         measurement.bind(job, turn)
     CHAT_JOBS[jid] = job
     if approvals is not None:
-        approvals.on_request = lambda: chat_approve_notify(job)
+        approvals.on_request = lambda: chat_approve_notify(job)   # `job` is the current one: a kept process serves several
     _chat_handoff_begin(job)
     cur = {"id": None, "texts": []}
     looking: dict = {}   # tool call id → what it looks at, until its result brings a picture
@@ -1736,6 +1765,70 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
     def emit(e):
         if e:
             job["events"].append(e)
+
+    def next_job(text, title, uid, effects):
+        """A reply on the kept process. It becomes the current one when its turn begins (begin)."""
+        new = {"events": [], "done": False, "started": dt.datetime.now().isoformat(timespec="seconds")}
+        new_turn = ai_history.Turn(ROOT, new, {}, uid, agent, redact(text), job["native"], job["session"], segment=turn.token)
+        new.update({key: job.get(key) for key in ("proc", "session", "native", "approvals", "cwd", "agent", "watch", "activity_exe", "activity_model",
+                                                  "reply_agent", "reply_mode", "reply_model", "reply_effort")},
+                   title=title, handoff_from=None, seg=None, through=None, activity_started=time.time(), activity_ended=None)
+        if effects:
+            effects.bind(new, new_turn)
+        CHAT_JOBS[uid] = new
+        return new, new_turn
+
+    def follow(text, new_imgs, raw_images, new_title, new_effects, hint, system, start):
+        nonlocal extra_system
+        if not prompts.resume():
+            return None
+        uid, mark = new_effects.id if new_effects else uuid.uuid4().hex[:12], str(uuid.uuid4())
+        made = next_job(text, new_title or redact(text).strip() or f"（画像 {len(new_imgs)}枚）", uid, new_effects)
+        held.unread.add(mark)
+        held.next = (uid, *made, text, raw_images, new_effects, start)
+        # The system prompt stays the one of the first message, so what is new for this one goes along with it.
+        hints = "\n\n".join(filter(None, (hint, system if system != extra_system else "")))
+        extra_system = system
+        content = new_imgs + [{"type": "text", "text": part} for part in (
+            f"<system-reminder>\n{hints}\n</system-reminder>" if hints else "", text) if part.strip()]
+        threading.Thread(target=prompts.say, args=(chat_approve.user_line(content, mark),), daemon=True).start()
+        return uid
+
+    def begin():
+        """A turn starts on the kept process: for the message that was sent, or because a background command ended."""
+        nonlocal jid, job, turn, message, images, measurement, history_start, seg
+        with _CHAT_LOCK:
+            if not held.next:
+                uid = uuid.uuid4().hex[:12]
+                made = next_job("", job["title"], uid, None)
+                made[0].update(user_request="", continuation_history=len(chat_history(job["session"])))
+                held.next = (uid, *made, "", None, None, history_start)
+            (jid, job, turn, message, images, measurement, history_start), held.next = held.next, None
+            held.settled, seg = False, None
+            if approvals is not None:
+                approvals.emit, approvals.history = job["events"].append, turn.approval
+            if guard is not None:
+                guard.emit = job["events"].append
+
+    def settle(final):
+        """The reply is complete although background commands go on: finish its job and keep the process."""
+        charge(final)
+        _chat_touch(job["native"], None, model, job["cwd"])
+        _chat_keep_choice(job)
+        _chat_emit_done(job, final)
+        prompts.wait()
+        held.settled = True
+        threading.Thread(target=_chat_finish_job, args=(jid, job, proc, 0), daemon=True).start()
+
+    def charge(final):
+        import claude_billing
+        if final and held:
+            final["cost"] = held.cost(final.get("cost"))
+        spent = claude_billing.add_cost(claude_limits_file(agent), (final or {}).get("cost"))
+        if spent and agent == "claude":
+            emit({"k": "limit", "info": spent})
+
+    held = chat_held.Held(proc, prompts, shells, fit, follow) if prompts else None
 
     def tool_ev(c, pid):
         sub = {"sub": subs.label(pid)} if pid else {}
@@ -1764,7 +1857,12 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             t = j.get("type")
             pid = subs.owner(j)
             if t == "system" and j.get("subtype") == "init":
+                if held and held.settled:
+                    begin()
+                    final = None
                 _chat_bind_session(job, j.get("session_id"), model)
+                if held:
+                    held.bind(job["session"], job["native"])
                 turn.bind(job["session"], job["native"])
                 if plan:
                     chat_plan.remember(ROOT, job["native"], plan)
@@ -1836,6 +1934,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                                             text=chat_approve.tool_say(c.get("name"), c.get("input") or {}).get("say")
                                             or _tool_brief(c.get("name"), c.get("input") or {})))
             elif t == "user":
+                if held and j.get("isReplay"):
+                    held.unread.discard(j.get("uuid"))
                 results = list(chat_media.claude_tool_results(j.get("message") or {}))
                 if results and pid:
                     emit(subs.state(pid, "after"))
@@ -1869,7 +1969,11 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
                          "ms": j.get("duration_ms"), "text": j.get("result") if failed else None}
                 # A finished background task can start another turn after this, so the approval card and the
                 # outside-text check stay open until the process ends (_chat_read_job closes them).
-                if prompts:
+                if held and held.unread:
+                    pass   # this turn was about a background command; the reply to the message comes next
+                elif held and not failed and rejected_limit is None and not quota_error and held.can_settle(job):
+                    settle(final)
+                elif prompts:
                     prompts.result()
                 elif stream_in:
                     try:
@@ -1880,10 +1984,14 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
             prompts.close()
         err = proc.stderr.read()
         proc.wait()
-        import claude_billing
-        spent = claude_billing.add_cost(claude_limits_file(agent), (final or {}).get("cost"))
-        if spent and agent == "claude":
-            emit({"k": "limit", "info": spent})
+        if held:
+            held.release()
+            if held.settled and not held.next:
+                return   # nothing is waiting for a reply
+            if held.settled:
+                begin()
+                final = {"k": "done", "ok": False, "text": "送ったときに会話のプロセスが終わりました。もう一度送ってください。"}
+        charge(final)
         if final is None:
             msg = "\n".join(l for l in (err or "").splitlines() if "MCP servers blocked" not in l)[-800:]
             final = {"k": "done", "ok": False, "text": msg, "exit_code": proc.returncode}
@@ -1905,7 +2013,8 @@ def _chat_start_claude(message: str, session: str | None, model: str | None, mod
         if replacement and not job["native"]:
             final.update(ok=False, text="利用上限に達しました。Claude Code を開始できませんでした。\n" + (final.get("text") or "")[-800:])
         _chat_emit_done(job, final)
-    threading.Thread(target=_chat_read_job, args=(jid, reader), kwargs={"outside_token": outside_token}, daemon=True).start()
+    threading.Thread(target=_chat_read_job, args=(jid, reader),
+                     kwargs={"outside_token": outside_token, "current": lambda: (jid, job, bool(held and held.settled))}, daemon=True).start()
     return jid
 
 
@@ -1990,6 +2099,11 @@ def chat_running() -> list[dict]:
                 for jid, j in CHAT_JOBS.items() if not j["done"]]
 
 
+def chat_apps() -> list[dict]:
+    import chat_held
+    return chat_held.apps()
+
+
 def chat_poll(jid: str, since: int, *, local_controls: bool = False) -> dict:
     job = CHAT_JOBS.get(jid)
     if not job:
@@ -2005,7 +2119,7 @@ def chat_poll(jid: str, since: int, *, local_controls: bool = False) -> dict:
 def chat_watch_frames(jid: str) -> dict:
     """Hidden browsers of the tests this reply is running (chat_watch.py)"""
     job = CHAT_JOBS.get(jid)
-    return {"frames": chat_watch.frames(GEN, jid) if job and not job["done"] else []}
+    return {"frames": chat_watch.frames(GEN, job.get("watch") or jid) if job and not job["done"] else []}
 
 
 def chat_approve_notify(job: dict) -> bool:
@@ -2048,17 +2162,21 @@ def chat_screen_result(jid: str, cid: str, result) -> bool:
     return chat_screen.answer(job["approvals"], cid, result)
 
 
-def chat_stop(jid: str, *, requested: bool = True) -> None:
+def chat_kill(proc) -> None:
     import signal
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except OSError:
+        proc.terminate()
+
+
+def chat_stop(jid: str, *, requested: bool = True) -> None:
     with _CHAT_LOCK:
         job = CHAT_JOBS.get(jid)
         if job and not job["done"]:
             if requested:
                 job["stopped"] = True
             if job["proc"].poll() is None:
-                try:
-                    os.killpg(job["proc"].pid, signal.SIGTERM)
-                except OSError:
-                    job["proc"].terminate()
+                chat_kill(job["proc"])
             if job.get("approvals"):
                 job["approvals"].close()

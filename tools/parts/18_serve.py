@@ -346,7 +346,7 @@ def serve(port: int = 8765) -> None:
                     if not q.get("frame"):
                         self._json(200, chat_watch_frames(jid))
                         return True
-                    body = chat_watch.frame_image(GEN, jid, q["frame"][0])
+                    body = chat_watch.frame_image(GEN, (CHAT_JOBS.get(jid) or {}).get("watch") or jid, q["frame"][0])
                     self.send_response(200)
                     self.send_header("Content-Type", "image/jpeg")
                     self.send_header("Content-Length", str(len(body)))
@@ -624,11 +624,13 @@ def serve(port: int = 8765) -> None:
                                          else chat_cache.codex_cache(home, seg["native"]) if home else None})
                     elif q.get("session"):
                         self._json(200, {"history": chat_history(q["session"][0], (q.get("through") or [None])[0])})
+                    elif q.get("apps"):   # background commands that outlive their reply (tools/chat_held.py)
+                        self._json(200, {"apps": chat_apps(), "running": [run["session"] for run in chat_running()]})
                     elif q.get("limits") == ["codex"]:
                         self._json(200, {"limits": codex_usage_limits((q.get("agent") or ["codex"])[0])})
                     else:
                         claude_rows, reading = claude_sessions_ready()
-                        self._json(200, {"sessions": chat_all_sessions(claude_rows), "reading": reading, "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(), "ask_mode": chat_ask_mode(),
+                        self._json(200, {"sessions": chat_all_sessions(claude_rows), "reading": reading, "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "apps": chat_apps(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(), "ask_mode": chat_ask_mode(),
                                          "development_project": _chat_development_project() if self._term_ok() else None})
                 elif u.path == "/api/minutes":
                     self._json(200, list_minutes())
@@ -1749,6 +1751,10 @@ def serve(port: int = 8765) -> None:
                     if req.get("action") == "stop":
                         chat_stop(str(req.get("job") or ""))
                         return self._json(200, {"ok": True})
+                    if req.get("action") == "stop-app":   # one background command; its conversation goes on
+                        import chat_held
+                        chat_held.stop_app(str(req.get("session") or ""), str(req.get("id") or ""))
+                        return self._json(200, {"ok": True})
                     if req.get("action") == "codex-resume-command":
                         if sys.platform not in ("darwin", "win32") or not self._term_ok():
                             return self._json(403, {"error": "再開コマンドはこの PC の画面からコピーしてください"})
@@ -2779,6 +2785,8 @@ def serve(port: int = 8765) -> None:
                         chat_stop(jid)
                     except ProcessLookupError:
                         pass
+        import chat_held
+        chat_held.end_waiting()
         if bot_requests_in_progress():
             bots_obj().stop_requested()
 
