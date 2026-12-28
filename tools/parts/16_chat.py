@@ -1931,9 +1931,10 @@ def _chat_stale(updated: str | None, days: int) -> bool:
 
 
 def chat_all_sessions(claude_rows: list[dict] | None = None) -> list[dict]:
-    """チャットの一覧: Claude Code の全セッション（デスクトップアプリ・CLI・画面のチャット）。画面のチャットで始めたものには app: true。
-    chat_keep_days 日 触っていない会話は一覧から外す。引き継いだ会話のつながりと AI のログは残す。
+    """List recent conversations, preserving handoffs and native transcripts.
+    Scheduled bot runs stay in the inbox unless someone continues the conversation.
     claude_rows: the rows of claude_sessions_ready, when the caller must not wait for the whole history."""
+    import bots
     days = _chat_keep_days()
     with _CHAT_LOCK:
         ss = _chat_session_rows()
@@ -1946,8 +1947,11 @@ def chat_all_sessions(claude_rows: list[dict] | None = None) -> list[dict]:
         if len(keep) != len(ss):
             _chat_save_session_rows(keep)
     mine = {x["id"]: x for x in keep}
+    scheduled = bots.scheduled_sessions(GEN) - mine.keys() - live - live_native
     out = []
     for o in claude_sessions() if claude_rows is None else claude_rows:
+        if o["id"] in scheduled and o.get("turns") == 1:
+            continue
         m = mine.get(o["id"]) or {}
         if not o.get("cwd") or (not o.get("turns") and not m.get("created")) or not under_home(o["cwd"]):
             continue

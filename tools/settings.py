@@ -209,6 +209,7 @@ PREFS = {
     "skill_seed": (bool, "合うスキルが無かった依頼から、新しいスキルの案を作る"),
 }
 
+PREFS_THIS_PC = {"chat_mode", "outside_guard", "skill_grow_auto_adopt"}   # they can switch a check off: not saved from a device outside
 PREFS_ON = {"plan_draft", "outside_guard", "pack_welcome", "notify_sound", "notify_review"}
 REVIEW_AT = re.compile(r"(?:1[2-9]|2[0-3]):[0-5]\d")   # 棚卸を時刻で知らせるとき（その日のうち。tools/parts/19_plan_notify.py と同じ）
 CHAT_MODES = ("safe", "auto")   # 新しい会話の許可。safe＝データの変更は確認（使い始めはこちら）・auto＝おまかせ

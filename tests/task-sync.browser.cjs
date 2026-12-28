@@ -156,6 +156,15 @@ const held = [
         if (name === 'leave') await shot('4-menu');
         await page.locator(`.more-menu:popover-open [data-ts=${name}]`).click();
       };
+      // An answer that arrives while the menu is open does not close it; it is drawn once the menu closes.
+      await panel.locator('[data-ts-row=study] .icon-btn').first().click();
+      await page.locator('.more-menu:popover-open').waitFor();
+      await page.evaluate(() => { tsLoad(true); });
+      await page.waitForFunction(() => !TS.loading);
+      assert.equal(await page.locator('.more-menu:popover-open').count(), 1);
+      await page.evaluate(() => { document.querySelector('.ts-panel').dataset.old = '1'; openMoreMenu().hidePopover(); });
+      await page.waitForFunction(() => !document.querySelector('.ts-panel').dataset.old);
+
       await menu('leave');
       const sure = page.locator('dialog[open]');
       await sure.waitFor();

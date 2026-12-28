@@ -51,8 +51,8 @@ const TYPES = [...VISUAL, "p", "h", "kpis", "table", "timeline", "cards", "callo
 const SCENE = ["torus", "tube", "helix", "coils", "sphere", "latCircle", "geoPath", "geoPoint", "line", "label"];
 const LICENSE = /^(public domain|pd\b|cc0|cc by(-sa)? \d)/i;
 const MERMAID = /^\s*(flowchart|graph|sequenceDiagram|timeline|mindmap|stateDiagram|classDiagram|gantt|pie|quadrantChart|xychart)/;
-// From this issue on: one main story (long, first) and three short ones, each written toward an ending decided beforehand.
-const MAIN_SINCE = "2026-12-28", MAIN_LEN = [1500, 2000], SHORT_LEN = [200, 450];
+// From this issue on: one main story (longest, first) and three others with enough depth, each written toward an ending decided beforehand.
+const MAIN_SINCE = "2026-12-28", MAIN_LEN = [1500, 2000], OTHER_LEN = [1000, 1600];
 const str = (v) => typeof v === "string" && v.trim().length > 0;
 const https = (v) => typeof v === "string" && /^https:\/\/[^\s]+$/.test(v);
 const len = (v) => [...String(v || "")].length;
@@ -278,7 +278,11 @@ function ending(st, blocks) {
     if (n < MAIN_LEN[0]) E(w, `主役の本文が短いです（${n}字）。${MAIN_LEN[0]}〜${MAIN_LEN[1]}字に。言い換えで延ばさず、調べ足してください`);
     else if (n > MAIN_LEN[1]) W(w, `主役の本文が長いです（${n}字）。${MAIN_LEN[1]}字までに`);
     if ((st.sources || []).length < 3) W(w, "主役の出典が3つより少ないです。経緯や反対の見方を、別の資料でも確かめてください");
-  } else if (n < SHORT_LEN[0] || n > SHORT_LEN[1]) W(w, `短い記事の本文は300字ほどにします（今 ${n}字。目安 ${SHORT_LEN[0]}〜${SHORT_LEN[1]}字）`);
+  } else {
+    if (n < OTHER_LEN[0]) E(w, `本文が短いです（${n}字）。主役以外も${OTHER_LEN[0]}〜${OTHER_LEN[1]}字に。言い換えで延ばさず、調べ足してください`);
+    else if (n > OTHER_LEN[1]) W(w, `本文が長いです（${n}字）。主役以外は${OTHER_LEN[1]}字までに`);
+    if ((st.sources || []).length < 2) W(w, "出典が1つだけです。経緯や反対の見方を、別の資料でも確かめてください");
+  }
 }
 
 function story(st, ed, ids) {
@@ -292,7 +296,7 @@ function story(st, ed, ids) {
   if (len(st.lead) > 120) W(w, `lead が長いです（${len(st.lead)}字）。2文・120字までに`);
   if (!st.cover) E(w, "cover（表紙の絵）がありません"); else if (st.cover.svg) svg(`${w} 表紙`, st.cover.svg, true); else file(`${w} 表紙`, st.cover.image, 1.5);
   const blocks = Array.isArray(st.blocks) ? st.blocks : [];
-  const shaped = date >= MAIN_SINCE, least = shaped && !st.main ? 2 : 4;
+  const shaped = date >= MAIN_SINCE, least = 4;
   if (blocks.length < least) E(w, `blocks が少なすぎます（${blocks.length}個）。${least}個以上`);
   if (shaped) ending(st, blocks);
   if (st.note !== undefined && !str(st.note)) E(w, "note は文で書きます（要らなければ消します）");

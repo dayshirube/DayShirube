@@ -25,6 +25,7 @@ import subprocess
 import sys
 import threading
 import uuid
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -44,6 +45,7 @@ LATE_MIN = 30          # 決めた時刻からこの分数を過ぎたら、そ�
 STOP_GRACE = 5   # seconds before a run that ignores the request to stop is ended by force
 RUN_TIMEOUT = 15 * 60  # 1回の上限（秒）
 INBOX_KEEP = 200       # 受信箱に残す回数
+SCHEDULE_PREFIX = "時刻 "
 MODELS = ("sonnet", "opus", "haiku", "fable")
 CHAT_AGENTS = {"claude": "Claude", "codex": "Codex"}
 # 案として出してよい tasks.py のコマンド（承認したときに実行する）。データを壊しにくい、記録と状態の変更だけ
@@ -105,6 +107,27 @@ def _end(proc: subprocess.Popen | None, force: bool = False) -> None:
             proc.kill() if force else proc.terminate()
     except OSError:
         pass
+
+
+def scheduled_sessions(gen: Path) -> frozenset[str]:
+    """Cache only IDs between chat polls. The inbox is replaced atomically."""
+    path = gen / "bots" / "inbox.json"
+    try:
+        stat = path.stat()
+        return _scheduled_sessions(path, stat.st_ino, stat.st_mtime_ns, stat.st_size)
+    except (OSError, ValueError):
+        return frozenset()
+
+
+@lru_cache(maxsize=4)
+def _scheduled_sessions(path: Path, inode: int, modified: int, size: int) -> frozenset[str]:
+    runs = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(runs, list):
+        return frozenset()
+    return frozenset(r["session"] for r in runs
+                     if isinstance(r, dict) and isinstance(r.get("session"), str)
+                     and not r.get("delegated") and not r.get("origin_session")
+                     and str(r.get("trigger", "")).startswith(SCHEDULE_PREFIX))
 
 
 class Bots:
@@ -315,7 +338,7 @@ class Bots:
                     self._save_state(st)
                     if st["count"].get(b["id"], 0) >= b["max_runs_per_day"]:
                         continue
-                    self.start(b["id"], trigger=f"時刻 {s}")
+                    self.start(b["id"], trigger=f"{SCHEDULE_PREFIX}{s}")
                     return [b["id"]]
         return []
 
@@ -388,6 +411,9 @@ class Bots:
                    "at": dt.datetime.now().isoformat(timespec="seconds"), "state": "running", "summary": "", "proposals": []}
             if request:
                 run.update(id=request["bot_run"], delegated=True, origin_session=request["session"], origin_bot=request.get("source_bot"))
+            elif trigger.startswith(SCHEDULE_PREFIX):
+                # The transcript can reach the chat list before Claude returns its result.
+                run["session"] = str(uuid.uuid4())
             runs = self.inbox()
             runs.append(run)
             self._save_inbox(runs)
@@ -396,7 +422,7 @@ class Bots:
                 self._meeting_items[run["id"]] = items
             if request:
                 self.requested.add(bid)
-        t = threading.Thread(target=self._run, args=(b, run["id"], request), daemon=True)
+        t = threading.Thread(target=self._run, args=(b, run["id"], request, run.get("session")), daemon=True)
         t.start()
         if wait:
             t.join()
@@ -421,13 +447,15 @@ class Bots:
             argv += ["--model", b["model"]]
         return argv
 
-    def _run(self, b: dict, rid: str, request: dict | None = None) -> None:
+    def _run(self, b: dict, rid: str, request: dict | None = None, session: str | None = None) -> None:
         result: dict = {}
         try:
             env = dict(agent_env(), BRIDGE_HOME=str(self.ws), DAYSHIRUBE_BOT=b["id"])
             env["PATH"] = str(Path(self.claude).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
             items = self._meeting_items.pop(rid, None)
             argv = self._argv(b, request)
+            if session:
+                argv += ["--session-id", session]
             if items is not None:   # まとめ役: 指示を会議用に差し替える（道具は同じ読むだけ）
                 argv[argv.index("--append-system-prompt") + 1] = bot_meeting.prompt(dt.datetime.now(), b["role"], items)
                 argv[2] = "今朝の bot の結果をまとめてください。"
@@ -462,7 +490,7 @@ class Bots:
                 if n:
                     result["quieted"] = n
             result["cost"] = j.get("total_cost_usd")
-            result["session"] = j.get("session_id")
+            result["session"] = j.get("session_id") or session
             result["state"] = "done"
         except subprocess.TimeoutExpired:
             p.kill()

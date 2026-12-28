@@ -132,17 +132,17 @@ class Trends(unittest.TestCase):
             return dict(id=slot, slot=slot, point="Not A but B", blocks=[dict(type="p", text="x" * size)], **more)
 
         watch = dict(type="callout", kind="ai", watch=True, title="Next", text="Later")
-        good = [story("world", 1500, main=True), *(story(s, 300) for s in ("work", "interest", "detour"))]
+        good = [story("world", 1500, main=True), *(story(s, 1000) for s in ("work", "interest", "detour"))]
         good[0]["blocks"].append(watch)   # shown beside the article, so it may come after the ending
-        shape = ("主役", "point（オチ", "最後は、", "短い記事の本文")
+        shape = ("主役", "point（オチ", "最後は、", "主役以外も1000〜1600字")
         out = check("2026-12-28", good)
         for words in shape[1:] + ("主役（main: true）", "主役の本文"):
             self.assertNotIn(words, out)
-        bad = [story("work", 300), story("world", 1499, main=True), story("interest", 451), story("detour", 300)]
+        bad = [story("work", 1000), story("world", 1499, main=True), story("interest", 999), story("detour", 1601)]
         bad[0].pop("point")
         bad[3]["blocks"].append(dict(type="callout", kind="ai", text="Tip"))
         out = check("2026-12-28", bad)
-        for words in shape + ("主役（main: true）を1件だけ", "主役の本文が短いです（1499字）"):
+        for words in shape + ("主役（main: true）を1件だけ", "主役の本文が短いです（1499字）", "[interest] 本文が短いです（999字）", "[detour] 本文が長いです（1601字）"):
             self.assertIn(words, out)
         out = check("2026-12-27", bad)   # issues made before the change keep their shape
         for words in shape:

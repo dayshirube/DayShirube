@@ -146,6 +146,8 @@ def serve(port: int = 8765) -> None:
 
         def end_headers(self):
             self.send_header("Cache-Control", "no-store")
+            if getattr(self, "_own_screen", False):   # another site must not lay our buttons under its own page
+                self.send_header("X-Frame-Options", "SAMEORIGIN")
             super().end_headers()
 
         def _lost_page(self, code, reason="") -> bool:
@@ -1256,6 +1258,7 @@ def serve(port: int = 8765) -> None:
                 return
             if self._doc_api():
                 return
+            self._own_screen = True
             return super().do_GET()
 
         def do_POST(self):
@@ -1504,6 +1507,8 @@ def serve(port: int = 8765) -> None:
                                 settings.save_profile(DATA, req["profile"])
                                 build_app()
                         elif isinstance(req, dict) and isinstance(req.get("pref"), str):   # 通知と連携の欄（1つずつ）
+                            if req["pref"] in settings.PREFS_THIS_PC and not self._term_ok():
+                                return self._json(403, {"error": "この設定は、この PC の画面で変更してください"})
                             with _BACKUP_LOCK:   # 画面も同じ値を使う（棚卸を始めるボタンの時刻など）ので、画面用データも作り直す
                                 settings.save_pref(DATA, req["pref"], req.get("value"))
                                 build_app()
@@ -2383,6 +2388,8 @@ def serve(port: int = 8765) -> None:
                     return self._json(403, {"error": "forbidden"})
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "approve-always" and not self._term_ok():   # like "remember" on the cards of a chat
+                        return self._json(403, {"error": "「次回も許可」は、この PC の画面から操作してください"})
                     return self._json(200, bots_action(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
