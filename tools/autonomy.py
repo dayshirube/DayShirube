@@ -37,11 +37,23 @@ def read(path):
 
 def generate(agent, payload, prompt, *, max_chars=3000):
     """Use a tool-free subscriber session. Never fall back to a paid API or a different agent."""
-    from secrets_vault import agent_env, redact
+    from secrets_vault import redact
     import chat_suggest
     text = json.dumps(payload, ensure_ascii=False)
     if len(text) > max_chars or redact(text) != text:
         return None
+    login = subscription_cli(agent)
+    if not login:
+        return None
+    exe, env = login
+    if agent == "codex":
+        return chat_suggest._codex(exe, text, prompt, isolated=True)
+    return chat_suggest._claude(exe, text, prompt, env)
+
+
+def subscription_cli(agent):
+    """Check the same subscription-only requirement for preparation and one-shot follow-ups."""
+    from secrets_vault import agent_env
     env = agent_env()
     if agent == "codex":
         import codex_connection
@@ -50,7 +62,7 @@ def generate(agent, payload, prompt, *, max_chars=3000):
         if (not exe or env.get("OPENAI_API_KEY") or env.get("CODEX_API_KEY")
                 or codex_connection.billing(exe, Path.home(), env=env) != "subscription"):
             return None
-        return chat_suggest._codex(exe, text, prompt, isolated=True)
+        return exe, env
     if agent == "claude":
         import claude_billing
         import claude_setup
@@ -60,7 +72,7 @@ def generate(agent, payload, prompt, *, max_chars=3000):
         auth = claude_billing.auth_status(exe, env)
         if claude_billing.from_auth(auth) != "subscription" or auth.get("apiProvider", "firstParty") != "firstParty":
             return None
-        return chat_suggest._claude(exe, text, prompt, env)
+        return exe, env
     return None
 
 

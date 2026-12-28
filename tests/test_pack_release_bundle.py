@@ -158,12 +158,15 @@ class Bundle(unittest.TestCase):
 
     def test_only_known_host_modules_are_reviewable(self):
         host = self.pack("browser", "1.0.0", "kind: feature")
-        for folder in (self.feature, host):
+        documents = self.pack("documents", "1", "kind: feature")
+        for folder in (self.feature, host, documents):
             (folder / "server.py").write_text("raise AssertionError('never run')")
-        r = self.run_check(first=["browser"])["packs"]
+        r = self.run_check(first=["browser", "documents"])["packs"]
         self.assertIn("server.py", " ".join(r["board"]["errors"]))
         self.assertFalse(r["browser"]["errors"])
         self.assertIn("server.py", " ".join(r["browser"]["review"]))
+        self.assertFalse(r["documents"]["errors"])
+        self.assertIn("server.py", " ".join(r["documents"]["review"]))
 
     def test_individual_impact_and_cli(self):
         (self.feature / "notes.txt").write_text("changes")

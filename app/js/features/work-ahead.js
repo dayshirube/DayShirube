@@ -5,7 +5,7 @@
   const scopes = {due:"明日までの約束・期限超過",waiting:"催促の候補",open:"未着手・進行中",done:"直近7日間に更新した完了タスク",discover:"AIに仕事を探してもらう",idea:"新しい仕事の提案",compare:"記録の食い違いから探す"};
   const automatic = kind=>kind==="discover" || kind==="idea";
   const examples = {compare:"決まったことと今の資料を見比べ、まだ登録していない直し漏れを1件まで提案します。",idea:"採用した案と今の好みをもとに、関連する新しい仕事を1件提案します。採用だけでは登録されません。",due:"期限に間に合わせる段取り",waiting:"返答をお願いする文面",open:"優先順と最初の一手",done:"成果報告の下書き",discover:"AIが候補を比べ、今役立つ1件を準備します。適切な仕事がなければ見送ります。"};
-  const statuses = {skipped:"今回は見送り",reviewed:"確認済み",unchanged:"変更なし",scheduled:"準備を予約済み",prepared:"AIの下書き",pending:"判断待ち",changed:"要再確認",
+  const statuses = {needsPlan:"AI付きプランを確認できないため一時停止中",skipped:"今回は見送り",reviewed:"確認済み",unchanged:"変更なし",scheduled:"準備を予約済み",prepared:"AIの下書き",pending:"判断待ち",changed:"要再確認",
     running:"AIが準備中",failed:"準備できませんでした",unavailable:"AIを利用できません",cancelled:"停止済み",empty:"対象なし"};
   const inScope = p => !state.proj.size || state.proj.has(p.id);
   const agentName = name => name==="codex"?"Codex":"Claude Code";

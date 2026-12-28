@@ -10,12 +10,14 @@
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
 import re
 import threading
 from pathlib import Path
 import chat_quota
+import developer_profile
 
 WRITE_LOCK = threading.Lock()
 
@@ -90,6 +92,32 @@ def q(s: str) -> str:
     return json.dumps(s, ensure_ascii=False)   # YAML のダブルクォートの文字列としても読める
 
 
+ME_ICON_SIZE = 128
+
+
+def me_icon(data: Path) -> str:
+    """The person's own picture (data/profile_icon.png) as a data URL, or "". Unlike the developer icon, it never goes into a pack."""
+    try:
+        raw = (data / "profile_icon.png").read_bytes()
+    except OSError:
+        return ""
+    return developer_profile.avatar(developer_profile.PNG + base64.b64encode(raw).decode(), (ME_ICON_SIZE,))
+
+
+def save_me_icon(data: Path, value) -> None:
+    """An empty value removes the picture."""
+    f = data / "profile_icon.png"
+    if not value:
+        f.unlink(missing_ok=True)
+        return
+    icon = developer_profile.avatar(value, (ME_ICON_SIZE,))
+    if not icon:
+        raise ValueError("アイコンの画像を読み込めません")
+    tmp = f.with_suffix(".tmp")
+    tmp.write_bytes(base64.b64decode(icon[len(developer_profile.PNG):]))
+    tmp.replace(f)
+
+
 def profile_overview(profile: dict, me: dict) -> dict:
     wh = profile.get("work_hours") or {}
     meal_times = {
@@ -112,6 +140,9 @@ def profile_overview(profile: dict, me: dict) -> dict:
 
 def save_profile(data: Path, req: dict) -> None:
     """画面のプロフィールの欄を、profile.yaml と people.yaml の該当の行だけに書く。"""
+    if set(req) == {"icon"}:   # the picture is saved on its own, apart from a draft of the other fields
+        save_me_icon(data, req["icon"])
+        return
     name = str(req.get("name") or "").strip()
     ws_, we_ = str(req.get("work_start") or ""), str(req.get("work_end") or "")
     ls_, le_ = str(req.get("lunch_start") or ""), str(req.get("lunch_end") or "")
@@ -178,6 +209,7 @@ PREFS = {
     "skill_seed": (bool, "合うスキルが無かった依頼から、新しいスキルの案を作る"),
 }
 
+PREFS_THIS_PC = {"chat_mode", "outside_guard", "skill_grow_auto_adopt"}   # they can switch a check off: not saved from a device outside
 PREFS_ON = {"plan_draft", "outside_guard", "pack_welcome", "notify_sound", "notify_review"}
 REVIEW_AT = re.compile(r"(?:1[2-9]|2[0-3]):[0-5]\d")   # 棚卸を時刻で知らせるとき（その日のうち。tools/parts/19_plan_notify.py と同じ）
 CHAT_MODES = ("safe", "auto")   # 新しい会話の許可。safe＝データの変更は確認（使い始めはこちら）・auto＝おまかせ

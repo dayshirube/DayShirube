@@ -2,6 +2,7 @@
 (docs/commands/task-sync.md); how the real one stores things is not its business."""
 import copy
 import json
+import secrets
 import threading
 
 from task_sync import LOGS_PER_COMMIT, MARK, PROJECT, Refused
@@ -11,6 +12,8 @@ ABSENT = {"$absent": True}
 
 
 class StandIn:
+    kinds = {"tasks": 1, "settings": 1}
+
     def __init__(self):
         self.users, self.active, self.writes, self.guard = {}, set(), 0, threading.Lock()
 
@@ -19,46 +22,49 @@ class StandIn:
         return json.dumps(self.users, ensure_ascii=False)
 
     def answer(self, user, body):
-        if user not in self.active:
+        units = self.users.get(user, {})
+        kind = body.get("kind") if body["do"] in ("units", "open") else units.get(body.get("unit"), {}).get("kind")
+        if user not in self.active and kind != "settings":
             raise Stopped("no_plan")
         with self.guard:
             return json.loads(json.dumps(getattr(self, body["do"])(self.users.setdefault(user, {}), body)))
 
-    def _found(self, projects, body):
-        if body["project"] not in projects:
+    def _found(self, units, body):
+        if body["unit"] not in units:
             raise Refused("no_project")
-        return projects[body["project"]]
+        return units[body["unit"]]
 
-    def projects(self, projects, _):
-        return {"projects": {k: {f: p[f] for f in ("name", "prefix", "seq")} for k, p in projects.items()}}
+    def units(self, units, body):
+        return {"kinds": self.kinds, "units": {k: {f: u[f] for f in ("kind", "format", "id", "name", "prefix", "seq")} for k, u in units.items()
+                          if body.get("kind") in (None, u["kind"])}}
 
-    def open(self, projects, body):
-        if body["project"] in projects or any(p["prefix"] == body["prefix"] for p in projects.values()):
+    def open(self, units, body):
+        if any(u["kind"] == body["kind"] and (u["id"] == body["id"] or u["prefix"] == body["prefix"]) for u in units.values()):
             raise Refused("already_there")
-        projects[body["project"]] = {"name": body["name"], "prefix": body["prefix"], "number": body["number"], "seq": 0,
-                                     "tasks": {}, "answers": {}}
+        unit = secrets.token_hex(6)
+        units[unit] = {**{f: body[f] for f in ("kind", "format", "id", "name", "prefix", "number")}, "seq": 0, "tasks": {}, "answers": {}}
         self.writes += 1
+        return {"unit": unit}
+
+    def close(self, units, body):
+        units.pop(body["unit"], None)
         return {}
 
-    def close(self, projects, body):
-        projects.pop(body["project"], None)
-        return {}
-
-    def reserve(self, projects, body):
-        found = self._found(projects, body)
+    def reserve(self, units, body):
+        found = self._found(units, body)
         found["number"] += 10
         self.writes += 1
         return {"numbers": list(range(found["number"] - 10, found["number"]))}
 
-    def pull(self, projects, body):
+    def pull(self, units, body):
         """One task to a page, so that every test also goes through several pages."""
-        found, since, after = self._found(projects, body), body["since"], body["after"]
+        found, since, after = self._found(units, body), body["since"], body["after"]
         changed = sorted((t for t in found["tasks"].values() if t["rev"] > after), key=lambda t: t["rev"])
         page = [{**t, "logs": [{"id": e["id"], "v": e["v"]} for e in t["logs"] if e["rev"] > since]} for t in changed[:1]]
         return {"seq": page[0]["rev"] if len(changed) > 1 else found["seq"], "tasks": page, "more": len(changed) > 1}
 
-    def commit(self, projects, body):
-        found, op = self._found(projects, body), body["op"]
+    def commit(self, units, body):
+        found, op = self._found(units, body), body["op"]
         last = found["answers"].get(body["device"])
         if last and last["op"] == op["op"]:
             return last["result"]

@@ -28,6 +28,7 @@
 | `pc_watch.py` | PC の状態の「見張る」。数十秒のあいだ CPU を数秒おきに測り、推移と重かったプロセスを返す |
 | `pc_monitor_wsl.py` | WSL から測る Windows と WSL の負荷（負荷の推移）。監視中だけ PowerShell を1つ開いておき、30秒ごとに値を聞く |
 | `pc_disk.py` | PC の「ディスク」。大きいフォルダを `du` の並列で測り、種類と片付け方の目安を付ける（読むだけ。`/api/pc/disk`） |
+| `pc_disk_history.py` | ドライブごとに直近30日分の空き容量を保持し、空きが50 GB未満になった時に通知の要否を判定する |
 | `pc_disk_windows.py` | WSL から C ドライブの内訳を測る。PowerShell で読むだけの小さなプログラムを動かし、フォルダを `/mnt/c/…` で返す |
 | `pc_linux.py` | WSL の Linux の状態。失敗しているサービス・更新待ち・待ち受け中のポート（読むだけ） |
 | `pc_tidy.py` | ディスクの片付け。残しておく場所・週1回の測定と通知・消す前の点検（`tasks.py disk`。消さない） |
@@ -79,6 +80,9 @@
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
 | `task_sync.py`・`task_sync_file.py`・`task_sync_gate.py` | 選んだ大枠のタスクだけを Cloud の入口で PC 間にそろえる（試作）。1回分の同期・YAML の書き換え・入口とのやり取り。[しくみ](../commands/task-sync.md) |
+| `task_sync_desk.py` | 上の同期を「設定 → アカウント」の画面に見せる形にし、ボタンの操作を受ける（`/api/task-sync`） |
+| `work_job.py` | 仕事を1件 Cloud に任せるときの PC 側（試作）。読める場所の制限、写しへの反映、元の資料の変化の確認、成果の保存。[しくみ](../commands/work-job.md) |
+| `work_job_desk.py` | タスクの画面から任せた仕事。裏での実行・停止、元の資料への反映、元に戻す。[しくみ](../commands/work-job.md) |
 | `hooks/` | Claude Code のフック |
 
 `tools/parts/` の分け方:
@@ -104,6 +108,7 @@
 | `48_look_ahead.py` | 調べ物を先に進める仕事を「設定 → 自動」とタスク・作業フォルダにつなぐ（決まりは `tools/look_ahead.py`） |
 | `52_loose_ends.py` | 途中の話を拾う仕事を「設定 → 自動」・会話の履歴・`/api/loose-ends`・`tasks.py loose-ends` につなぐ（決まりは `tools/loose_ends.py`） |
 | `54_task_sync.py` | 選んだ大枠だけの同期を、serve の裏の処理・新しいタスクの番号・`tasks.py task-sync` につなぐ |
+| `55_work_job.py` | `tasks.py work-job` の受け付けと表示、画面の `/api/work-job` |
 | `28_chat_requests.py`・`app/js/features/chat-requests.js`・`chat-delegate.js`・`chat-delegate-card.js` | チャットと bot の依頼を登録・起動し、両側に状態と結果を表示する。分担した全件の結果がそろったら、依頼元の会話を再開するか bot でまとめる。AI の返事の ```delegate は依頼カードにし、本人が押したときだけ新しいチャットに頼む |
 | `25_habits.py` | 習慣の記録（`profile.yaml` の `habits`。時間割の過ぎた枠から、やった日・時間・連続を出す。`data.js` の `habits`・`tasks.py habits`） |
 | `24_search.py` | 横断検索（チャットの会話・メモ・議事録・日々の計画・資料の本文。`/api/search`・`tasks.py search`。本文は更新日時ごとにメモリに覚える） |

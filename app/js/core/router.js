@@ -106,6 +106,10 @@ function render(animate = true, opts = {}) {
     if (held && !opts.ifChanged) view.dataset.packStale = "1";   // redrawn when the AI is done (js/core/screen-act.js)
     return;
   }
+  if (same && opts.ifChanged && r === "chat" && LAST_VIEW.r === r && chatPatchView(view, html, LAST_VIEW.html)) {
+    LAST_VIEW = { r, html };
+    return;
+  }
   // A pack that put its question beside itself keeps its frame: rebuilding it would lose the reader's place and answers.
   const aside = same && typeof screenChat !== "undefined" && screenChat.held(r);
   const keep = same ? {
@@ -261,10 +265,11 @@ setInterval(() => {
 // The mode chip under the sidebar is the same switch as the pen in the top bar
 document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest("[data-mode-toggle]")) toggleEdit(); });
 // The person using the app, under the sidebar: their icon and name (Settings > General > Profile). Opens the account settings.
+const meIcon = () => (/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(D.me_icon || "") ? D.me_icon : "");
 function footMe() {
-  const own = ME.name, name = own || tr("アカウント");
+  const own = ME.name, name = own || tr("アカウント"), icon = meIcon();
   return `<a class="foot-me" href="#/settings?tab=account" title="${esc(own ? `${own} · ${tr("アカウント")}` : name)}">
-    <span class="foot-avatar" aria-hidden="true">${own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
+    <span class="foot-avatar" aria-hidden="true">${icon ? `<img alt="" src="${esc(icon)}">` : own ? esc(Array.from(own)[0]) : I.users}</span><span class="foot-name">${esc(name)}</span></a>`;
 }
 // A security update stays visible here after its card is closed, and a known vulnerability in a Git working copy.
 // The rest of the version details live in Settings.

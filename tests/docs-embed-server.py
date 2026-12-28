@@ -39,6 +39,7 @@ tasks.refresh_icons = lambda **kwargs: {}
 tasks.plan_notify_loop = lambda: None
 tasks._claude_bin = lambda: None
 tasks.chat_agents = lambda: []
+tasks.settings_overview = lambda: {}   # it needs an AI to show
 (root / 'config.json').write_text(json.dumps({'workspace': str(workspace), 'documents': str(docs)}))
 print('Fixture:', root, flush=True)
 tasks.serve(port)

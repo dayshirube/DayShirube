@@ -107,8 +107,37 @@ function settingsAccount() {
     const guide = a.pairing || a.key_invalid || a.warning || (a.linked && !a.plan) ? "" : `<p class="sub" role="status">${hint}</p>`;
     return back + guide + accountCard(a, true) + accountUsageLink() + support;
   }
-  return accountCard(a) + (!a.linked && !a.pairing ? accountUsageLink() : "") + support;
+  return accountCard(a) + accountCarryPanel(a) + taskSyncPanel(a) + (!a.linked && !a.pairing ? accountUsageLink() : "") + support;
 }
+
+// What fills in the setup of the person's next PC (tools/account_settings.py). TS.there is loaded by the panel below it.
+function accountCarryPanel(a) {
+  const s = a.linked && !a.key_invalid && !a.pairing && TS.there?.settings;
+  if (!s || (!s.can && !s.on)) return "";
+  const elsewhere = s.values && !s.on;
+  return `<section class="panel reveal acct-carry" style="--i:1">
+    <header class="panel-head"><h2 id="acct-carry-title">${tr("ほかの PC に引き継ぐ")}</h2>
+      <label class="ds-switch"><input type="checkbox" role="switch" data-acct-carry ${s.on ? "checked" : ""} ${TS.busy ? "disabled" : ""} aria-labelledby="acct-carry-title"><span class="ds-switch-track" aria-hidden="true"></span></label></header>
+    <p>${tr("次の PC の最初の設定で、名前・働く時間・見た目が入力済みになります。")}</p>
+    <p class="sub">${tr("預けるのは、名前・勤務時間・昼休み・集中したい時間帯・表示言語・着せ替えだけです。運営者が技術的には読める形で預かり、オフにすると消します。")}</p>
+    ${elsewhere ? notice("info", tr("ほかの PC の設定を預かっています。オンにすると、この PC の内容に置き換わります。"), `<button type="button" class="btn sm" data-acct-carry-forget ${TS.busy ? "disabled" : ""}>${tr("預けた設定を消す")}</button>`) : ""}</section>`;
+}
+
+async function accountCarrySet(on) {
+  if (TS.busy) return;
+  Object.assign(TS, { busy: tr("反映しています…"), loading: 0, turn: TS.turn + 1 });   // an answer from before the press must not undo it
+  render(false);
+  try {
+    await api("/api/task-sync", { action: on ? "settings-keep" : "settings-forget" });
+    TS.there.settings = { ...TS.there.settings, on, values: on ? TS.there.settings.values || {} : null };
+    toast(tr(on ? "次の PC に引き継げるようにしました" : "預けた設定を消しました"), "ok");
+  } catch (e) { toast(e.code ? tsWhy(e.code) : e.message, "err"); }
+  TS.busy = "";
+  tsLoad(true);
+  render(false);
+}
+document.addEventListener("change", (event) => { if (event.target.matches?.("[data-acct-carry]")) accountCarrySet(event.target.checked); });
+document.addEventListener("click", (event) => { if (event.target.closest?.("[data-acct-carry-forget]")) accountCarrySet(false); });
 
 function accountUsageLink() {
   return `<a class="btn sm" href="#/settings?tab=usage" data-set-tab="usage">${I.chart}${tr("プランと利用状況")}${I.arrow}</a>`;
@@ -580,4 +609,49 @@ document.addEventListener("click", e => {
   const consent = e.target.closest("[data-acct-consent]");
   if (consent) accountDialog(false, consent.dataset.web);
   if (e.target.closest("[data-acct-devices]")) accountDialog(true, ACCT.data.keys_url);
+});
+
+// Settings > General > Profile: the person's own picture, shown under the sidebar. Kept in the workspace
+// (data/profile_icon.png), apart from the developer icon that packs publish.
+function settingsMeIcon() {
+  const icon = meIcon();
+  return `<label class="acct-dev-pick" data-tip="${esc(tr("アイコン画像を選ぶ|PNG・JPEG・WebP。正方形に切り取ります"))}">
+      ${developerPickAvatar(SETTINGS.data?.profile?.name || ME.name, icon)}
+      <span class="acct-dev-pick-ic">${I.image}</span>
+      <input type="file" data-me-icon-file accept="image/png,image/jpeg,image/webp" aria-label="${esc(tr("アイコン画像"))}">
+    </label>
+    ${iconBtn(I.trash, tr("画像を外す"), `data-me-icon-remove ${icon ? "" : "hidden"}`)}`;
+}
+
+let meIconWrites = Promise.resolve();   // one at a time, so the last choice wins
+
+function saveMeIcon(file) {
+  meIconWrites = meIconWrites.then(async () => {
+    let icon = "";
+    if (file) {
+      try {
+        const image = await createImageBitmap(file);
+        try { icon = developerIcon(image, 128); } finally { image.close(); }
+      } catch { toast(tr("アイコンの画像を読み込めません"), "err"); return; }
+    }
+    try {
+      const result = await api("/api/settings", { profile: { icon } });
+      hydrate(result.data);
+      renderChrome();
+      bridgeEmit("data");
+      toast(tr("保存しました"), "ok");
+    } catch (error) {
+      toast(tr("できませんでした: {0}", { 0: tr(error.message) }), "err");
+    }
+    const box = document.querySelector("[data-me-icon]");   // only this row: the other fields may hold a draft
+    if (box) box.innerHTML = settingsMeIcon();
+  });
+}
+
+document.addEventListener("change", (event) => {
+  const input = event.target.closest?.("[data-me-icon-file]");
+  if (input?.files[0]) saveMeIcon(input.files[0]);
+});
+document.addEventListener("click", (event) => {
+  if (event.target.closest?.("[data-me-icon-remove]")) saveMeIcon(null);
 });

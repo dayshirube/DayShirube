@@ -17,6 +17,7 @@ import urllib.error
 from pathlib import Path
 
 ME_TTL = 60
+WORK_JOBS_TTL = 300
 PLANS_TTL = 600
 # 入口に届かないときも使い方は比較できる。月額と受付の可否は入口からだけ受け取る。
 OFFLINE_PLANS = [
@@ -54,6 +55,22 @@ def _cached(key: str, ident: str, ttl: int, fetch):
 
 def clear() -> None:
     _CACHE.clear()
+
+
+def work_jobs(ws: Path) -> bool:
+    """Whether this account may hand work over (tools/work_job_desk.py). Asked whenever a task opens, so the answer is kept for a while."""
+    import cloud_link
+    conf = cloud_link.load(ws)
+    if not conf:
+        return False
+    ident = hashlib.sha256((cloud_link.norm_url(conf["url"]) + "\0" + conf["token"]).encode()).hexdigest()
+
+    def ask() -> bool:
+        try:
+            return _cached("me", ident, ME_TTL, lambda: cloud_link.me(conf)).get("work_jobs") is True
+        except (OSError, ValueError):   # includes a refused key and no connection
+            return False
+    return _cached("work_jobs", ident, WORK_JOBS_TTL, ask)
 
 
 def _plans(url: str) -> dict:

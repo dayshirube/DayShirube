@@ -3,6 +3,7 @@ import datetime as dt
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -69,6 +70,13 @@ class PeopleEditTest(unittest.TestCase):
     def test_update_one_line_person_and_hostile_text(self):
         people_edit.update_person(self.data, "鈴木さん", {"role": 'a: "b" # c\n- d', "relation": ""})
         self.assertEqual(self.person(2), {"name": "鈴木さん", "role": 'a: "b" # c - d'})
+
+    def test_line_breaks_become_spaces_and_long_blanks_are_quick(self):
+        for text, want in (("a \t\r\n\t b", "a b"), ("a\n\nb", "a  b"), ("\n a\tb \n", "a\tb"), ("a \r b", "a \r b")):
+            self.assertEqual(people_edit.clean_fields({"role": text}), {"role": want})
+        start = time.perf_counter()
+        self.assertEqual(people_edit.clean_fields({"role": "\t" * 40000 + "a"}), {"role": "a"})
+        self.assertLess(time.perf_counter() - start, 1)
 
     def test_add_person_and_refuse_duplicates(self):
         self.assertEqual(people_edit.add_person(self.data, {"name": "高橋さん", "circles": ["private", "bad"], "aliases": ["たか"]}), "高橋さん")

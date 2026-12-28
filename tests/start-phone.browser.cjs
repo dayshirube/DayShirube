@@ -20,9 +20,9 @@ const launch = require("./browser-launch.cjs");
   const shot = async name => {
     if (out) await pc.locator(".start-wizard").screenshot({ animations: "disabled", path: path.join(out, name + ".png") });
   };
-  let linked = false, plan = false, origin, expire = false, reads = 0, fail = false;
+  let linked = false, plan = false, access, origin, expire = false, reads = 0, fail = false;
   try {
-    const account = () => ({ linked, plan: linked ? { cloud: plan } : null, billing: true, billing_url: "https://cloud.example/billing",
+    const account = () => ({ linked, cloud_access: access, plan: linked ? { cloud: plan } : null, billing: true, billing_url: "https://cloud.example/billing",
       plans: [{ id: "free", name: "無料", price: 0 }, { id: "cloud", name: "Cloud", price: 980 }, { id: "set", name: "AI ＋ Cloud", price: 1780 }],
       cloud_url: "https://cloud.example" });
     await context.route("https://cloud.example/**", r => r.fulfill({ body: "fixture" }));
@@ -104,6 +104,14 @@ const launch = require("./browser-launch.cjs");
     fail = false;
     await phone("retry");
     await stage("ready");
+    // An invitation gives Cloud without a plan: nothing to subscribe to. Neither of them: the wish again.
+    for (const [has, may, want] of [[false, true, "ready"], [false, false, "wish"], [true, undefined, "ready"]]) {
+      plan = has;
+      access = may;
+      await phone("later");   // not a reload: that would drop the plan offered at the end
+      await pc.click(".start-review [data-start-go=phone]");
+      await stage(want);
+    }
     await pc.setViewportSize({ width: 390, height: 844 });
     await pc.emulateMedia({ colorScheme: "dark" });
     await phone("connect");

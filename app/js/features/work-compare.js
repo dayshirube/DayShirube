@@ -52,6 +52,7 @@
       <div>${tr(rule.workdays?"営業日のみ":"毎日")} · ${esc(rule.at)}</div>
       <p>${tr("指定時刻以降に1日1回まで。目標、選んだ記録の本文、この大枠のタスク{count}件の題名と状態をAIに渡します。記録が変わったあとは、変わった本文を渡します。",{count:p.tasks})}</p>
       <p>${tr("定額プランの利用枠を1日に最大2回分使います。資料の書き換え・タスクの登録・送信はしません。")}</p>
+      ${p.comparisons>1?`<p class="discovery-note">${tr("これで{count}件の大枠を順に見回ります。選んだAIの利用枠を大枠ごとに使います。",{count:p.comparisons})}</p>`:""}
       <section class="ahead-sources"><strong>${tr("AIに渡す記録")}</strong>
         ${p.documents.map(d=>`<details><summary>${esc(recordName(d.path))}</summary><div class="ahead-draft">${esc(d.text)}</div></details>`).join("")}</section>`,
       ui.button("back","条件を変える")+ui.button("allow","先回りを許可",true),
@@ -68,15 +69,26 @@
   function open(ui,d) {
     const c=d.compare, actions={dismiss:()=>ui.request({action:"dismiss",id:d.id})};
     for(const vote of ["handled","unneeded","wrong"])actions[vote]=()=>ui.request({action:"compare_vote",id:d.id,vote});
+    const basis=[c.settled,c.stale].map(s=>recordName(s.path)+"「"+s.quote+"」").join(" ／ ");
+    const note="[画面] "+tr("記録の食い違いから追加")+": "+basis;
     actions.register=()=>ui.request({action:"read"},async data=>{
       const fresh=data.results.find(x=>x.id===d.id);
       if(!fresh)return ui.list();
       if(!fresh.valid)return open(ui,fresh);
       ui.close();
-      const basis=[c.settled,c.stale].map(s=>recordName(s.path)+"「"+s.quote+"」").join(" ／ ");
-      const id=await addTask({project:d.rule.project.id,title:c.title,note:"[画面] "+tr("記録の食い違いから追加")+": "+basis});
+      const id=await addTask({project:d.rule.project.id,title:c.title,note});
       if(id)ui.settle(d.id);
     });
+    // Correcting is offered only when what was settled is clear and the record is text in the documents folder.
+    const canCorrect=d.valid && !c.task && c.verdict==="new" && c.stale.path!==LEDGER && /\.(md|markdown|txt)$/i.test(c.stale.path);
+    const quoted=s=>(s.path===LEDGER?"data/decisions.yaml":"data/docs/"+s.path)+"「"+s.quote.slice(0,500)+"」";
+    actions.delegate=()=>{
+      ui.close();
+      workJob.handOver({task:"",project:d.rule.project.id,title:c.title,
+        note,
+        goal:tr("{0}\n決まっていること: {1}\n直す記録: {2}\n同じ内容がほかの場所にもあれば、そこも直してください。",{0:c.title,1:quoted(c.settled),2:quoted(c.stale)}),
+        done:()=>ui.settle(d.id)});
+    };
     const task=c.task && BY_ID[c.task.id];
     if(task)actions.openTask=()=>{ui.close();openTask(c.task.id);};
     ui.show(ui.label(d.rule),`${d.added?`<p class="ahead-warning">${tr("同じ題名のタスクがあります。")}</p>`:
@@ -90,6 +102,13 @@
       ${d.valid?`<div class="ahead-votes">${["handled","unneeded","wrong"].map(v=>ui.button(v,votes[v])).join(" ")}</div>
         <small>${tr("選ぶと、記録の内容が変わるまで同じ食い違いを出しません。資料とタスクは変わりません。")}</small>`:""}`,
       ui.button("list","一覧")+(d.valid?ui.button("register","タスクを追加",true):ui.button("dismiss","案を破棄")),actions);
+    if(!canCorrect)return;
+    const register=ui.form.querySelector('[data-ahead="register"]');
+    workJob.available().then(ready=>{
+      if(!ready || !register.isConnected)return;
+      register.classList.remove("primary");
+      register.insertAdjacentHTML("afterend",ui.button("delegate","秘書に直してもらう",true));
+    }).catch(()=>{});
   }
 
   /* What was already settled, by the person or by the assistant. Every row can be taken back. */

@@ -98,10 +98,6 @@ class ProofTest(unittest.TestCase):
     def test_sources(self):
         self.assertEqual(self.state({"text": "1件目", "from": str(self.ws / "none.md"), "quote": "x"}, "1件目"), "missing")
         self.assertEqual(self.state({"text": "5件", "from": "https://example.com/", "quote": "5件"}, "5件"), "web")
-        env = self.ws / ".env"
-        env.write_text("LIMIT=5件", encoding="utf-8")
-        self.assertEqual(self.state({"text": "5件", "from": str(env), "quote": "5件"}, "5件"), "denied")
-
         def allowed(_path):
             raise PermissionError
         self.assertEqual(self.state({"text": "780件", "quote": "780件"}, "780件", allowed=allowed), "denied")

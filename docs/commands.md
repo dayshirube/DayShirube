@@ -25,6 +25,7 @@
 - [スマホ接続とDayShirube Cloud](commands/mobile.md)
 - [PC間の同期](commands/sync.md)
 - [選んだ大枠だけのPC間の同期（試作）](commands/task-sync.md)
+- [仕事を1件 Cloud に任せる（試作）](commands/work-job.md)
 - [会計帳簿の取込と復旧](commands/recovery.md)
 
 ## 見出しから探す
@@ -96,5 +97,7 @@
 ### [PC 間の同期（2台以上で使う）](commands/sync.md#pc-間の同期2台以上で使う)
 
 ### [選んだ大枠だけを PC 間でそろえる（試作）](commands/task-sync.md#選んだ大枠だけを-pc-間でそろえる試作)
+
+### [仕事を1件 Cloud に任せる（試作）](commands/work-job.md#仕事を1件-cloud-に任せる試作)
 
 ### [会計帳簿の取込と中断復旧](commands/recovery.md#会計帳簿の取込と中断復旧)

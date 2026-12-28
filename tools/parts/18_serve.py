@@ -146,6 +146,8 @@ def serve(port: int = 8765) -> None:
 
         def end_headers(self):
             self.send_header("Cache-Control", "no-store")
+            if getattr(self, "_own_screen", False):   # another site must not lay our buttons under its own page
+                self.send_header("X-Frame-Options", "SAMEORIGIN")
             super().end_headers()
 
         def _lost_page(self, code, reason="") -> bool:
@@ -316,7 +318,7 @@ def serve(port: int = 8765) -> None:
                 except (BrokenPipeError, ConnectionResetError):
                     pass
                 return True
-            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/loose-ends", "/api/network", "/api/spare", "/api/work", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
+            if u.path not in ("/api/settings", "/api/remote", "/api/mobile-connection", "/api/account", "/api/codex/folder", "/api/health", "/api/docs", "/api/docs/search", "/api/search", "/api/md", "/api/raw", "/api/chat-image", "/api/chat-watch", "/api/pdf", "/api/office", "/api/launcher", "/api/launcher/apps", "/api/versions", "/api/memos", "/api/memo", "/api/minutes", "/api/person", "/api/claude", "/api/toolbox", "/api/agent-setup", "/api/cli-updates", "/api/start", "/api/apps", "/api/pc", "/api/ics", "/api/google-calendar", "/api/google-calendar/links", "/api/deps", "/api/overdue", "/api/review-quick", "/api/chat", "/api/chat/stream", "/api/chat-waiting", "/api/notify-history", "/api/notify", "/api/bots", "/api/routines", "/api/loose-ends", "/api/network", "/api/spare", "/api/work", "/api/work-job", "/api/task-sync", "/api/slack", "/api/code", "/api/secrets", "/api/recordings", "/api/skills", "/api/skill-grow", "/api/activity", "/api/pack-catalog", "/api/pack-release-card", "/api/licenses", "/api/terminal", "/api/web", "/api/web-library") and not pack_hook("get", u.path):   # パックの GET（/api/learning など）も通す
                 return False
             if not self._local_ok():
                 self._json(403, {"error": "forbidden"})
@@ -344,7 +346,7 @@ def serve(port: int = 8765) -> None:
                     if not q.get("frame"):
                         self._json(200, chat_watch_frames(jid))
                         return True
-                    body = chat_watch.frame_image(GEN, jid, q["frame"][0])
+                    body = chat_watch.frame_image(GEN, (CHAT_JOBS.get(jid) or {}).get("watch") or jid, q["frame"][0])
                     self.send_response(200)
                     self.send_header("Content-Type", "image/jpeg")
                     self.send_header("Content-Length", str(len(body)))
@@ -622,11 +624,13 @@ def serve(port: int = 8765) -> None:
                                          else chat_cache.codex_cache(home, seg["native"]) if home else None})
                     elif q.get("session"):
                         self._json(200, {"history": chat_history(q["session"][0], (q.get("through") or [None])[0])})
+                    elif q.get("apps"):   # background commands that outlive their reply (tools/chat_held.py)
+                        self._json(200, {"apps": chat_apps(), "running": [run["session"] for run in chat_running()]})
                     elif q.get("limits") == ["codex"]:
                         self._json(200, {"limits": codex_usage_limits((q.get("agent") or ["codex"])[0])})
                     else:
                         claude_rows, reading = claude_sessions_ready()
-                        self._json(200, {"sessions": chat_all_sessions(claude_rows), "reading": reading, "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(), "ask_mode": chat_ask_mode(),
+                        self._json(200, {"sessions": chat_all_sessions(claude_rows), "reading": reading, "limits": _json_load(CLAUDE_LIMITS, None), "running": chat_running(), "apps": chat_apps(), "cli": bool(_claude_bin()), "agents": chat_agents(), "default_mode": chat_default_mode(), "ask_mode": chat_ask_mode(),
                                          "development_project": _chat_development_project() if self._term_ok() else None})
                 elif u.path == "/api/minutes":
                     self._json(200, list_minutes())
@@ -703,7 +707,17 @@ def serve(port: int = 8765) -> None:
                     now = time.time()
                     # The board (?links=1) wants the task of each conversation; the panel wants the change history.
                     more = {"links": work_now.links(GEN, DATA, now)} if q.get("links") == ["1"] else {"operations": operations_store().recent()}
-                    self._json(200, {**work_now.snapshot(GEN, now, manager=_BOTS, queue=_SPARE), **more})
+                    self._json(200, {**work_now.snapshot(GEN, now, manager=_BOTS, queue=_SPARE, jobs=work_job_running()), **more})
+                elif u.path == "/api/work-job":   # work handed over from a task (tools/work_job_desk.py)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        self._json(200, work_job_status((q.get("task") or [""])[0]))
+                elif u.path == "/api/task-sync":   # projects shared between the person's PCs (tools/task_sync_desk.py)
+                    if not self._term_ok():
+                        self._json(403, {"error": "forbidden"})
+                    else:
+                        self._json(200, task_sync_status(q.get("there") == ["1"]))
                 elif u.path == "/api/slack":   # 設定の「連携」の Slack の状態
                     self._json(200, slack_api())
                 elif u.path == "/api/secrets":   # 秘密の保管庫の一覧（値は返さない）と、生の秘密の見分け方（貼り付けの検出用）
@@ -1246,6 +1260,7 @@ def serve(port: int = 8765) -> None:
                 return
             if self._doc_api():
                 return
+            self._own_screen = True
             return super().do_GET()
 
         def do_POST(self):
@@ -1494,6 +1509,8 @@ def serve(port: int = 8765) -> None:
                                 settings.save_profile(DATA, req["profile"])
                                 build_app()
                         elif isinstance(req, dict) and isinstance(req.get("pref"), str):   # 通知と連携の欄（1つずつ）
+                            if req["pref"] in settings.PREFS_THIS_PC and not self._term_ok():
+                                return self._json(403, {"error": "この設定は、この PC の画面で変更してください"})
                             with _BACKUP_LOCK:   # 画面も同じ値を使う（棚卸を始めるボタンの時刻など）ので、画面用データも作り直す
                                 settings.save_pref(DATA, req["pref"], req.get("value"))
                                 build_app()
@@ -1733,6 +1750,10 @@ def serve(port: int = 8765) -> None:
                         return self._json(200, {"limits": limits_refresh(str(req.get("agent") or "claude"))})
                     if req.get("action") == "stop":
                         chat_stop(str(req.get("job") or ""))
+                        return self._json(200, {"ok": True})
+                    if req.get("action") == "stop-app":   # one background command; its conversation goes on
+                        import chat_held
+                        chat_held.stop_app(str(req.get("session") or ""), str(req.get("id") or ""))
                         return self._json(200, {"ok": True})
                     if req.get("action") == "codex-resume-command":
                         if sys.platform not in ("darwin", "win32") or not self._term_ok():
@@ -2373,6 +2394,8 @@ def serve(port: int = 8765) -> None:
                     return self._json(403, {"error": "forbidden"})
                 try:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    if req.get("action") == "approve-always" and not self._term_ok():   # like "remember" on the cards of a chat
+                        return self._json(403, {"error": "「次回も許可」は、この PC の画面から操作してください"})
                     return self._json(200, bots_action(req))
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
@@ -2593,6 +2616,30 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, {"launcher": result})
                 except Exception as ex:
                     return self._json(400, {"error": str(ex)})
+            if self.path == "/api/work-job":   # hand over, stop, use the result (tools/work_job_desk.py); never pressed by an AI
+                if not self._term_ok() or self.headers.get("X-Screen-AI"):
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                    res = work_job_act(req)
+                    if req.get("action") in ("apply", "take_back"):   # documents and the log of the task changed
+                        refresh_outputs()
+                        with _BACKUP_LOCK:
+                            backup("Work handed over: " + req["action"])
+                        res["data"] = app_payload()
+                    return self._json(200, res)
+                except (ValueError, RuntimeError) as ex:
+                    return self._json(400, {"error": str(ex)})
+                except OSError:
+                    return self._json(400, {"error": "ファイルを読み書きできませんでした。もう一度試してください。"})
+            if self.path == "/api/task-sync":   # share, receive, choose, stop: sends tasks to the cloud, so only the person's own press
+                if not self._term_ok() or self.headers.get("X-Screen-AI"):
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    res = task_sync_act(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}"))
+                    return self._json(400 if "error" in res else 200, res)
+                except (ValueError, OSError):
+                    return self._json(400, {"error": "ファイルを読み書きできませんでした。もう一度試してください。"})
             if self.path in ("/api/meeting-prep", "/api/work-ahead"):
                 if not self._term_ok() or self.headers.get("X-Screen-AI"):
                     return self._json(403, {"error": "forbidden"})
@@ -2727,7 +2774,7 @@ def serve(port: int = 8765) -> None:
         return (any(not job["done"] or job.get("saving") or job.get("naming") or job.get("bot_request") or job.get("bot_continuation") or job.get("request_batch")
                     or (job.get("proc") is not None and job["proc"].poll() is None)
                     for job in CHAT_JOBS.copy().values())
-                or skill_grow.running(ROOT) or spare_running() or bot_requests_in_progress())
+                or skill_grow.running(ROOT) or spare_running() or bot_requests_in_progress() or bool(work_job_running()))
 
     def stop_busy() -> None:
         with _CHAT_LOCK:
@@ -2738,6 +2785,8 @@ def serve(port: int = 8765) -> None:
                         chat_stop(jid)
                     except ProcessLookupError:
                         pass
+        import chat_held
+        chat_held.end_waiting()
         if bot_requests_in_progress():
             bots_obj().stop_requested()
 
@@ -2779,6 +2828,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=slack_listen, daemon=True).start()   # Slack の bot（つないだときだけ。tools/slack_link.py）
         refresh_outputs()
         backup("自動バックアップ: serve 起動時")
+        threading.Thread(target=task_sync_loop, daemon=True).start()   # tasks shared through Cloud (parts/54_task_sync.py)
         threading.Thread(target=pcsync_loop, daemon=True).start()   # PC 間の同期（リモートがあるときだけ。起動してすぐ取り込み、あとは数分おき。parts/26_pcsync.py）
         import remote
         threading.Thread(target=remote.run_in_serve, args=(ROOT, port), daemon=True).start()   # スマホの入口と Azure Relay（preferences.remote のときだけ。tools/remote.py）

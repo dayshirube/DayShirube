@@ -71,11 +71,13 @@ AI can check whether a document you hand out still shows an old date or price. I
 
 ![Choosing the records to compare](images/work-compare-pick.png)
 
-**Preview tasks** shows the text AI will receive. After you choose **Allow AI prep**, it checks once a day after the chosen time and uses at most two subscription requests. When nothing disagrees, it waits until a record changes.
+**Preview tasks** shows the text AI will receive. After you choose **Allow AI prep**, each project runs once a day after the chosen time and uses up to two requests from the selected AI subscription. When nothing disagrees, it waits until a record changes.
 
 ![A decision next to the record that says otherwise](images/work-compare.png)
 
-At most one finding appears on Today. Compare both quotes and choose **Add task** if a correction is needed. DayShirube does not edit the document. **Already handled**, **Not needed this time** and **This is wrong** hide the mismatch until the text changes. Take a choice back under **Reviewed mismatches** in the list.
+In the development version with a supported AI plan, choose **Add** again and approve a different project. You can set up one comparison per project and stop each separately. While the plan cannot be verified, only the oldest remaining comparison runs.
+
+Today shows one finding. Open **AI drafts** for the others. Compare both quotes and choose **Add task** if a correction is needed. DayShirube does not edit the document. **Already handled**, **Not needed this time** and **This is wrong** hide the mismatch until the text changes. Take a choice back under **Reviewed mismatches** in the list.
 
 ### Get new task suggestions based on your preferences
 
@@ -111,6 +113,22 @@ Both update the same data.
 Press **Start setup** and answer the questions in order. You can stop at any time and continue later from the chat or from Today.
 
 ![The first screen, with the Start setup button](images/start-intro.png)
+
+If you already have an account, for example on a second PC, press **I have an account**.
+
+1. A browser opens. Sign in with your usual account.
+2. When it shows the same number as the screen, press **この PC をつなぐ** (Connect this PC). This page is in Japanese.
+3. Under **How will you use this PC?**, choose one.
+   - **Bring my usual settings**: your name, look and work hours are filled in. Anything you change stays on this PC.
+   - **Keep this PC separate**: for work, for example. Only the account and plan are the same, and the rest starts empty.
+4. Press **Continue** to go on to the same settings as below.
+
+![Choose to bring your usual settings or keep this PC separate](images/start-use.png)
+
+To bring your settings, first turn on **Bring to my other PCs** under Settings → Account on your usual PC. Recurring meetings and AI sign-ins are not brought over.
+Tasks from your other PCs appear in the project step. Tick the ones you want and press **Save and continue**.
+
+The settings are as follows.
 
 1. **Choose the look and language**
    - There are 10 languages. Chat replies and voice input use the same one. Tasks and notes you write are not translated.

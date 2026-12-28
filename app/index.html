@@ -37,6 +37,7 @@
   <link rel="stylesheet" href="start-account.css">
   <link rel="stylesheet" href="board-ai.css"><!-- AI conversations on the board cards (board-ai.js) -->
   <link rel="stylesheet" href="work-panel.css"><!-- what is running, from the right edge (work-panel.js) -->
+  <link rel="stylesheet" href="work-job.css"><!-- work handed over from a task (work-job.js) -->
   <link rel="stylesheet" href="approval-card.css"><!-- what an approval card says (command-words.js) -->
   <link rel="stylesheet" href="approval-tray.css"><!-- approvals answered from any screen (approval-tray.js) -->
   <link rel="stylesheet" href="remote-approve.css"><!-- phone registration by approval (remote-approve.js) -->
@@ -52,6 +53,7 @@
   <link rel="stylesheet" href="chat-dictation.css">
   <link rel="stylesheet" href="chat-image-editor.css">
   <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="task-sync.css"><!-- projects kept the same on the person's PCs (task-sync.js) -->
   <link rel="stylesheet" href="settings-network.css"><!-- 設定 → 通信（settings-network.js） -->
   <link rel="stylesheet" href="settings-auto.css"><!-- 設定 → 自動（settings-auto.js） -->
   <link rel="stylesheet" href="ai-settings.css"><!-- 設定 → AI のつながりと接続の引き出し（settings-ai.js・agent-setup.js） -->
@@ -219,6 +221,8 @@
   <script defer src="js/locales/look-ahead.js"></script>
   <script defer src="js/locales/loose-ends.js"></script>
   <script defer src="js/locales/work-panel.js"></script>
+  <script defer src="js/locales/work-job.js"></script>
+  <script defer src="js/locales/task-sync.js"></script>
   <script defer src="js/locales/guide-scenes.js"></script>
   <script defer src="js/locales/act-show.js"></script>
   <script defer src="js/locales/dev-parts.js"></script>
@@ -380,7 +384,9 @@
   <script defer src="js/features/chat-handoff.js"></script>
   <script defer src="js/features/chat-steps.js"></script>
   <script defer src="js/features/chat-status.js"></script>
+  <script defer src="js/features/chat-apps.js"></script>
   <script defer src="js/locales/chat-watch.js"></script>
+  <script defer src="js/locales/chat-apps.js"></script>
   <script defer src="js/locales/board.js"></script>
   <script defer src="js/features/chat-watch.js"></script><!-- the "AI's screen" tab (tools/chat_watch.py) -->
   <script defer src="js/features/chat-cache.js"></script>
@@ -447,6 +453,8 @@
   <script defer src="js/features/remote-approve.js"></script>
   <script defer src="js/features/settings-usage.js"></script>
   <script defer src="js/features/settings-account.js"></script>
+  <script defer src="js/features/task-sync.js"></script>
+  <script defer src="js/features/portable-sync.js"></script>
   <script defer src="js/features/settings-support.js"></script>
   <script defer src="js/features/settings-about.js"></script>
   <script defer src="js/features/settings-developer.js"></script>
@@ -497,6 +505,7 @@
   <script defer src="js/features/look.js"></script>
   <script defer src="js/features/look-editor.js"></script>
   <script defer src="js/features/edge-bars.js"></script>
+  <script defer src="js/features/work-job.js"></script>
   <script defer src="js/features/work-panel.js"></script>
   <script defer src="js/features/board-ai.js"></script>
   <script defer src="js/features/task-age.js"></script>

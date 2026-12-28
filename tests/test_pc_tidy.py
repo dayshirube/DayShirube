@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import pc_disk
+import pc_disk_history
 import pc_tidy
 
 GB = 1024 * 1024
@@ -61,6 +62,48 @@ class TestPcTidy(unittest.TestCase):
                 with patch.object(self.disk, "scan"):
                     self.disk.tick()
                 self.assertEqual([e["reason"] for e in self.told], [reason] if reason else [])
+
+    def test_hourly_check_without_rescan_or_repeated_alerts(self):
+        self.save(days=1)
+        with patch.object(self.disk, "scan") as scan, patch.object(self.disk, "usage") as usage:
+            for free in (50, 49, 45, 51, 49, 55, 49):
+                usage.return_value = {"total": 400 * GB, "free": free * GB, "used": (400 - free) * GB}
+                self.disk.tick()
+            scan.assert_not_called()
+            self.assertEqual([e["free"] for e in self.told], [49 * GB, 49 * GB])
+            self.assertEqual(self.disk.view()["capacity"]["free"], 49 * GB)
+            self.disk.choices.set_auto(False)
+            usage.reset_mock()
+            self.disk.tick()
+            usage.assert_not_called()
+
+    def test_history_retention_and_drive_isolation(self):
+        self.save(days=1)
+        start = 1700000000
+        last = pc_disk_history.DAYS * 24 + 1
+        for hour in (0, 1, 2, 2, last):
+            with patch("pc_disk_history.time.time", return_value=start + hour * 3600):
+                self.disk.history.record({"free": 70 * GB})
+        self.assertEqual(self.disk.history.load(start + last * 3600)["samples"],
+                         [[start + 7200, 70 * GB], [start + last * 3600, 70 * GB]])
+        other = pc_disk.WindowsDisk(self.base / "gen", self.base / "ws")
+        self.assertEqual(other.history.load(start + last * 3600)["samples"], [])
+
+    def test_groups_use_only_the_survey(self):
+        h = str(self.home)
+        self.save(nodes={h: 100 * GB, f"{h}/Movies": 3 * GB,
+                         f"{h}/work/packs/sample/films": GB, f"{h}/work/.bridge/engine/models": 10 * GB,
+                         "/private/tmp": GB, "/private/tmp/test": GB})
+        groups = self.disk.view()["groups"]
+        self.assertEqual({k: sum(x["kb"] for x in v) for k, v in groups.items()},
+                         {"video": 4 * GB, "models": 10 * GB, "temp": GB})
+
+    def test_model_cache_is_not_a_cleanup_candidate(self):
+        h = str(self.home)
+        self.save(nodes={h: 10 * GB, f"{h}/.cache": 9 * GB, f"{h}/.cache/huggingface/hub": 8 * GB})
+        view = self.disk.view()
+        self.assertEqual(view["hot"][0]["care"], "check")
+        self.assertEqual(view["remake"], [])
 
     def test_a_kept_place_returns_after_growing(self):
         vms = str(self.home / "vms")

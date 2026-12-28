@@ -13,6 +13,7 @@ function sessionReviewDesk(desk, patch, agentName) {
   let queue = { count: 0, head: null, next: null, reports: 0, old: 0 }, olderIds = null;
   let older = null, reviewingOlder = false, revision = 0, busy = false, error = "";
   let savedFormat = null;
+  const brief = sessionBrief(desk, agentName, patch);
   const root = "[data-sq-card]";
   const head = () => older || queue.head;
   const olderRows = () => [...CH.unread].filter(id => olderIds === null || olderIds.has(id))
@@ -25,7 +26,7 @@ function sessionReviewDesk(desk, patch, agentName) {
     return `<section class="sd-queue" aria-labelledby="sq-label"><header class="sq-bar">
       <div class="sq-heading"><h2 id="sq-label" tabindex="-1">${tr("判断待ち")}</h2><span data-sq-count role="status"></span></div>
       <div class="sq-controls"><div data-sq-bulk></div>${actions}</div>
-    </header><div data-sq-blocked></div><div data-sq-card></div><div data-sq-next></div></section>`;
+    </header><div data-sq-blocked></div><div data-sb></div><div data-sq-card></div><div data-sq-next></div></section>`;
   }
 
   function receive(value) {
@@ -35,6 +36,7 @@ function sessionReviewDesk(desk, patch, agentName) {
   }
 
   function query(params) {
+    params.set("brief", "1");
     params.set("review", queue.head?.job || "first");
     for (const id of [...CH.unread].slice(0, 100)) params.append("unread", id);
     return revision;
@@ -42,6 +44,7 @@ function sessionReviewDesk(desk, patch, agentName) {
 
   function sync(data, at) {
     if (at !== revision || busy) return;
+    brief.receive(data.brief);
     if (data.review) receive(data.review);
     olderIds = data.review ? new Set(data.older_unread || []) : null;
   }
@@ -124,7 +127,9 @@ function sessionReviewDesk(desk, patch, agentName) {
       <ul>${work.files.map(file).join("")}${more > 0 ? `<li class="sq-more">${esc(tr("ほか{count}件", { count: more }))}</li>` : ""}</ul></details>` : "";
     const tests = work.tests?.length ? `<ul class="sq-tests">${work.tests.map(t => `<li class="${t.ok ? "ok" : "ng"}"><b>${esc(tr(t.ok ? "テスト成功" : "テスト失敗"))}</b><code>${esc(t.cmd)}</code></li>`).join("")}</ul>` : "";
     const commit = work.commit ? `<div>${esc(tr("コミットしました（{0}）", { 0: work.commit }))}</div>` : "";
-    return `<div class="sq-work">${files}${tests}${commit}</div>`;
+    const origin = work.origin ? `<details data-sq-expand="origin"><summary>${tr("追加の依頼の前の報告")}</summary>
+      <div class="sq-request">${esc(work.origin.request)}</div>${markdown(work.origin.result, cwd)}</details>` : "";
+    return `<div class="sq-work">${origin}${files}${tests}${commit}</div>`;
   }
 
   function requestHtml(request) {
@@ -140,7 +145,9 @@ function sessionReviewDesk(desk, patch, agentName) {
     const at = item.arrived && new Date(item.arrived);
     const when = at && Number.isFinite(+at) ? at.toLocaleString(DSUI.locale(), { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
     const info = [folder, item.agent && agentName(item.agent), when && tr("{time} 到着", { time: when })].filter(Boolean);
-    const kind = SESSION_KINDS[item.kind] ? `<span class="sq-kind sq-${esc(item.kind)}">${tr(SESSION_KINDS[item.kind])}</span>` : "";
+    const summary = brief.find(item.job);
+    const state = summary?.state;
+    const kind = SESSION_KINDS[item.kind] ? `<span class="sq-kind sq-${esc(item.kind)}">${tr(state === "failed" ? "失敗" : state === "optional" ? "任意の提案" : SESSION_KINDS[item.kind])}</span>` : "";
     // 下の操作はアイコンだけ。名前はマウスを乗せると出し、読み上げにも付ける。
     const open = sid ? sessionIconBtn(`data-sd-open="${esc(sid)}" data-sq-talk`, "この件で話す", "この会話を小窓で開きます", I.chat) : "";
     const close = sid ? sessionIconBtn(`data-sq-act="close" data-job="${id}"`, "この会話は終わり", SESSION_END_TIP, I.archive) : "";
@@ -149,7 +156,7 @@ function sessionReviewDesk(desk, patch, agentName) {
     const result = format(item);
     const purpose = item.purpose && !item.request?.startsWith(item.purpose.replace(/…$/, ""));
     const canReply = item.can_reply && !desk.runs.some(r => r.id === sid) && !desk.sessions.get(sid)?.running;
-    const failed = item.outcome === "failed" || item.kind === "failed";
+    const failed = item.outcome === "failed" || item.kind === "failed" || state === "failed";
     const ask = result.ask && canReply;
     const question = result.ask ? `<div class="sq-question"><b>${tr("AIからの質問")}</b><div>${markdown(result.ask, item.cwd)}</div>
       ${result.opts.length ? `<div class="sq-options">${result.opts.map(o => canReply
@@ -171,6 +178,7 @@ function sessionReviewDesk(desk, patch, agentName) {
 </div>` : "";
     // このカードで本人がすること。いちばん上に1行で出し、その操作だけを文字付きのボタンにする。
     const todo = failed ? "失敗しました。会話を開いて、やり直すか相談してください。"
+      : state === "optional" && ask ? "任意の提案"
       : ask ? (result.opts.length ? "AIが判断を待っています。選んで返してください。" : "AIが返事を待っています。返事を書いて返してください。")
       : result.ask ? "この会話でAIが作業中です。終わると新しい返事がここに出ます。"
       : quick.length ? "結果を読んで、次の一手を選んでください。" : "結果を読んで、問題なければ確認して次へ進んでください。";
@@ -180,10 +188,13 @@ function sessionReviewDesk(desk, patch, agentName) {
     const earlier = item.earlier ? `<span class="sq-earlier">${esc(tr("同じ会話の以前の返事 {count}件はまとめました", { count: item.earlier }))}</span>` : "";
     return `<div class="sq-meta">${kind}${info.map(esc).join(" · ")}${earlier}</div><h3 data-sq-title tabindex="-1">${esc(title)}</h3>
       <p class="sq-todo${failed ? " ng" : ask ? " ask" : ""}">${esc(tr(todo))}</p>
+      ${brief.warningHtml(summary?.conflict)}${summary ? sessionFollow.controls(summary, null) : ""}
       <div class="sq-context"><section>${purpose ? `<h4>${tr("最初の依頼")}</h4><div class="sq-purpose">${esc(item.purpose)}</div>` : ""}
-      <h4>${tr(purpose ? "今回頼んだこと" : "頼んだこと")}</h4><div class="sq-request">${requestHtml(item.request)}</div></section>
+      ${item.work?.follow_reason ? `<h4>${tr("秘書が選んだ理由")}</h4><div class="sq-purpose">${esc(item.work.follow_reason)}</div>` : ""}
+      <h4>${tr(item.work?.follow_reason ? "秘書からの依頼" : purpose ? "今回頼んだこと" : "頼んだこと")}</h4><div class="sq-request">${requestHtml(item.request)}</div></section>
       <section><h4>${tr(item.outcome === "failed" ? "実行時のエラー" : item.outcome === "interrupted" ? "停止した作業" : "届いた結果")}</h4>
-      <div class="sq-body">${result.html}</div>${workHtml(item.work, item.cwd)}${question}${quickHtml}${reply}</section></div>
+      <div class="sq-body">${result.html}</div>${workHtml(item.work, item.cwd)}${question}${quickHtml}
+      ${canReply ? sessionFollow.suggestion(item, summary, result) : ""}${reply}</section></div>
       <div class="sq-actions">${failed ? talk + seen : seen + open}
       <span data-sq-later></span>${close}</div>`;
   }
@@ -217,6 +228,7 @@ function sessionReviewDesk(desk, patch, agentName) {
     const host = $(root);
     if (!host) return;
     patch("[data-sq-blocked]", blocked());
+    brief.paint();
     const oldCount = (queue.old || 0) + olderBeforeToday().length;
     patch("[data-sq-bulk]", (queue.reports >= 2 && !older ? `<button type="button" class="btn sm" data-sq-reports>${I.check}${esc(tr("報告{count}件をまとめて確認", { count: queue.reports }))}</button>` : "")
       + (oldCount >= 2 ? ` <button type="button" class="btn sm" data-sq-old>${I.check}${esc(tr("前日までの{count}件をまとめて確認", { count: oldCount }))}</button>` : ""));
@@ -270,6 +282,7 @@ function sessionReviewDesk(desk, patch, agentName) {
         receive(response);
         readSession = response.read_session;
       }
+      if (response) brief.clearAfter(response);
       if (readSession) {
         CH.unread.delete(readSession);
         chatSaveUnread();
@@ -301,6 +314,8 @@ function sessionReviewDesk(desk, patch, agentName) {
     act(send);
   });
   function click(button) {
+    if (button.hasAttribute("data-sf-insert")) { sessionFollow.insert(button); return true; }
+    if (brief.click(button)) return true;
     if (button.hasAttribute("data-sq-act")) { act(button); return true; }
     if (button.hasAttribute("data-sq-reports")) {
       submit(null, "reports").catch(ex => { error = ex.message; paint(); });

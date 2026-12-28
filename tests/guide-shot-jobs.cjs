@@ -17,6 +17,10 @@ const shot = files => dir => Object.fromEntries(Object.entries(files).map(([name
 const PEOPLE = ["--people", "--chat-agents"], WORK = { server: [], script: "meeting-prep-server.py" };
 
 module.exports = [
+  { test: "ai-sessions", server: ["--chat-agents", "--starter-packs"],
+    env: dir => ({SESSION_BRIEF_SHOTS: dir, SESSION_FOLLOW_SHOTS: dir}),
+    photos: {"session-brief": "ja.png", "session-draft": "ja-draft.png", "session-follow": "ja-follow.png"},
+    en: {"session-brief": "en.png", "session-draft": "en-draft.png", "session-follow": "en-follow.png"} },
   { test: "ai-history", server: ["--ai-history", "--chat-agents"], args: inDir("a.png"), photos: { "ai-history": "a.png" } },
   { test: "skill-history", server: ["--skill-history", "--chat-agents"], args: inDir("a.png"), photos: { "skill-history": "a.png" } },
   { test: "skill-effects", server: ["--skill-history", "--skill-effects", "--chat-agents"], env: dir => ({ SHOT: path.join(dir, "a.png") }), photos: { "skill-effects": "a.png" } },
@@ -48,7 +52,7 @@ module.exports = [
   { test: "meeting-prep", ...WORK, env: shot({ AHEAD_SHOT: "meeting-ahead.png", PREP_GUIDE: "meeting-prep.png" }), photos: same("meeting-ahead", "meeting-prep"), en: true },
   { test: "work-ahead", ...WORK, env: shot({ WORK_SHOT: "work-ahead.png", DISCOVERY_SHOT: "work-discovery.png", PREF_SHOT: "work-preferences.png", IDEA_SHOT: "work-ideas.png" }),
     photos: same("work-ahead", "work-discovery", "work-preferences", "work-ideas"), en: true },
-  { test: "work-compare", ...WORK, env: shot({ COMPARE_PICK_SHOT: "work-compare-pick.png", COMPARE_SHOT: "work-compare.png" }),
+  { test: "work-compare", ...WORK, server: ["--multi-project"], env: shot({ COMPARE_PICK_SHOT: "work-compare-pick.png", COMPARE_SHOT: "work-compare.png" }),
     photos: same("work-compare-pick", "work-compare"), en: true },
   { test: "work-execution", ...WORK, env: shot({ EXECUTION_SHOT: "work-execution.png" }), photos: same("work-execution"), en: true },
   { test: "work-files", ...WORK, env: shot({ FILE_SHOT: "work-files.png" }), photos: same("work-files"), en: true },

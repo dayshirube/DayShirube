@@ -10,7 +10,8 @@ const CHAT_PIN = {};             // pane → 下に付いているか
 const CHAT_ANCHOR = {};          // pane → { idx, node, off }（上で読んでいるとき、見ている先頭の行）
 const chatLogH = new WeakMap();  // .chat-log → 前に見た scrollHeight
 let chatUserAt = 0, chatPointer = false;
-const CHAT_NEAR = 120;
+// Only allow for fractional scroll positions. Even a short scroll up means the reader left the bottom.
+const chatAtBottom = b => b.scrollHeight - b.scrollTop - b.clientHeight < 2;
 
 const chatPinned = (pane) => CHAT_PIN[pane] !== false;
 function chatPinBottom(pane) { CHAT_PIN[pane] = true; delete CHAT_ANCHOR[pane]; }
@@ -18,7 +19,7 @@ function chatPinBottom(pane) { CHAT_PIN[pane] = true; delete CHAT_ANCHOR[pane]; 
 function chatScrollToMessage(log, message) {
   const pane = log.dataset.pane;
   log.scrollTop += message.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
-  CHAT_PIN[pane] = log.scrollHeight - log.scrollTop - log.clientHeight < 2;
+  CHAT_PIN[pane] = chatAtBottom(log);
   if (chatPinned(pane)) delete CHAT_ANCHOR[pane]; else chatAnchorSave(log);
 }
 
@@ -41,7 +42,7 @@ document.addEventListener("scroll", (e) => {
   const b = e.target;
   if (!(b instanceof Element) || !b.classList.contains("chat-log")) return;
   if (!chatPointer && Date.now() - chatUserAt > 600) return;
-  const pane = b.dataset.pane, near = b.scrollHeight - b.scrollTop - b.clientHeight < CHAT_NEAR;
+  const pane = b.dataset.pane, near = chatAtBottom(b);
   CHAT_PIN[pane] = near;
   if (near) delete CHAT_ANCHOR[pane]; else chatAnchorSave(b);
 }, true);

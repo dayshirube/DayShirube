@@ -116,7 +116,7 @@ function nowPanel() {
 
 // ================= ビュー: 今日 =================
 function viewToday() {
-  return todayViewSwitch() + (same(VDAY(), TODAY) ? syncBanner() + secretDueBanner() + startBanner() : "") + (personalToday() ? viewPersonalTime() : viewWorkToday());
+  return todayViewSwitch() + (same(VDAY(), TODAY) ? syncBanner() + taskSyncBanner() + secretDueBanner() + startBanner() : "") + (personalToday() ? viewPersonalTime() : viewWorkToday());
 }
 
 // PC 間の同期が止まっているときの知らせ（tools/pcsync.py の problem。直ると消える）
@@ -124,6 +124,13 @@ function syncBanner() {
   if (!D.sync_problem) return "";
   // Quiet one-liner: muted text, no colored box (sync retries on its own)
   return `<div class="sync-note reveal" role="status" style="display:flex;align-items:center;gap:6px;margin:0 4px 10px;font-size:calc(12px * var(--fs, 1));color:var(--ink-2)">${I.alert.replace("<svg ", '<svg style="width:14px;height:14px;color:var(--warning)" ')}<span>${tr("PC 間の同期")}: ${esc(D.sync_problem)}</span></div>`;
+}
+
+// Differences between the PCs that wait for a choice (features/task-sync.js shows them). Gone once they are chosen
+function taskSyncBanner() {
+  if (!D.task_sync_waiting) return "";
+  return `<div class="sync-note reveal ts-today" role="status">${I.alert}<span>${tr("ほかの PC と違う内容が {count} 件あります", { count: D.task_sync_waiting })}</span>
+    <a href="#/settings?tab=account">${tr("選ぶ")}</a></div>`;
 }
 
 function viewWorkToday() {

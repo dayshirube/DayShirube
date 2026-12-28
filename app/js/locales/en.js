@@ -3326,6 +3326,8 @@ const UI_MESSAGES_EN = {
   "共通設定": "Shared setting",
   "「新しい会話の許可」の共通設定を使います。": "Use the shared permission setting for new conversations.",
   "許可の既定値は、この PC の画面で変更してください": "Change default permissions from DayShirube on this PC.",
+  "この設定は、この PC の画面で変更してください": "Change this setting from DayShirube on this PC.",
+  "「次回も許可」は、この PC の画面から操作してください": "Use “Always allow” from DayShirube on this PC.",
   "速度": "Speed",
   "高速時のモデル単価は標準の2倍です": "Fast model rates are twice the standard rates.",
   "高速（モデル単価は標準の2倍）": "Fast (twice the standard model rates)",

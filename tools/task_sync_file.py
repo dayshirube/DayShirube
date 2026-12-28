@@ -45,6 +45,10 @@ def _load(block):
     return yaml.load(block, Loader)[0]
 
 
+def _has_comment(lines):
+    return any(re.search(r"(^|\s)#", line) for line in lines)
+
+
 def _keys(node):
     return [(k.value, k.start_mark.line, k.start_mark.column) for k, _ in node.value]
 
@@ -97,7 +101,8 @@ class _TaskFile:
                 lines[at] = "tasks:\n"
                 starts, end = [at + 1], at + 1
             else:
-                if tasks.flow_style or any(n.flow_style for n in tasks.value):
+                # "- {id: A-1, ...}" is read as it is and opened up only when it changes. A comment between its lines would be lost then.
+                if tasks.flow_style or any(n.flow_style and _has_comment(lines[n.start_mark.line:n.end_mark.line]) for n in tasks.value):
                     raise Unreadable("flow")
                 starts = [n.start_mark.line for n in tasks.value]
                 after = [k.start_mark.line for k, _ in root.value if k.start_mark.line > starts[-1]]
@@ -128,8 +133,22 @@ class _TaskFile:
         lines = self.head.splitlines(True)
         self.head = "".join(_replace(lines, yaml.compose(self.head, Loader), name, value, len(lines)))
 
+    def _open(self, at):
+        """Write a task given as "- {...}" one field to a line, so that single fields can be edited."""
+        block = self.blocks[at]
+        node = yaml.compose(block, Loader).value[0]
+        if not node.flow_style:
+            return
+        lines, end = block.splitlines(True), node.end_mark
+        new = dump([_load(block)], len(block) - len(block.lstrip(" "))).splitlines(True)
+        new[0] = new[0].rstrip("\n") + lines[end.line][end.column:].rstrip("\n") + "\n"      # a comment after the brace
+        self.blocks[at] = "".join(new + lines[end.line + 1:])
+        if encode(_load(self.blocks[at])) != encode(_load(block)):
+            raise AssertionError(f"{self.ids[at]} did not survive being opened up")
+
     def set(self, task, name, value):
         at = self.ids.index(task)
+        self._open(at)
         block = self.blocks[at]
         want = {k: v for k, v in encode(_load(block)).items() if k != name}
         lines = block.splitlines(True)
@@ -144,6 +163,7 @@ class _TaskFile:
         """Put entries after the last one that is not newer. The existing lines are not rewritten."""
         for value in entries:
             at = self.ids.index(task)
+            self._open(at)
             node = yaml.compose(self.blocks[at], Loader).value[0]
             log = next((v for k, v in node.value if k.value == "log"), None)
             if log is None or not log.value or log.flow_style:

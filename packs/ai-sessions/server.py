@@ -65,7 +65,18 @@ def _session_review_record(jid, job):
         save = next((event for event in reversed(job["events"]) if event.get("k") == "development"), {})
         work = {**(work or {"files": [], "file_count": 0}), "development": True, "commit": save.get("commit")}
         result = re.sub(r"(?:^|\n)自動コミット: \{[^\n]*\s*$", "", result)
+    mode = job.get("reply_mode") or "safe"
     with _session_review_db() as db:
+        if job.get("follow_origin"):
+            # Keep the parent's work visible and restore ordinary permissions for later manual replies.
+            prior = db.execute("SELECT request, result, mode, work, place FROM reviews WHERE job = ? AND session = ?",
+                               (job["follow_origin"], sid)).fetchone()
+            mode = prior["mode"] if prior and prior["mode"] in ("auto", "safe") else "safe"
+            if prior and prior["place"] is not None:
+                work = {**json.loads(prior["work"] or '{"files":[],"file_count":0}'),
+                        "origin": {"request": prior["request"], "result": prior["result"]}}
+            if job.get("follow_reason"):
+                work = {**(work or {"files": [], "file_count": 0}), "follow_reason": job["follow_reason"]}
         closed = sid and db.execute("SELECT closed FROM closed_sessions WHERE session = ?", (sid,)).fetchone()
         if closed:
             # 終わりにする前から動いていた仕事の返事は判断待ちに出さない。
@@ -88,7 +99,7 @@ def _session_review_record(jid, job):
             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(place), 0) + 1, ?, ?, ? FROM reviews""",
             (jid, sid, job.get("native"), title[:160], job.get("cwd"), job.get("agent"),
              request, result, state,
-             dt.datetime.now().astimezone().isoformat(timespec="milliseconds"), job.get("reply_mode") or "safe",
+             dt.datetime.now().astimezone().isoformat(timespec="milliseconds"), mode,
              None if job.get("replay_since") else job.get("reply_model"), job.get("reply_effort"),
              _session_kind(result, state, work), json.dumps(work, ensure_ascii=False) if work else None, earlier))
 
@@ -174,7 +185,7 @@ def ai_sessions_task(req):
     sid = _chat_session_id(sid)
     if task and task not in task_index(load_projects()):
         raise ValueError(f"タスクが見つかりません: {task}")
-    with _session_review_db() as db:
+    with _CHAT_LOCK, _session_review_db() as db:
         db.execute("INSERT OR REPLACE INTO session_tasks VALUES (?, ?)", (sid, task))
     return {"session": sid, "task": task or None}
 
@@ -206,9 +217,56 @@ def _session_queue_dispatch():
     return started
 
 
+def ai_sessions_follow(req):
+    """Allow one fixed or secretary-selected tool-free instruction on a specific live job."""
+    import session_follow
+    jid = req.get("job")
+    with _CHAT_LOCK:
+        job = CHAT_JOBS.get(jid) if isinstance(jid, str) else None
+        if (not job or not job.get("session") or job["session"] != req.get("session")
+                or job["agent"] != req.get("agent")):
+            raise ValueError("会話が変わりました。最新の状況を確認してください。")
+        if req.get("action") == "cancel":
+            if not job.get("follow_grant") or req.get("ticket") != job.get("follow_ticket"):
+                raise ValueError("この予約はすでに終了しています。")
+            job.pop("follow_grant")
+            return {"follow": None}
+        kind = req.get("kind")
+        if (req.get("action") != "arm" or req.get("consent") is not True or kind not in ("prepare", "check", "secretary")
+                or job.get("follow_grant") or not session_follow.allowed(job)
+                or chat_activity.phase(job["events"])[0] == "approval"):
+            raise ValueError("この仕事には予約できません。最新の状況を確認してください。")
+        language = "en" if req.get("language") == "en" else "ja"
+        message = session_follow.prompt(kind, language)
+        if message != req.get("message"):
+            raise ValueError("依頼文が変わりました。もう一度内容を確認してください。")
+        with _session_review_db() as db:
+            link = db.execute("SELECT task FROM session_tasks WHERE session = ?", (job["session"],)).fetchone()
+        job["follow_ticket"] = str(time.monotonic_ns())
+        job["follow_grant"] = session_follow.Grant(job["session"], job["native"], job["cwd"], job["agent"],
+                                                   link[0] if link else None, kind, message, language)
+        return {"follow": _session_follow_status(job)}
+
+
+def _session_follow_status(job):
+    grant = job.get("follow_grant")
+    if grant:
+        return {"ticket": job["follow_ticket"], "kind": grant.kind, "thinking": bool(job.get("follow_thinking"))}
+    if job.get("follow_hold"):
+        return {"hold": job["follow_hold"]}
+    if job.get("follow_origin"):
+        return {"child": True}
+    return None
+
+
 def _session_queue_after(jid, job):
     # 返事の終わりの処理（ロックの中）を待たせないよう、別の流れで始める。
     threading.Thread(target=_session_queue_dispatch, daemon=True).start()
+    if grant := job.get("follow_grant"):
+        import session_follow
+        import sys
+        threading.Thread(target=session_follow.dispatch, args=(sys.modules[__name__], jid, job, grant),
+                         daemon=True).start()
 
 
 def ai_sessions_queue(req):
@@ -316,10 +374,78 @@ def _session_bulk_seen(where, params=(), session=None):
     return read
 
 
+_SESSION_BRIEFS = {}
+
+
+def _session_digest(running):
+    """Summarize pending work without loading chat histories or calling external services."""
+    import session_brief
+    import session_follow
+    global _SESSION_BRIEFS
+    links, snapshots, fresh = {}, {}, {}
+    active = {r["id"] for r in running if r["id"]}
+    sources = session_brief.sources(DATA, work_folders)
+    # Pending jobs are immutable. Reuse only short summaries, and only while still pending.
+    previous = _SESSION_BRIEFS
+    if (GEN / "session_reviews.sqlite3").is_file():
+        with _session_review_db() as db:
+            db.execute("BEGIN")
+            links = dict(db.execute("SELECT session, task FROM session_tasks"))
+            pending = db.execute(f"""SELECT job, session, arrived FROM reviews
+                                     WHERE place IS NOT NULL ORDER BY {_REVIEW_ORDER}""").fetchall()
+            for job, sid, arrived in pending:
+                if sid in active:
+                    continue
+                task = links.get(sid)
+                key = (GEN, job, arrived, task)
+                cached = previous.get(key)
+                if cached and cached[0][0] is sources[0] and cached[0][1] == sources[1]:
+                    snapshots[key] = None
+                else:
+                    item = dict(db.execute("""SELECT job, session, agent, title, cwd, kind, work, request, result
+                                              FROM reviews WHERE job = ?""", (job,)).fetchone())
+                    snapshots[key] = {**item, "task": task}
+    # Release the database read lock before ranking rules and formatting excerpts.
+    for key, item in snapshots.items():
+        fresh[key] = previous[key] if item is None else (sources, session_brief.brief(sources, item))
+    _SESSION_BRIEFS = fresh
+    for run in running:
+        run["task"] = links.get(run["id"])
+        if run["request"]:
+            rules = session_brief.candidates(sources, run, run["request"])
+            run["conflict"] = session_brief.conflict(rules, [run["request"]])
+    enabled = bridge_ai_enabled()
+    with _CHAT_LOCK:
+        rows = [{**entry, "follow": _session_follow_status(CHAT_JOBS.get(entry["job"], {}))}
+                for _, entry in fresh.values()]
+    return {"items": rows, "ai": enabled, "unavailable": sources[0] is None,
+            "prompts": {lang: {k: session_follow.prompt(k, lang) for k in session_follow.PROMPTS}
+                        for lang in ("ja", "en")}}
+
+
+def _session_inspect(req):
+    import session_brief
+    if not bridge_ai_enabled() or req.get("consent") is not True or not isinstance(req.get("job"), str):
+        raise ValueError("AIによる確認を開始できません。")
+    with _session_review_db() as db:
+        row = db.execute("""SELECT job, session, request, result, cwd, task FROM reviews
+                            LEFT JOIN session_tasks USING(session) WHERE place IS NOT NULL AND job = ?""",
+                         (req["job"],)).fetchone()
+    if not row or row["task"] != req.get("task"):
+        raise ValueError("対象の返事かタスクが変わりました。")
+    try:
+        return session_brief.analyze(ROOT, session_brief.sources(DATA, work_folders), dict(row))
+    except Exception:
+        # Do not include provider errors, user content or credential details in the response.
+        raise ValueError("AIによる確認を完了できませんでした。") from None
+
+
 def ai_sessions_review(req):
     action, jid = req.get("action"), req.get("job")
     read_session = None
     reply_job = None
+    if action == "inspect":
+        return _session_inspect(req)
     if action == "read":   # 普段のチャットで、その会話の返事を読んだ・続けて送った
         sid = req.get("session")
         if not isinstance(sid, str) or not sid:
@@ -381,6 +507,7 @@ def ai_sessions_review(req):
 def ai_sessions_overview(query):
     from agents import AGENTS
     import settings
+    import session_follow
 
     # watch は前回動いていたジョブ。after は最後に見たジョブで、更新の間に始まって
     # 終わった短い返事も拾う。初回やサーバー再起動前の返事を新着にしない。
@@ -399,13 +526,15 @@ def ai_sessions_overview(query):
                     phase, tool = chat_activity.phase(job["events"])
                     # 会話名とは別に、今回本人が送った依頼だけを短く出す。
                     request = " ".join((job.get("user_request") or "").split(None, 100))
-                    approvals = job.get("approvals") if job["agent"] == "claude" else None
+                    approvals = job.get("approvals")
                     # 最後に動きがあってからの秒数。承認待ちは人を待っているので止まっているとはみなさない。
                     count, now = len(job["events"]), time.monotonic()
                     if job.get("_sd_seen", (None,))[0] != count:
                         job["_sd_seen"] = (count, now)
-                    pending = len(approvals.pending) if approvals else 0
+                    pending = len(getattr(approvals, "pending", ())) or int(phase == "approval")
                     idle = int(now - job["_sd_seen"][1])
+                    if "brief" in query:
+                        row.update(follow=_session_follow_status(job), can_follow=session_follow.allowed(job))
                     running.append({**row, "phase": phase, "tool": tool, "approvals": pending,
                                     "request": request[:120] + ("…" if len(request) > 120 else ""),
                                     "stalled": idle if not pending and idle >= _SESSION_STALL else 0})
@@ -431,6 +560,11 @@ def ai_sessions_overview(query):
                 tracked = {r[0] for r in db.execute(f"SELECT DISTINCT session FROM reviews WHERE session IN ({ids})", unread)}
             unread = [sid for sid in unread if sid not in tracked]
         result["older_unread"] = unread
+        if query.get("brief") == ["1"]:
+            try:
+                result["brief"] = _session_digest(running)
+            except Exception:
+                result["brief"] = {"unavailable": True, "items": []}
     if query.get("catalog") == ["1"]:
         links = _session_tasks()
         result["sessions"] = [{**{k: s.get(k) for k in ("id", "title", "cwd", "updated", "agent", "model", "parent", "running", "active_session")},
@@ -448,5 +582,5 @@ def ai_sessions_count(_query):
 
 
 pack_register("ai-sessions", get={"/api/ai-sessions": ai_sessions_overview, "/api/ai-sessions/count": ai_sessions_count},
-              post={"/api/ai-sessions/review": ai_sessions_review, "/api/ai-sessions/task": ai_sessions_task,
-                    "/api/ai-sessions/queue": ai_sessions_queue}, chat_completed=[_session_review_record, _session_queue_after])
+              post={"/api/ai-sessions/follow": ai_sessions_follow, "/api/ai-sessions/review": ai_sessions_review,
+                    "/api/ai-sessions/task": ai_sessions_task, "/api/ai-sessions/queue": ai_sessions_queue}, chat_completed=[_session_review_record, _session_queue_after])

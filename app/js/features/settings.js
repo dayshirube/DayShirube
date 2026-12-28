@@ -209,6 +209,7 @@ function settingsProfile(p) {
   p = { ...p, ...SET_PROFILE.draft };
   return `<form class="panel reveal" style="--i:1" data-set-profile><div class="panel-head"><h2>${I.user}${tr("プロフィール")}</h2></div>
     <dl class="setup-dl set-form">
+      <dt>${tr("アイコン")}</dt><dd class="set-me-icon" data-me-icon>${settingsMeIcon()}</dd>
       <dt>${tr("名前")}</dt><dd><input type="text" name="name" value="${esc(p.name)}" maxlength="40" required></dd>
       ${SET_PROFILE_PERIODS.map(([key, label]) => `<dt>${tr(label)}</dt>${settingsProfilePeriod(key, p[`${key}_start`], p[`${key}_end`])}`).join("")}
       <dt>${tr("出社日")}</dt><dd class="set-days">${SET_WD.map(([k, n], i) => `<label><input type="checkbox" name="office_days" value="${k}" ${p.office_days.includes(k) ? "checked" : ""}>${uiLanguage === "ja" ? n : uiWeekday(new Date(2024, 0, i + 1))}</label>`).join("")}</dd>

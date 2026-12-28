@@ -53,6 +53,16 @@ const launchChromium = require('./browser-launch.cjs');
     const nav = page.locator('#nav [data-route="ai-sessions"]');
     await nav.waitFor({ state: 'attached' });
     const api = origin + '/api/ai-sessions';
+    const reservations = [];
+    runs[1].can_follow = true;
+    const prompts = {ja:{secretary:'完了後に指示を考えます。',prepare:'次の仕事を一つ選び、下書きを準備してください。', check:'抜けを点検してください。'},
+                     en:{secretary:'Choose the next step.',prepare:'Prepare the next step.', check:'Check for gaps.'}};
+    await page.route('**/api/ai-sessions/follow', route => {
+      const data = route.request().postDataJSON();
+      reservations.push(data);
+      runs[1].follow = data.action === 'arm' ? {ticket:'once',kind:data.kind} : null;
+      return route.fulfill({json:{follow:runs[1].follow}});
+    });
     const request = () => page.request.get(api, { headers: { 'X-Focus': '1' } });
     const response = await request();
     assert.equal(response.status(), 200);
@@ -62,7 +72,7 @@ const launchChromium = require('./browser-launch.cjs');
       if (fail) return route.fulfill({ status: 503 });
       const query = new URL(route.request().url()).searchParams;
       if (query.has('catalog')) catalogReads++;
-      const data = { running: runs, finished, limit: 4, limits: { claude: 3, codex: 6 }, cursor: 'latest', queue: queueRows };
+      const data = { brief:{items:[],prompts}, running: runs, finished, limit: 4, limits: { claude: 3, codex: 6 }, cursor: 'latest', queue: queueRows };
       if (query.has('catalog')) Object.assign(data, { sessions, agents });
       finished = [];
       return route.fulfill({ json: data });
@@ -83,6 +93,55 @@ const launchChromium = require('./browser-launch.cjs');
     const toolbar = page.locator('.sq-bar');
     await toolbar.getByRole('button', { name: '進行中 4件' }).waitFor();
     await toolbar.getByRole('button', { name: '新しい依頼' }).waitFor();
+    const allBrief = page.locator('[data-sb-filter="all"]');
+    await allBrief.click();
+    const prepare = page.locator('[data-sf="prepare"]');
+    await prepare.waitFor();
+    assert.equal(await prepare.count(), 1);
+    if (process.env.SESSION_FOLLOW_SHOTS) {
+      for (const lang of ['en','ja']) {
+        await page.evaluate(l => setUiLanguage(l), lang);
+        await page.locator('[data-sb-filter="focus"]').click();
+        await allBrief.click();
+        assert.equal(await prepare.innerText(), lang === 'en' ? 'Prepare the next step' : '次の仕事を準備');
+        await prepare.locator('xpath=ancestor::li[1]').screenshot({path:process.env.SESSION_FOLLOW_SHOTS + '/' + lang + '-follow.png'});
+      }
+    }
+    await prepare.click();
+    await page.locator('dialog.ask-ok').getByText(prompts.ja.prepare, {exact:false}).first().waitFor();
+    await page.locator('dialog.ask-ok button[value="cancel"]').click();
+    assert.deepEqual(reservations, []);
+    await prepare.click();
+    await page.locator('dialog.ask-ok button[value="ok"]').click();
+    await page.locator('[data-sf="cancel"]').click();
+    await prepare.waitFor();
+    assert.deepEqual(reservations, [
+      {action:'arm',job:'job2',agent:'claude',session:ids[2],consent:true,language:'ja',kind:'prepare',message:prompts.ja.prepare},
+      {action:'cancel',job:'job2',agent:'claude',session:ids[2],ticket:'once'}]);
+    const secretary = page.locator('[data-sf="secretary"]');
+    for (const width of [360, 620, 1360]) {
+      await page.setViewportSize({width, height:940});
+      assert.ok(await secretary.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.left >= 0 && box.right <= innerWidth;
+      }), '次の指示の予約ボタンが画面幅に収まる');
+    }
+    await secretary.click();
+    const consent = page.locator('dialog.ask-ok');
+    assert.match(await consent.innerText(), /判断に1回、返信に最大1回/);
+    await consent.locator('button[value="cancel"]').click();
+    assert.equal(reservations.length, 2);
+    await secretary.click();
+    await consent.locator('button[value="ok"]').click();
+    await page.locator('[data-sf="cancel"]').waitFor();
+    assert.equal(reservations[2].kind, 'secretary');
+    assert.equal(reservations[2].message, prompts.ja.secretary);
+    runs[1].follow.thinking = true;
+    await page.getByText('秘書が次の指示を検討中').waitFor();
+    await page.locator('[data-sf="cancel"]').click();
+    await secretary.waitFor();
+    assert.equal(reservations[3].action, 'cancel');
+    await allBrief.click();
     await page.getByRole('button', { name: '進行中 4件' }).click();
     assert.equal(await page.locator('[data-sd-list-heading]').innerText(), '進行中の会話');
     assert.deepEqual(new Set(await page.locator('.sd-title').allTextContents()), new Set([titles[0], titles[2], titles[3], titles[4]]));
@@ -230,16 +289,26 @@ const launchChromium = require('./browser-launch.cjs');
         work:{files:[{path:'notes/retro.md', add:12, del:3}, {path:'app/main.py', add:4, del:1}], file_count:5, add:30, del:6,
           tests:[{cmd:'python3 -m unittest tests.test_main', ok:true}, {cmd:'node tests/app.browser.cjs', ok:false}]}}];
     reviews[0].kind = 'question';
+    reviews[0].work = {...reviews[0].work, files:[], file_count:0, follow_reason:'日程が二つ残っています。'};
+    const digest = () => ({ai:true, items:reviews.map((r) => ({
+      job:r.job, session:r.session, title:r.title, agent:r.agent, state:r.kind || 'failed',
+      summary:r.kind ? '火曜と木曜が候補です。' : '試験で失敗がありました。',
+      conflict:r.kind ? {id:'D-001', rule:'日程表は非公開にする', line:'日程表を公開しました。'} : null
+    })).concat([{job:'optional', session:ids[4], agent:'claude', state:'optional', title:'追加案', summary:'下書きが完成しました。'}])});
     const answer = () => ({count:reviews.length, head:reviews[0] || null, next:reviews[1]?.title || null, reports:reviews.length === 2 ? 2 : 0, old:reviews.length === 2 ? 2 : 0});
     await page.route('**/api/ai-sessions?*', route => route.fulfill({json:{
-      sessions, agents, running:[], finished:[], limit:4, cursor:'latest', review:answer(), older_unread:[]
+      sessions, agents, running:[], finished:[], limit:4, cursor:'latest', review:answer(), brief:digest(), older_unread:[]
     }}));
-    const posted = [], closed = [];
+    const posted = [], closed = [], checks = [];
     await page.route('**/api/raw?chat=1&path=%2Fwork%2Fcalendar.png', route => route.fulfill({
       contentType:'image/png', body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ZkAAAAASUVORK5CYII=', 'base64')
     }));
     await page.route('**/api/ai-sessions/review', route => {
       const data = route.request().postDataJSON();
+      if (data.action === 'inspect') {
+        checks.push(data);
+        return route.fulfill({json:{need:'required',point:'日程を決めてください。',rule:'D-002 会議は午前のみ'}});
+      }
       if (data.action === 'close') { closed.push(data.session); return route.fulfill({json:{...answer(), read_sessions:[data.session]}}); }
       posted.push(data);
       if (posted.length === 1) return route.fulfill({status:400, json:{error:'試験用の空き枠待ち'}});
@@ -251,16 +320,60 @@ const launchChromium = require('./browser-launch.cjs');
     const card = page.locator('.sd-queue');
     await page.reload({waitUntil:'domcontentloaded'});
     await card.getByText('どちらを第一候補にしますか？').waitFor();
-    assert.match(await card.locator('.sq-purpose').innerText(), /打ち合わせ日程/);
+    assert.match(await card.locator('.sq-purpose').first().innerText(), /打ち合わせ日程/);
+    await card.getByText('秘書が選んだ理由').waitFor();
+    await card.getByText('日程が二つ残っています。').waitFor();
     assert.equal(await card.locator('.sq-kind').innerText(), '質問');
     await card.getByRole('button', {name:'報告2件をまとめて確認'}).waitFor();
     await card.getByRole('button', {name:'前日までの2件をまとめて確認'}).waitFor();
     // 通知は見出しを押し下げず、狭い画面では見出しと操作を折り返す。
+    const input = card.locator('[data-sq-message]');
+    if (process.env.SESSION_FOLLOW_SHOTS) {
+      for (const lang of ['en','ja']) {
+        await page.evaluate(l => setUiLanguage(l), lang);
+        await card.locator('.sf-draft').getByText(lang === 'en' ? 'Suggested follow-up' : '次の依頼案').waitFor();
+        await card.locator('.sf-draft').screenshot({style:'#pkStart { visibility: hidden; }', path:process.env.SESSION_FOLLOW_SHOTS + '/' + lang + '-draft.png'});
+      }
+    }
+    await input.fill('追記');
+    await card.locator('[data-sf-insert]').click();
+    await card.locator('[data-sf-insert]').click();
+    assert.match(await input.inputValue(), /^追記\n決定 D-001/);
+    assert.equal((await input.inputValue()).split('D-001').length, 2);
+    assert.deepEqual(posted, []);
+    await input.fill('');
+    const brief = card.locator('[data-sb]');
+    await brief.locator('[data-sb-filter="focus"]').click();
+    assert.equal(await brief.locator('li').count(), 2);
+    assert.match(await brief.innerText(), /日程表を公開しました。/);
+    assert.doesNotMatch(await brief.innerText(), /下書きが完成/);
+    await brief.locator('[data-sb-filter="all"]').click();
+    assert.equal(await brief.locator('li').count(), 3);
+    if (process.env.SESSION_BRIEF_SHOTS) {
+      await page.setViewportSize({width:1080,height:1320});
+      for (const lang of ['en','ja']) {
+        await page.evaluate(l => setUiLanguage(l), lang);
+        await brief.locator('[data-sb-filter="focus"]').click();
+        await brief.locator('[data-sb-filter="all"]').click();
+        await brief.screenshot({path:process.env.SESSION_BRIEF_SHOTS + '/' + lang + '.png'});
+      }
+      await page.setViewportSize({width:1360,height:940});
+    }
+    await brief.locator('[data-sb-check="done-one"]').click();
+    await page.locator('dialog.ask-ok button[value="cancel"]').click();
+    assert.deepEqual(checks, []);
+    await brief.locator('[data-sb-check="done-one"]').click();
+    await page.locator('dialog.ask-ok button[value="ok"]').click();
+    await brief.getByText('D-002 会議は午前のみ').waitFor();
+    assert.deepEqual(checks, [{action:'inspect', job:'done-one', consent:true}]);
+    assert.deepEqual(posted, []);
     const queueTop = await toolbar.evaluate(el => el.getBoundingClientRect().top);
     await page.evaluate(() => srvUpShow('<span>更新のお知らせ</span><button data-srv-hide>閉じる</button>', 'test-layout'));
     assert.equal(await toolbar.evaluate(el => el.getBoundingClientRect().top), queueTop);
     for (const width of [1360, 620, 360]) {
       await page.setViewportSize({ width, height: 940 });
+      assert.ok(await brief.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      if (process.env.SESSION_BRIEF_SHOTS) await brief.screenshot({path:process.env.SESSION_BRIEF_SHOTS + '/' + width + '.png'});
       await page.waitForFunction(() => {
         const bar = document.querySelector('.sq-bar');
         const bounds = bar.getBoundingClientRect();
@@ -271,6 +384,7 @@ const launchChromium = require('./browser-launch.cjs');
         });
       }, undefined, { timeout: 5000 });
     }
+    await brief.locator('[data-sb-filter="all"]').click();
     await page.locator('[data-srv-hide]').click();
     await page.setViewportSize({ width: 1360, height: 940 });
     assert.equal(await card.getByRole('button', {name:'この会話は終わり'}).count(), 1);

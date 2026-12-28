@@ -1,4 +1,4 @@
-// Server: tests/meeting-prep-server.py
+// Server: tests/meeting-prep-server.py --multi-project
 const assert = require("node:assert/strict");
 const launch = require("./browser-launch.cjs");
 (async()=>{
@@ -90,7 +90,18 @@ const launch = require("./browser-launch.cjs");
     await page.keyboard.press("Escape");
     await form.waitFor({state:"detached"});
     assert.equal(adds.length,0);
+    // With the plan, the assistant can be asked to correct it. Opening the request adds nothing either.
+    await page.route(url=>url.pathname==="/api/work-job",route=>route.fulfill({json:{available:true,agreed:true,busy:false,places:[],jobs:[]}}));
     await tap("found");
+    await tap("delegate");
+    const ask=page.locator(".wj-dialog");
+    assert.match(await ask.locator("[name=goal]").inputValue(),/data\/docs\/decided\.md「[^]*data\/docs\/request\.md「/);
+    if(process.env.COMPARE_ASK_SHOT)await page.screenshot({path:process.env.COMPARE_ASK_SHOT});
+    await ask.locator("[data-wj=close]").click();
+    await ask.waitFor({state:"detached"});
+    assert.equal(adds.length,0);
+    await tap("found");
+    if(process.env.COMPARE_ASK_SHOT)await panel.screenshot({path:process.env.COMPARE_ASK_SHOT.replace(".png","-0.png")});
     await tap("register");
     await form.locator("button[value=ok]").click();
     await page.locator("[data-ahead=found]").waitFor({state:"detached"});
@@ -100,6 +111,29 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await panel.locator("[data-ahead=view0]").count(),0);
     await panel.locator(".ahead-settled summary").click();
     assert.match(await panel.locator(".ahead-settled").innerText(),/対応中・対応済み|Already handled/);
+    // Confirm the scope and additional subscription use before adding another project.
+    await tap("add");
+    await panel.locator("[name=project]").selectOption({label:"West"});
+    await panel.locator("[name=kind]").selectOption("compare");
+    await panel.locator("[name=brief]").fill("West demo");
+    await panel.locator("[name=workdays]").uncheck();
+    await panel.locator("[name=at]").fill("00:00");
+    await next.click();
+    await pick("decided.md").check();
+    await pick("request.md").check();
+    await next.click();
+    await panel.locator("[data-ahead=allow]").waitFor();
+    assert.match(await panel.innerText(),/2件の大枠|2 projects/);
+    if(process.env.MULTI_SHOT)await panel.screenshot({path:process.env.MULTI_SHOT});
+    await page.setViewportSize({width:390,height:800});
+    assert(await fits());
+    if(process.env.MULTI_NARROW)await panel.screenshot({path:process.env.MULTI_NARROW});
+    await tap("allow");
+    await panel.locator("[data-ahead=stop1]").waitFor();
+    assert.match(await panel.innerText(),/West/);
+    await tap("stop1");
+    await panel.locator("[data-ahead=stop1]").waitFor({state:"detached"});
+    assert.equal(await panel.locator("[data-ahead=stop0]").count(),1);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

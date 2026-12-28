@@ -13,6 +13,8 @@ TASK_SYNC_WORDS = {
     "already_here": "この PC に、同じ番号の頭文字の大枠があります",
     "already_on": "この PC では、すでに同期しています",
     "not_shared": "その大枠は同期されていません",
+    "too_new": "新しい版の DayShirube で同期された大枠です。この PC の DayShirube を更新してください",
+    "unknown_kind": "この入口では、まだ同期できない種類です",
     "git_sync": "GitHub を使う同期（pcsync）と一緒には使えません",
     "missing": "大枠のファイルが見つかりません",
     "busy": "ファイルが続けて書き換わっているため、あとでやり直します",
@@ -58,20 +60,28 @@ def task_sync_next_id(project_id: str) -> str | None:
 
 
 def task_sync_loop() -> None:
-    """In the background of serve. Costs nothing while no project is shared."""
+    """In the background of serve. Costs nothing while nothing is shared."""
     import time
+    import account_settings
     import notify_presence
     import task_sync_gate
-    said = None
+    said, asked = None, task_sync_waiting()
     while True:
         try:
-            shared = _task_sync() if _task_sync_on() else None
-            if not shared:
+            on, keeps = _task_sync_on(), account_settings.kept(ROOT)
+            shared = _task_sync() if on or keeps else None
+            if shared and keeps:
+                try:
+                    account_settings.follow(shared)
+                except (task_sync_gate.Stopped, task_sync_gate.Offline, account_settings.Refused):
+                    pass        # sent the next time round
+            if not shared or not on:
                 time.sleep(30)
                 continue
             result = shared.round()
-            if any(r.get("changed") for r in result.values()):
+            if any(r.get("changed") for r in result.values()) or asked != task_sync_waiting():
                 refresh_outputs()
+                asked = task_sync_waiting()
             why = {p: r["why"] for p, r in result.items() if not r["ok"]}
             if why != said and why:
                 sys.stderr.write("タスクの同期: " + " / ".join(f"{p}: {_task_sync_word(w)}" for p, w in why.items()) + "\n")
@@ -80,6 +90,49 @@ def task_sync_loop() -> None:
         except Exception as ex:
             sys.stderr.write(f"タスクの同期 失敗: {type(ex).__name__}\n")
             time.sleep(60)
+
+
+def task_sync_waiting() -> int:
+    """Differences between the PCs that wait for the person's choice (a line on Today)."""
+    if not _task_sync_on():
+        return 0
+    import task_sync_desk
+    import task_sync_gate
+    try:
+        return task_sync_desk.waiting(task_sync_gate.Shared(ROOT, None))
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def task_sync_status(ask_cloud: bool) -> dict:
+    """For Settings > Account. What this PC knows, or what the account holds (one request to the gateway)."""
+    import task_sync_desk
+    shared = _task_sync()
+    if not shared:
+        return {"linked": False}
+    return {"linked": True, **(task_sync_desk.there(shared) if ask_cloud else task_sync_desk.here(shared))}
+
+
+def task_sync_act(req: dict) -> dict:
+    """A button in Settings > Account. A reason it cannot be done comes back as `code`, with the sentence of the command line."""
+    import task_sync
+    import task_sync_desk
+    import task_sync_gate
+    shared = _task_sync()
+    try:
+        if not shared:
+            raise task_sync_gate.Stopped("signed_out")
+        if str(req.get("action", "")).startswith("portable-"):
+            import portable_sync
+            return portable_sync.act(shared, req)
+        done = task_sync_desk.act(shared, req)
+    except (task_sync.Paused, task_sync.Refused, task_sync_gate.Stopped, task_sync_gate.Offline) as ex:
+        why = "offline" if isinstance(ex, task_sync_gate.Offline) else str(ex)
+        return {"error": _task_sync_word(why), "code": why.partition(":")[0]}
+    finally:
+        if req.get("action") not in ("preview", "portable-list", "portable-preview"):      # even a sync that was cut off may have changed the file
+            refresh_outputs()
+    return done if req.get("action") == "preview" else {**done, **task_sync_status(False), "data": app_payload()}
 
 
 def _task_sync_report(result: dict) -> bool:
@@ -132,6 +185,8 @@ def task_sync_cmd(args: list[str]) -> int:
         if sub == "list":
             for project, p in shared.gate.projects().items():
                 print(f"{'●' if project in shared.names() else '○'} {project}: {p['name']}（{p['prefix']}）")
+            if newer := shared.gate.beyond():
+                print(f"ほかに {len(newer)}件あります。この PC の DayShirube を更新すると受け取れます")
         elif sub == "preview":
             seen = shared.client(rest[0]).preview()
             print(f"送るもの: タスク {seen['tasks']}件・進捗の記録 {seen['logs']}件")

@@ -25,7 +25,7 @@ PREFIX = f"packs/{ID}/"
 IMPACTS = ("fix", "feature", "breaking")
 # Ship host code only for the reviewed built-ins. The candidate cannot opt itself in.
 HOST_MODULES = frozenset({
-    "ai-sessions", "attendance", "browser", "cloud-costs", "document-organizer",
+    "ai-sessions", "attendance", "browser", "cloud-costs", "document-organizer", "documents",
     "engineer", "english", "learning", "passwords", "pm", "reading-log", "slide-deck",
     "travel-planner", "trend-watch", "wardrobe",
 })

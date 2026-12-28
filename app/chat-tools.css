@@ -56,6 +56,14 @@
 .chat-status .chat-shell span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-status:has(.chat-shells) > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-status:has(.chat-shells) > .memo-spacer { display: none; }
+/* Background commands that outlive their reply (chat-apps.js) */
+.chat-apps { display: grid; gap: 4px; }
+.chat-apps:not(:empty) { margin-bottom: 8px; }
+.chat-app { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 6px 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: calc(13px * var(--fs, 1)); }
+.chat-app-tag { flex: none; font-size: calc(11px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); background: var(--surface); padding: 2px 7px; border-radius: 999px; }
+.chat-app-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.chat-app small { flex: none; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.chat-app .btn { flex: none; white-space: nowrap; }
 .ct-list { display: grid; gap: 2px; }
 .ct-item { width: 100%; display: flex; align-items: baseline; gap: 10px; text-align: left; padding: 8px 10px; border: 0; background: transparent; color: var(--ink); border-radius: 10px; line-height: 1.5; cursor: pointer; }
 .ct-item svg { align-self: center; }

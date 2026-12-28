@@ -146,7 +146,9 @@ On Mac and in the Windows app, press **Monitoring off** on the PC screen to turn
 
 ![Document library, showing a document in a registered folder](images/docs.png)
 
-When the disk is running low, open **Disk** in PC and press **Measure**. The largest places are listed in order, and you can go into folders to find the cause. **Ask how to free space** hands that list to the AI, which looks into it and suggests what to clear. Only what you choose is deleted. Press the pin, **Keep**, on a place you never want to clear and it is left out. After the first time, the disk is measured once a week, and you are notified when space runs low or usage jumps.
+When the disk is running low, open **Disk** in PC and press **Measure**. The largest places are listed in order, and you can go into folders to find the cause. **Ask how to free space** hands that list to the AI, which looks into it and suggests what to clear. Only what you choose is deleted. Press the pin, **Keep**, on a place you never want to clear and it is left out.
+
+After the first scan, **Monitor storage** checks free space hourly while DayShirube is running and alerts you below 50 GB. The chart covers up to 30 days. The breakdown updates weekly. Expand the video, AI model or temporary file totals to see the folders included. Cleanup estimates are approximate. Nothing is deleted automatically.
 
 ![Launcher, with buttons for often-used apps and sites](images/launcher.png)
 
@@ -284,6 +286,8 @@ Meetings, due dates, and AI chats that need approval or have finished are listed
 ## Change your name and working hours
 
 Use the profile in [Settings → General](#/settings?tab=general). For a time, select its field and pick the hour and minute, or type it. The × at the end clears a meal time. Changes are saved automatically.
+
+Select **Icon** to choose a picture. It appears beside your name at the bottom of the left menu. The trash button removes it.
 
 Breakfast, lunch, dinner and regular meetings are set here too. On free days, you can add breakfast and dinner from personal time.
 

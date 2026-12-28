@@ -36,6 +36,7 @@ fi done esac case select in } ]] : for function then do else jobs disown get-chi
 # Settings that make a harmless-looking command run something else.
 _STEERING = re.compile(r"PATH|IFS|ENV|BASH_ENV|LESSOPEN|\w*PAGER|\w*EDITOR|GIT_\w+|LD_\w+|DYLD_\w+")
 _ASSIGN = re.compile(r"([A-Za-z_]\w*)\+?=(.*)", re.S)
+_ZSH_FLAGS = re.compile(r"\$\{\(([a-zA-Z@%#]+)\)")
 _HOST = re.compile(r"https?://([^/\s\"'`|&#?)>\\:]+)(:\d+)?", re.I)
 _LOCAL = re.compile(r"(?:.+\.)?localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[?::1\]?", re.I)
 _PLAIN = re.compile(r"[\w@./:=+,#~-]{1,80}")
@@ -151,6 +152,12 @@ class _Reader:
                 single = not single
             elif quotes and c == '"' and not single:
                 double = not double
+            # Keep zsh flags such as ${(f)files} in one word through shlex.
+            # Only escape the flag parentheses so nested commands are still inspected.
+            if c == "$" and not single and not double and (flags := _ZSH_FLAGS.match(text, i)):
+                out.append(r"${\(" + flags[1] + r"\)")
+                i = flags.end()
+                continue
             if not single and (text.startswith("$(", i) or c == "`"):
                 end = text.find("`", i + 1) if c == "`" else _closing(text, i + 1)
                 if end > 0:

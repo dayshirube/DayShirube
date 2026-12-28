@@ -51,6 +51,30 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await input("office_days").first().isChecked(), true);
     assert.equal(writes, 2);
 
+    // The picture under the sidebar: saved at once, apart from the other fields, and kept after a reload.
+    const foot = page.locator("#updated .foot-avatar");
+    const picture = Buffer.from(await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 300; canvas.height = 200;
+      canvas.getContext("2d").fillRect(0, 0, 300, 200);
+      return canvas.toDataURL("image/png").split(",")[1];
+    }), "base64");
+    assert.equal(await foot.innerText(), "試");
+    await form.locator("[data-me-icon-file]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: picture });
+    await foot.locator("img").waitFor();
+    await form.locator("[data-me-icon] img").waitFor();
+    assert.equal(await foot.locator("img").evaluate((img) => img.naturalWidth), 128);
+    assert.equal(await input("name").inputValue(), "試験用の名前");
+    if (process.argv[5]) await page.screenshot({ path: process.argv[5] + "/settings-me-icon.png" });
+    await page.reload();
+    await foot.locator("img").waitFor();
+    await form.locator("[data-me-icon-remove]").click();
+    await foot.filter({ hasText: "試" }).waitFor();
+    assert.equal(await form.locator("[data-me-icon] .developer-avatar").innerText(), "試");
+    await page.evaluate(() => { ME.name = ""; render(false); });   // without the people pack the page data has no name
+    assert.equal(await form.locator("[data-me-icon] .developer-avatar").innerText(), "試");
+    assert.equal(await form.locator("[data-me-icon-remove]").isVisible(), false);
+
     const period = (name) => form.locator(`[data-set-profile-period="${name}"]`);
     // An hour alone is enough: a press elsewhere closes the panel and keeps it.
     const menu = page.locator(".ds-field-menu");

@@ -139,6 +139,7 @@ Start another chat without waiting for a reply.
 - **Read the icons** A glowing orb beside a chat means it needs your approval. If you see a spinner and “Open to let AI use the screen”, open that chat so the AI can continue.
 - **Ask for more**: a message sent during a reply is **Queued** and goes out when the reply is done, even if you have moved to another conversation.
 - **Stop**: press **Stop**.
+- **Running in the background**: when AI leaves something like a test app running, it’s listed above the message box after the reply is done. **Stop** there stops only that. You can keep chatting while it runs. Changing the model or other settings before you send also stops it.
 - **Rename**: double-click the chat’s name at the top.
 - **More**: the … at the top has **Delegate work**, **Log to task** and **Save as a skill**.
 - **Delegation cards**. When a card says “When the result comes back, this chat will continue through review,” the original chat can review changes and run checks after all the results come back.
@@ -146,6 +147,28 @@ Start another chat without waiting for a reply.
 ![Only the chats that are replying, need approval or are new](images/chat-running-filter.png)
 
 ![The … menu at the top of a chat](images/chat-top-menu.png)
+
+On your computer, open **AI Control Tower** from the left side of Chat. In **Secretary’s overview**, select **Check** to see questions, approvals, failures and stalled work. A possible conflict shows the earlier decision alongside the current statement. **All** also includes work in progress and optional suggestions.
+
+The overview runs on your computer. If you select **Review with AI** and confirm, DayShirube sends excerpts of the request and reply and related decisions to OpenAI. Usage charges apply. You still reply and approve actions yourself.
+
+![A possible conflict with a previous decision in a sample Japanese conversation](images/session-brief.png)
+
+### Prepare a follow-up
+
+A **Suggested follow-up** appears below a reply awaiting review. It takes questions, test results and other details into account. **Insert into reply** appends the suggestion to your draft. You can edit it before sending.
+
+![A suggestion to check a potential conflict with an earlier decision](images/session-draft.png)
+
+In **Secretary’s overview → All**, choose **Check for gaps** or **Prepare the next step** for a running Claude Code or Codex conversation. After you confirm the destination and wording, DayShirube sends that message once when the current job finishes. It uses your subscription allowance for a text reply based on the conversation. It cannot edit files or approve actions.
+
+With **Let the secretary decide**, the same AI reads excerpts of the request and result after completion. It can request a draft, a check, a comparison or a plan. For example, after summarizing meeting notes it might request an invitation draft. It sends at most one instruction in the same conversation without another confirmation. The reply shows the instruction and why it was chosen.
+
+This uses your subscription allowance once for the decision and at most once for the reply. Canceling during the decision prevents the follow-up. The decision already in progress still uses your allowance.
+
+![Follow-up options for a sample Japanese conversation](images/session-follow.png)
+
+You can cancel before the message is sent. DayShirube skips the follow-up if it detects a failure, a pending decision or a possible conflict, or cannot verify a subscription. Restarting the server clears scheduled follow-ups.
 
 ## Start a new chat
 

@@ -41,6 +41,12 @@ with tempfile.TemporaryDirectory() as directory:
              priority="high", status="doing", last_touched=str(date.today())),
     ])
     (tasks.PROJECTS / "misc.yaml").write_text(yaml.safe_dump(project), encoding="utf-8")
+    if "--multi-project" in sys.argv:
+        import account
+        account.work_jobs = lambda ws: True
+        second = dict(project, id="west", name="West", prefix="WEST",
+                      tasks=[dict(id="WEST-1", title="West demo", status="todo", priority="mid")])
+        (tasks.PROJECTS / "west.yaml").write_text(yaml.safe_dump(second), encoding="utf-8")
     activity.days_activity = lambda days, *a, **kw: {day: [] for day in days}
     update_notice.latest_release = lambda *a: None
     # Simulate the advance check while the fixture already holds the editor lock.

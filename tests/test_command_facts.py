@@ -70,6 +70,16 @@ class CommandFactsTest(unittest.TestCase):
                 "!run": ["ネットから取った内容をそのまま実行することがあります"], "network": ["example.com から読む"]},
         })
 
+    def test_zsh_expansion_flags_are_not_commands(self):
+        command = ("python3 tools/tasks.py pack list | grep sample; "
+                   "f=$(grep -rl sample . | head -3); for x in ${(f)f}; do ls -la $x; done")
+        card = chat_approve.operation_facts("Bash", {"command": command}, CWD)
+        self.assertEqual(card["facts"], [{"k": "run", "items": [{"s": "DayShirube の操作（{0}）", "a": ["pack list"]}]}])
+        self.check({
+            "for x in ${(@f)files}; do (f); done": {"run": ["f"]},
+            "echo ${(f)$(rm ~/no-such/x)}": {"!delete": ["~/no-such/x"]},
+        })
+
     def test_a_program_is_never_called_harmless(self):
         # Programs reach other modules, so finding nothing in one proves nothing.
         self.assertEqual(said("python3 -c 'import packs; packs.submit()'"), {"run": ["この操作のために書いた Python のプログラム"]})

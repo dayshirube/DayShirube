@@ -126,6 +126,38 @@ class WebDataSecurityTest(unittest.TestCase):
         for auth in self.cookies.values():
             self.assertEqual(request(self.gate, path, {**headers, **auth}, "POST", body)[0], 403)
 
+    def test_other_sites_cannot_put_the_screen_in_a_frame(self):
+        for path in ("/", "/index.html", "/m.html"):
+            with self.subTest(path=path):
+                status, headers, _ = request(self.pc, path)
+                self.assertEqual((status, headers["X-Frame-Options"]), (200, "SAMEORIGIN"))
+        # A document may hold a frame with another document: it is cut off by its own sandbox instead.
+        html = "/doc-file" + quote(str(self.documents / "images/table.html"))
+        self.assertIsNone(request(self.pc, html)[1]["X-Frame-Options"])
+
+    def test_protections_are_loosened_on_this_pc_only(self):
+        json_headers = {"X-Focus": "1", "Content-Type": "application/json"}
+        profile = self.workspace / "data/profile.yaml"
+
+        def save(port, auth, key, value):
+            return request(port, "/api/settings", {**json_headers, **auth}, "POST", json.dumps({"pref": key, "value": value}))[0]
+
+        for key, value in (("chat_mode", "auto"), ("outside_guard", False), ("skill_grow_auto_adopt", True)):
+            with self.subTest(key=key):
+                before = profile.read_bytes()
+                for auth in self.cookies.values():
+                    self.assertEqual(save(self.gate, auth, key, value), 403)
+                self.assertEqual(profile.read_bytes(), before)
+                self.assertEqual(save(self.pc, {}, key, value), 200)
+                self.assertNotEqual(profile.read_bytes(), before)
+                profile.write_bytes(before)
+        self.assertEqual(save(self.gate, self.cookies["full"], "notify_sound", False), 200)   # other settings still work from outside
+
+        body = json.dumps({"action": "approve-always", "run": "missing", "index": 0})
+        for auth in self.cookies.values():
+            self.assertEqual(request(self.gate, "/api/bots", {**json_headers, **auth}, "POST", body)[0], 403)
+        self.assertEqual(request(self.pc, "/api/bots", json_headers, "POST", body)[0], 400)   # let through: there is no such proposal
+
     def test_mobile_task_add_accepts_only_project_and_title(self):
         auth = {**self.cookies["mobile"], "X-Focus": "1", "Content-Type": "application/json"}
         payload = {"action": "add", "project": "misc", "title": "メモからのタスク"}
