@@ -8,7 +8,7 @@
   const statuses = {needsPlan:"AI付きプランを確認できないため一時停止中",skipped:"今回は見送り",reviewed:"確認済み",unchanged:"変更なし",scheduled:"準備を予約済み",prepared:"AIの下書き",pending:"判断待ち",changed:"要再確認",
     running:"AIが準備中",failed:"準備できませんでした",unavailable:"AIを利用できません",cancelled:"停止済み",empty:"対象なし"};
   const inScope = p => !state.proj.size || state.proj.has(p.id);
-  const agentName = name => name==="codex"?"Codex":"Claude Code";
+  const agentName = name => ({codex:"Codex","bridge-ai":"DayShirube AI"})[name]||"Claude Code";
   const label = rule => [rule.project.name,tr(scopes[rule.kind]),agentName(rule.agent)].join(" · ");
   const cues = {overdue:"期限超過",today:"今日が期限",tomorrow:"明日が期限",week:"7日以内に期限",
     followup:"催促の候補",next:"次にやる仕事",high:"優先度 高",doing:"進行中",todo:"未着手"};
@@ -276,7 +276,7 @@
         error.insertAdjacentHTML("beforeend",button("reload","読み直す"));
       } finally { busy=false;form.inert=false; }
     }
-    const ui={form,body,show,request,button,submit,label,list,edit,close:()=>dlg.close(),
+    const ui={form,body,show,request,button,submit,label,agentName,list,edit,close:()=>dlg.close(),
       // The dialog is closed by now. A failure only leaves the finding in the list.
       settle:id=>send({action:"read"}).then(({revision})=>send({action:"compare_vote",id,vote:"handled",revision}))
         .catch(()=>{}).then(()=>host.refresh())};

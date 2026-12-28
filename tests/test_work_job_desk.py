@@ -247,7 +247,8 @@ class Screen(Base):
         account.clear()
         self.addCleanup(account.clear)
         patch.stopall()
-        for me, want in (({"work_jobs": True}, True), ({}, False), (OSError(), False), (PermissionError(), False)):
+        for me, want in (({"work_jobs": True}, True), ({"watch_projects": True}, False), ({}, False), (OSError(), False),
+                         (PermissionError(), False)):
             account.clear()
             with patch.object(cloud_link, "load", return_value=CONF), patch.object(cloud_link, "me", side_effect=[me]):
                 self.assertIs(account.work_jobs(self.ws), want)

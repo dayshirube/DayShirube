@@ -2,27 +2,34 @@
 "use strict";
 (() => {
   const LEDGER = "@decisions";
+  const CLOUD = "bridge-ai";
   const verdicts = {new:"直し漏れの可能性",ask:"どう扱うか確認が必要"};
   const votes = {handled:"対応中・対応済み",unneeded:"今回は不要",wrong:"内容が違う",
     existing:"既存の仕事で対応中",none:"AIが直し漏れではないと判断"};
   const recordName = path => path===LEDGER?tr("この大枠の有効な決定"):path;
   const row = (text,action="") => `<div class="qr-row"><div>${text}</div>${action}</div>`;
 
-  /* ui: the open dialog of work-ahead.js ({form, body, show, request, button, submit, label, list, edit, close}). */
+  /* ui: the open dialog of work-ahead.js ({form, body, show, request, button, submit, label, agentName, list, edit, close}). */
   function choose(ui,rule) {
     ui.request({action:"compare_sources",project:rule.project},listing=>pick(ui,rule,listing));
   }
 
   // Runs inside a finished request, where the dialog refuses to start another one.
   function pick(ui,rule,listing,unreadable=[]) {
-    const {files,decisions,sourceLimit}=listing;
+    const {files,decisions,sourceLimit,agents}=listing;
     const names=[...(decisions?[LEDGER]:[]),...files];
     const chosen=new Set((rule.sources||(decisions?[LEDGER]:[])).filter(n=>names.includes(n) && !unreadable.includes(n)));
+    // Further projects run on DayShirube AI. The first one may use it too when the plan includes it.
+    const chosenAgent=()=>agents.length>1?ui.form.elements.agent.value:agents[0];
+    const askAgent=agents.length===1?`<p class="discovery-note">${tr("2つ目からの大枠は、DayShirube AI が見回ります。")}</p>`:
+      agents.includes(CLOUD)?`<label class="qr-note">AI<select class="ds-input" name="agent">
+        ${agents.map(a=>`<option value="${a}" ${a===rule.agent?"selected":""}>${ui.agentName(a)}</option>`).join("")}</select></label>`:
+      `<input type="hidden" name="agent" value="${esc(rule.agent)}">`;
     const confirm=()=>{
-      const args={...rule,sources:names.filter(n=>chosen.has(n))};
+      const args={...rule,agent:chosenAgent(),sources:names.filter(n=>chosen.has(n))};
       ui.request({action:"preview",...args},p=>p.unreadable?pick(ui,args,listing,p.unreadable):review(ui,args,p));
     };
-    ui.show(tr("比べる記録を選びます。"),`<strong>${esc(rule.brief)}</strong>
+    ui.show(tr("比べる記録を選びます。"),`<strong>${esc(rule.brief)}</strong>${askAgent}
       ${unreadable.length?`<p role="alert" class="qr-error">${tr("秘密の値を含まない16,000文字以内の資料を選んでください。")} ${unreadable.map(n=>esc(recordName(n))).join(", ")}</p>`:""}
       <section class="ahead-sources">
         <div class="ahead-source-title"><strong>${tr("比べる記録")}</strong><span aria-live="polite"></span></div>
@@ -31,7 +38,7 @@
         <div class="ahead-source-options">${[...names].sort((a,b)=>chosen.has(b)-chosen.has(a)).map(n=>`<label>
           <input type="checkbox" name="source" value="${esc(n)}" ${chosen.has(n)?"checked":""}><span>${esc(recordName(n))}</span></label>`).join("")}</div>
       </section>`,
-      ui.button("back","戻る")+ui.submit("対象を確認"),{back:()=>ui.edit({...rule,sources:[...chosen]}),submit:()=>chosen.size>1&&confirm()});
+      ui.button("back","戻る")+ui.submit("対象を確認"),{back:()=>ui.edit({...rule,agent:rule.agent===CLOUD?"codex":rule.agent,sources:[...chosen]}),submit:()=>chosen.size>1&&confirm()});
     const picker=ui.body.querySelector(".ahead-source-options"), filter=ui.form.elements.filter;
     const update=()=>{
       const term=filter?.value.trim().toLowerCase()||"";
@@ -51,7 +58,7 @@
     ui.show(ui.label(rule),`<strong>${esc(rule.brief)}</strong>
       <div>${tr(rule.workdays?"営業日のみ":"毎日")} · ${esc(rule.at)}</div>
       <p>${tr("指定時刻以降に1日1回まで。目標、選んだ記録の本文、この大枠のタスク{count}件の題名と状態をAIに渡します。記録が変わったあとは、変わった本文を渡します。",{count:p.tasks})}</p>
-      <p>${tr("定額プランの利用枠を1日に最大2回分使います。資料の書き換え・タスクの登録・送信はしません。")}</p>
+      <p>${tr(rule.agent===CLOUD?"DayShirube Cloud を通してAIに送り、Cloudには保存しません。プランのAIの枠を1日に最大2回分使います。資料の書き換え・タスクの登録はしません。":"定額プランの利用枠を1日に最大2回分使います。資料の書き換え・タスクの登録・送信はしません。")}</p>
       ${p.comparisons>1?`<p class="discovery-note">${tr("これで{count}件の大枠を順に見回ります。選んだAIの利用枠を大枠ごとに使います。",{count:p.comparisons})}</p>`:""}
       <section class="ahead-sources"><strong>${tr("AIに渡す記録")}</strong>
         ${p.documents.map(d=>`<details><summary>${esc(recordName(d.path))}</summary><div class="ahead-draft">${esc(d.text)}</div></details>`).join("")}</section>`,

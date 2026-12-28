@@ -75,7 +75,7 @@ AI can check whether a document you hand out still shows an old date or price. I
 
 ![A decision next to the record that says otherwise](images/work-compare.png)
 
-In the development version with a supported AI plan, choose **Add** again and approve a different project. You can set up one comparison per project and stop each separately. While the plan cannot be verified, only the oldest remaining comparison runs.
+In the development version with a supported AI plan, choose **Add** again and approve a different project. DayShirube AI checks every project after the first and uses your plan’s AI allowance. You can set up one comparison per project and stop each separately. While the plan cannot be verified, only the first comparison runs, if it uses your own AI.
 
 Today shows one finding. Open **AI drafts** for the others. Compare both quotes and choose **Add task** if a correction is needed. DayShirube does not edit the document. **Already handled**, **Not needed this time** and **This is wrong** hide the mismatch until the text changes. Take a choice back under **Reviewed mismatches** in the list.
 

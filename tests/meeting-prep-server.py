@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as directory:
     (tasks.PROJECTS / "misc.yaml").write_text(yaml.safe_dump(project), encoding="utf-8")
     if "--multi-project" in sys.argv:
         import account
-        account.work_jobs = lambda ws: True
+        account.work_jobs = account.watch_projects = lambda ws: True
         second = dict(project, id="west", name="West", prefix="WEST",
                       tasks=[dict(id="WEST-1", title="West demo", status="todo", priority="mid")])
         (tasks.PROJECTS / "west.yaml").write_text(yaml.safe_dump(second), encoding="utf-8")
