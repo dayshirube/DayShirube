@@ -78,6 +78,8 @@ def task_sync_loop() -> None:
             if not shared or not on:
                 time.sleep(30)
                 continue
+            # Taken before the round: a save that lands during it, or while the screens are refreshed, starts another one.
+            seen = shared.stamps()
             result = shared.round()
             if any(r.get("changed") for r in result.values()) or asked != task_sync_waiting():
                 refresh_outputs()
@@ -86,7 +88,7 @@ def task_sync_loop() -> None:
             if why != said and why:
                 sys.stderr.write("タスクの同期: " + " / ".join(f"{p}: {_task_sync_word(w)}" for p, w in why.items()) + "\n")
             said = why
-            task_sync_gate.wait(shared, shared.stamps(), lambda: notify_presence.screen_active() or notify_presence.at_desk())
+            task_sync_gate.wait(shared, seen, lambda: notify_presence.screen_active() or notify_presence.at_desk())
         except Exception as ex:
             sys.stderr.write(f"タスクの同期 失敗: {type(ex).__name__}\n")
             time.sleep(60)
