@@ -32,7 +32,8 @@ function startBuyPlan(w = startWish()) {
   const sold = (ACCT.data?.plans || START_AI.pricing?.plans || []).map((p) => p.id);
   return !want || !sold.length ? want : START_BUY_FITS[want].find((id) => sold.includes(id)) || want;
 }
-const startBuyDone = () => !startBuyPlan() || !!startBuyChoice();
+const startBuySeen = () => localStorage.getItem(startBuyKey() + ":seen") === "1";   // the plan of someone who signed in first
+const startBuyDone = () => startBuyPlan() ? !!startBuyChoice() : !startSigninOn() || startBuySeen();
 const startBuyCovered = (a = ACCT.data) => {
   const w = startWish(), p = a?.plan || {};
   return !!a?.linked && !ACCT.error && !a.key_invalid && !!startBuyPlan() && (!w.ai || p.ai === true) && (!w.cloud || p.cloud === true);
@@ -58,7 +59,26 @@ function startBuyPlanInfo() {
   return { id, plan: plans.find((p) => p.id === id) };
 }
 
+const startPlanName = (p = ACCT.data?.plan) => p?.active ? p.plan_name || p.plan : tr("無料");
+// The plan someone already has. Nothing is changed here; the browser page does that.
+function startPlanBody() {
+  const a = ACCT.data, p = a?.plan;
+  if (!a && !ACCT.error) loadAccount();
+  if (!a && !ACCT.error) return `<div data-start-buy-page data-start-account role="status">${loadingShape("lines")}</div>`;
+  const known = p && !ACCT.error && !a.warning && !a.key_invalid;
+  const row = (label, value) => `<div><dt>${I.lock}${tr(label)}</dt><dd>${value}</dd></div>`;
+  const date = (at) => esc(acctDate(at, "Asia/Tokyo"));
+  return `<div class="start-buy" data-start-buy-page data-start-account><p>${tr("何もしなければ、今のまま続きます。")}</p>
+    <dl class="start-plan-kept">${a?.email ? row("メールアドレス", `<bdi>${esc(a.email)}</bdi>`) : ""}
+      ${known ? row("今のプラン", esc(startPlanName(p))) : ""}
+      ${known && p.active && (p.cancel_at || p.period_end) ? row("次の更新日", p.cancel_at ? tr("解約予定日 {0}（日本時間）", { 0: date(p.cancel_at) }) : date(p.period_end)) : ""}</dl>
+    ${known ? "" : notice("warn", tr("プランを確認できません"))}
+    <div class="start-account-acts">${known ? `${a.billing_url ? `<button type="button" class="btn sm" data-start-buy="review">${tr("プランを見直す")} ↗</button>` : ""}`
+      : `<button type="button" class="btn sm" data-start-buy="check" ${ACCT.busy ? "disabled" : ""}>${tr("再確認")}</button>`}</div></div>`;
+}
+
 function startBuyBody() {
+  if (!startBuyPlan()) return startPlanBody();
   const w = startWish(), a = ACCT.data;
   if (!a && !ACCT.error) loadAccount();
   const { id, plan } = startBuyPlanInfo();
@@ -113,6 +133,7 @@ function startBuyBody() {
 
 function startBuyActions() {
   const back = startButton("phone", "戻る");
+  if (!startBuyPlan()) return back + `<button type="button" class="btn primary" data-start-buy="seen">${tr("続ける")}</button>`;
   const w = startWish(), choice = startBuyChoice();
   if (choice === "paid" || choice === "invite" || startBuyCovered()) {
     const phone = choice !== "invite" && startBuyPhoneNext();
@@ -160,6 +181,12 @@ document.addEventListener("click", (e) => {
   const act = e.target.closest("[data-start-buy]")?.dataset.startBuy;
   if (!act) return;
   if (act.startsWith("link-")) { startBuyLink(act); return; }
+  if (act === "seen") { START_BUY.opened = false; localStorage.setItem(startBuyKey() + ":seen", "1"); startGo("complete"); return; }
+  if (act === "review") {
+    START_BUY.opened = true;   // read the plan again when the person comes back
+    accountOpen(ACCT.data?.billing_url);
+    return;
+  }
   if (act === "stop") { START_BUY.opened = false; render(false); return; }
   if (act === "checkout") {
     if (START_BUY.opened || ACCT.busy || !ACCT.data?.billing_url || ACCT.error) return;

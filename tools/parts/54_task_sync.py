@@ -60,15 +60,22 @@ def task_sync_next_id(project_id: str) -> str | None:
 
 
 def task_sync_loop() -> None:
-    """In the background of serve. Costs nothing while no project is shared."""
+    """In the background of serve. Costs nothing while nothing is shared."""
     import time
+    import account_settings
     import notify_presence
     import task_sync_gate
     said, asked = None, task_sync_waiting()
     while True:
         try:
-            shared = _task_sync() if _task_sync_on() else None
-            if not shared:
+            on, keeps = _task_sync_on(), account_settings.kept(ROOT)
+            shared = _task_sync() if on or keeps else None
+            if shared and keeps:
+                try:
+                    account_settings.follow(shared)
+                except (task_sync_gate.Stopped, task_sync_gate.Offline, account_settings.Refused):
+                    pass        # sent the next time round
+            if not shared or not on:
                 time.sleep(30)
                 continue
             result = shared.round()
@@ -115,12 +122,15 @@ def task_sync_act(req: dict) -> dict:
     try:
         if not shared:
             raise task_sync_gate.Stopped("signed_out")
+        if str(req.get("action", "")).startswith("portable-"):
+            import portable_sync
+            return portable_sync.act(shared, req)
         done = task_sync_desk.act(shared, req)
     except (task_sync.Paused, task_sync.Refused, task_sync_gate.Stopped, task_sync_gate.Offline) as ex:
         why = "offline" if isinstance(ex, task_sync_gate.Offline) else str(ex)
         return {"error": _task_sync_word(why), "code": why.partition(":")[0]}
     finally:
-        if req.get("action") != "preview":      # even a sync that was cut off may have changed the file
+        if req.get("action") not in ("preview", "portable-list", "portable-preview"):      # even a sync that was cut off may have changed the file
             refresh_outputs()
     return done if req.get("action") == "preview" else {**done, **task_sync_status(False), "data": app_payload()}
 

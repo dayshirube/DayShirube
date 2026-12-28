@@ -3,6 +3,7 @@
 
 const startRegistered = (path) => chatFolders().find((f) => f.path === path);
 const startEmptyGroup = () => ({ folders: [] });
+const startGroupFilled = (g) => !!(g.project || g.folders.length || ["name", "task", "deadline", "goal", "summary", "due", "member"].some((k) => g[k]?.trim()));
 const startHandoff = () => START.data?.handoff || {};
 function startProjectFields(v) {
   const groups = v.groups || [startEmptyGroup()];
@@ -13,7 +14,7 @@ function startProjectFields(v) {
   const manual = startAiSelection().manual;
   const entries = groups.map((g, i) => {
     const input = (name, label, max, type = "text", hint = "") => `<label class="ds-field">${tr(label)}
-      <input type="${type}" name="${name}" value="${esc(g[name] || "")}" maxlength="${max}" ${hint ? `placeholder="${esc(tr(hint))}"` : ""} ${name === "name" || (name === "task" && g.deadline) ? "required" : ""}></label>`;
+      <input type="${type}" name="${name}" value="${esc(g[name] || "")}" maxlength="${max}" ${hint ? `placeholder="${esc(tr(hint))}"` : ""} ${(name === "name" && (!startSigninCovers() || groups.length > 1 || startGroupFilled(g))) || (name === "task" && g.deadline) ? "required" : ""}></label>`;
     const project = PROJECTS.find((p) => p.id === g.project);
     return `<fieldset data-start-group="${i}" data-start-project="${esc(g.project || "")}">
       ${groups.length > 1 ? `<legend>${tr("プロジェクト {n}", { n: i + 1 })}</legend>` : ""}
@@ -69,12 +70,14 @@ function startReadProjects(form) {
     task.required = !!row.querySelector("[name=deadline]").value;
     task.setCustomValidity(task.required && !task.value.trim() ? tr("期限を設定するタスクを入力してください") : "");
   }
-  const groups = [...form.querySelectorAll("[data-start-group]")].map((row) => ({
+  const rows = [...form.querySelectorAll("[data-start-group]")];
+  const groups = rows.map((row) => ({
     ...startFilesRead(row),
     ...Object.fromEntries([...row.querySelectorAll("input[name]:not([type=radio])")].map((el) => [el.name, el.value])),
     folders: [...row.querySelectorAll("[name=place]")].map((el) => el.value),
     project: row.dataset.startProject, open: !!row.querySelector("details[open]"),
   }));
+  rows.forEach((row, i) => { const name = row.querySelector("[name=name]"); if (name) name.required = !startSigninCovers() || rows.length > 1 || startGroupFilled(groups[i]); });
   return { kind: "projects", groups, place: fd.get("place") || "",
     request: form.dataset.request ||= aiRequestId() };
 }
@@ -194,13 +197,13 @@ function startSummary() {
     ai: selection.manual ? tr("AI なし") : selection.agents[0] ? startAgentName(selection.agents[0]) : startWish().ai ? "DayShirube AI" : "",
     hours: day && [v.work_start + " – " + v.work_end, startDayParts(day).sum, focus && tr(focus)].filter(Boolean).join(" · "),
     projects: project?.name || startStep("projects").detail,
-    phone: tr(startPhoneChoice() === "wish" ? "申し込み後に登録" : "登録済み"),
-    buy: !startBuyPlan() ? tr("なし") : startBuyChoice() === "invite" ? tr("招待") : tr("申し込み済み"),
+    phone: tr({ wish: "申し込み後に登録", kept: "ほかの PC のまま" }[startPhoneChoice()] || "登録済み"),
+    buy: !startBuyPlan() ? (startSigninOn() ? startPlanName() : tr("なし")) : startBuyChoice() === "invite" ? tr("招待") : tr("申し込み済み"),
   };
   const review = startSetupPages().map((id) => {
     const later = startDeferred(id);
     return `<button type="button" data-start-go="${id}" class="start-review-item">
-      <small>${tr(START_LABELS[id])}</small>
+      <small>${tr(startLabel(id))}</small>
       <b>${later ? tr("あとで決める") : esc(values[id] || "–")}</b>${later ? I.clock : I.edit}</button>`;
   }).join("");
   return `<div class="start-result start-summary">

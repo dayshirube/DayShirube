@@ -12,6 +12,8 @@ ABSENT = {"$absent": True}
 
 
 class StandIn:
+    kinds = {"tasks": 1, "settings": 1}
+
     def __init__(self):
         self.users, self.active, self.writes, self.guard = {}, set(), 0, threading.Lock()
 
@@ -20,7 +22,9 @@ class StandIn:
         return json.dumps(self.users, ensure_ascii=False)
 
     def answer(self, user, body):
-        if user not in self.active:
+        units = self.users.get(user, {})
+        kind = body.get("kind") if body["do"] in ("units", "open") else units.get(body.get("unit"), {}).get("kind")
+        if user not in self.active and kind != "settings":
             raise Stopped("no_plan")
         with self.guard:
             return json.loads(json.dumps(getattr(self, body["do"])(self.users.setdefault(user, {}), body)))
@@ -30,8 +34,9 @@ class StandIn:
             raise Refused("no_project")
         return units[body["unit"]]
 
-    def units(self, units, _):
-        return {"units": {k: {f: u[f] for f in ("kind", "format", "id", "name", "prefix", "seq")} for k, u in units.items()}}
+    def units(self, units, body):
+        return {"kinds": self.kinds, "units": {k: {f: u[f] for f in ("kind", "format", "id", "name", "prefix", "seq")} for k, u in units.items()
+                          if body.get("kind") in (None, u["kind"])}}
 
     def open(self, units, body):
         if any(u["kind"] == body["kind"] and (u["id"] == body["id"] or u["prefix"] == body["prefix"]) for u in units.values()):

@@ -15,6 +15,7 @@ from file_lock import exclusive
 from task_sync import Paused, Refused
 
 KIND, FORMAT = "tasks", 1   # what this version shares, and the newest format of it that it can read
+OTHERS = {"settings", "portable"}       # kinds this version knows but does not keep the same here (account_settings.py)
 IN_USE_SECONDS = 60         # between two questions to the gateway while someone is at the PC
 AWAY_SECONDS = 600
 LOOK_SECONDS = 5            # between two looks at the files here, which cost nothing
@@ -48,7 +49,7 @@ class Gate:
 
     def beyond(self):
         """What a newer version shared and this one cannot read: other kinds, and projects in a newer format."""
-        return [v for v in self.units().values() if v["kind"] != KIND or v["format"] > FORMAT]
+        return [v for v in self.units().values() if v["kind"] not in OTHERS and (v["kind"] != KIND or v["format"] > FORMAT)]
 
     def news(self, unit, since):
         if unit not in self.units():
@@ -103,7 +104,10 @@ def over_https(conf: dict) -> Gate:
             raise Offline(str(exc.code)) from exc
         except (OSError, ValueError) as exc:
             raise Offline(type(exc).__name__) from exc
-    return Gate(ask)
+    import hashlib
+    gate = Gate(ask)
+    gate.identity = hashlib.sha256((conf["url"] + "\0" + conf["token"]).encode()).hexdigest()
+    return gate
 
 
 def looks_secret(text: str) -> bool:

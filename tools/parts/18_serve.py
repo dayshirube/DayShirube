@@ -2813,6 +2813,7 @@ def serve(port: int = 8765) -> None:
         threading.Thread(target=slack_listen, daemon=True).start()   # Slack の bot（つないだときだけ。tools/slack_link.py）
         refresh_outputs()
         backup("自動バックアップ: serve 起動時")
+        threading.Thread(target=task_sync_loop, daemon=True).start()   # tasks shared through Cloud (parts/54_task_sync.py)
         threading.Thread(target=pcsync_loop, daemon=True).start()   # PC 間の同期（リモートがあるときだけ。起動してすぐ取り込み、あとは数分おき。parts/26_pcsync.py）
         import remote
         threading.Thread(target=remote.run_in_serve, args=(ROOT, port), daemon=True).start()   # スマホの入口と Azure Relay（preferences.remote のときだけ。tools/remote.py）

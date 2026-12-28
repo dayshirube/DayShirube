@@ -5,6 +5,9 @@ const startPhoneKey = () => "focus-start-phone:" + D.root;
 const startPhoneChoice = () => localStorage.getItem(startPhoneKey());
 let startPhone = null;
 
+// Signed in first, with Cloud: another PC is probably the one the phone opens, so staying with it is the first choice.
+const startPhoneOther = () => startSigninOn() && startPhone?.stage === "ready";
+
 function startPhoneBody() {
   const p = startPhone || {}, r = p.remote;
   const stage = p.stage || "loading";
@@ -37,7 +40,7 @@ function startPhoneBody() {
       ${stage === "existing" ? `<p>${esc(r.devices.map(d => d.name).join(" · "))}</p>` : ""}
       ${["ready", "wish"].includes(stage) ? `<p>${tr("外出先から予定やタスクを確認できます。AI を設定した場合はチャットも使えます。")}</p>
       ${stage === "wish" ? startWishToggle("cloud", "Cloud 機能を追加する", "スマホから使うのに必要です。申し込みは最後にまとめて行います。") :
-        `<small>${tr("スマホからのアクセスを許可すると、登録用の QR コードが表示されます。")}</small>`}` : ""}
+        `<small>${tr(startPhoneOther() ? "スマホの接続先は PC 1台だけです。この PC に変えるときは、先にほかの PC の［設定 → スマホ］でオフにします。" : "スマホからのアクセスを許可すると、登録用の QR コードが表示されます。")}</small>`}` : ""}
       ${stage === "error" ? `<a href="#/settings?tab=remote">${tr("スマホの設定を開く")}</a>` : ""}`;
   }
   return `<div class="start-phone" data-phone-stage="${stage}" role="status" aria-live="polite">${content}</div>
@@ -53,6 +56,7 @@ function startPhoneActions() {
     return (stage === "existing" ? button("connect", "端末を追加") : "") + button("registered", "続ける", true);
   if (stage === "wish")
     return button("later", "あとで設定する") + `<button type="button" class="btn primary" data-start-phone="wish" ${startWish().cloud ? "" : "disabled"}>${tr("続ける")}</button>`;
+  if (startPhoneOther()) return button("connect", "この PC につなぐ") + button("kept", "今のまま続ける", true);
   const primary = {
     ready: button("connect", "スマホをつなぐ", true),
     error: button("retry", "再試行", true), expired: button("connect", "新しい番号を出す", true),
@@ -169,7 +173,7 @@ document.addEventListener("click", e => {
   const act = e.target.closest("[data-start-phone]")?.dataset.startPhone;
   const p = startPhone;
   if (!act || !p) return;
-  if (act === "later" || act === "registered" || act === "wish") {
+  if (["later", "registered", "wish", "kept"].includes(act)) {
     if (act === "later") setStartWish({ cloud: false });
     localStorage.setItem(startPhoneKey(), act);
     startGo("next");

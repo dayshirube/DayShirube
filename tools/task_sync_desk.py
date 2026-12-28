@@ -5,11 +5,12 @@ Reasons travel as the same short words the command line uses; the screen has a s
 """
 from __future__ import annotations
 
+import account_settings
 import task_sync
 from task_sync_file import ABSENT, decode
 from task_sync_gate import Offline, Shared, Stopped
 
-ACTIONS = ("preview", "start", "join", "now", "choose", "leave", "end")
+ACTIONS = ("preview", "start", "join", "now", "choose", "leave", "end", "settings-keep", "settings-forget")
 
 
 def text(value) -> str:
@@ -42,8 +43,20 @@ def here(shared: Shared) -> dict:
     return {"git": task_sync.uses_git(shared.workspace), "at": last.get("at"), "here": rows}
 
 
+def settings(shared: Shared) -> dict:
+    """The name, hours and look kept with the account (account_settings.py). They need no plan, so they are asked for apart."""
+    try:
+        return account_settings.look_up(shared)
+    except (Stopped, Offline, task_sync.Refused, KeyError, TypeError):
+        return {"can": False, "on": bool(account_settings.kept(shared.workspace)), "values": None}
+
+
 def there(shared: Shared) -> dict:
-    """What the account holds and this PC does not have yet. One request."""
+    """What the account holds and this PC does not have yet."""
+    return {**projects(shared), "settings": settings(shared)}
+
+
+def projects(shared: Shared) -> dict:
     try:
         found, mine = shared.gate.projects(), shared.names()
     except (Stopped, Offline, task_sync.Refused) as exc:
@@ -60,6 +73,9 @@ def act(shared: Shared, request: dict) -> dict:
         raise ValueError("action が不明です")
     if do == "preview":
         return shared.client(project).preview()
+    if do.startswith("settings-"):
+        (account_settings.keep if do == "settings-keep" else account_settings.forget)(shared)
+        return {}
     if do == "now":
         shared.round()
         return {}

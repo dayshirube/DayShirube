@@ -118,8 +118,17 @@ If you already have an account, for example on a second PC, press **I have an ac
 
 1. A browser opens. Sign in with your usual account.
 2. When it shows the same number as the screen, press **この PC をつなぐ** (Connect this PC). This page is in Japanese.
-3. Tasks shared from your other PCs appear in a list. Tick the ones you want and press **Use on this PC**.
-4. Press **Continue** to finish the remaining settings.
+3. Under **How will you use this PC?**, choose one.
+   - **Bring my usual settings**: your name, look and work hours are filled in. Anything you change stays on this PC.
+   - **Keep this PC separate**: for work, for example. Only the account and plan are the same, and the rest starts empty.
+4. Press **Continue** to go on to the same settings as below.
+
+![Choose to bring your usual settings or keep this PC separate](images/start-use.png)
+
+To bring your settings, first turn on **Bring to my other PCs** under Settings → Account on your usual PC. Recurring meetings and AI sign-ins are not brought over.
+Tasks from your other PCs appear in the project step. Tick the ones you want and press **Save and continue**.
+
+The settings are as follows.
 
 1. **Choose the look and language**
    - There are 10 languages. Chat replies and voice input use the same one. Tasks and notes you write are not translated.

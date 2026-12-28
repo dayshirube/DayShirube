@@ -34,6 +34,10 @@ PC の「開発者 → このPCの利用統計」で一般ユーザー・自分�
 - 連携のカードは `settingsIntCard({ icon, name, desc, on, status, warn, actions, body })` で描きます。連携を足すときはこれを使い、`settingsIntegrations()` に1行足します。
 - 計画の組み方・学習・データ・表示の欄は、今後この画面に足します。
 
+## ほかの PC に引き継ぐ
+
+「アカウント」のカードの下に出るスイッチです（`settings-account.js` の `accountCarryPanel`）。オンにすると、名前・勤務時間・昼休み・集中したい時間帯・表示言語・着せ替えをアカウントに預け、次の PC の[最初の設定](onboarding.md)を入力済みにします。既定はオフで、オフにすると預けた分を消します。別の PC が預けているときは、置き換わることを知らせ、消すボタンも出します。契約は要りません。Cloud 側が対応していない環境では出しません。
+
 ## ほかの PC とそろえるもの
 
 「アカウント」の下に出る、選んだ大枠のタスクを自分の PC 同士で同じにする欄です（開発中）。しくみは [task-sync](../commands/task-sync.md)、画面は `app/js/features/task-sync.js`、窓口は `/api/task-sync`（`tools/task_sync_desk.py`）です。

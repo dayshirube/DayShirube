@@ -47,7 +47,8 @@ class Desk(base.Workspace):
         shown = desk.here(self.shared(self.a))
         self.assertEqual(shown["here"], [{"id": "grow", "ok": True, "why": "", "held": [], "blocked": []}])
         self.assertTrue(shown["at"])
-        self.assertEqual(desk.there(self.shared(self.b)), {"there": [{"id": "grow", "name": "grow", "prefix": "GROW"}], "newer": 0, "cloud": "ok"})
+        self.assertEqual(desk.there(self.shared(self.b)), {"there": [{"id": "grow", "name": "grow", "prefix": "GROW"}], "newer": 0, "cloud": "ok",
+                                                         "settings": {"can": True, "on": False, "values": None}})
         self.assertEqual(desk.there(self.shared(self.a))["there"], [])
         self.act(self.b, "join")
         self.assertTrue(self.other.exists())
@@ -95,7 +96,8 @@ class Desk(base.Workspace):
         for error, cloud in ((gate.Stopped("no_plan"), "no_plan"), (gate.Stopped("signed_out"), "signed_out"), (gate.Stopped("off"), "off"),
                              (gate.Offline("down"), "offline"), (task_sync.Refused("bad_request"), "off")):
             with self.subTest(cloud):
-                self.assertEqual(desk.there(failing(error)), {"there": [], "newer": 0, "cloud": cloud})
+                self.assertEqual(desk.there(failing(error)), {"there": [], "newer": 0, "cloud": cloud,
+                                                              "settings": {"can": False, "on": False, "values": None}})
 
     def test_a_workspace_that_syncs_through_git(self):
         subprocess.run(["git", "init", "-q", str(self.a)], check=True)

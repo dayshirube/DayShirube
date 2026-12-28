@@ -157,6 +157,13 @@ async function run() {
     }
 
     await shot("start-intro", "#/start?step=intro", "[data-start-page=intro]");
+    // Signed in on a second PC, whose first PC keeps its settings with the account.
+    await page.evaluate(name => {
+      ACCT.data = { linked: true, email: "tanaka@example.com", key_id: "sample", plan: {} };
+      Object.assign(START_SIGNIN, { owner: accountIdentity(ACCT.data), state: "ready", cloud: "ok", settings: { can: true, on: false, values: { name } } });
+    }, L("田中"));
+    await shot("start-use", "#/start?step=account", "[data-start-page=account] .start-uses", null, ".start-wizard");
+    await page.evaluate(() => { ACCT.data = null; START_SIGNIN.owner = ""; });
     // はじめに: 完了画面と、設定のあとの「はじめの一歩」（今日の画面の上）
     await page.evaluate(() => localStorage.setItem(startAgentKey(), "claude"));
     await page.route((u) => u.pathname === "/api/start" && !u.search, async (r) => { const res = await r.fetch(); const j = await res.json();

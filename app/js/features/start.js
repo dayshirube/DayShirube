@@ -52,6 +52,7 @@ function startButton(target, label, primary = false, disabled = false) {
 }
 
 const START_LABELS = { welcome: "見た目", ai: "AI", hours: "働く時間", projects: "プロジェクト", phone: "スマホ", buy: "申し込み" };
+const startLabel = (id) => id === "buy" && !startBuyPlan() ? "プラン" : START_LABELS[id];
 function startDeferred(id) {
   if (id === "phone") return startPhoneChoice() === "later";
   if (id === "buy") return startBuyChoice() === "later";
@@ -59,8 +60,8 @@ function startDeferred(id) {
   return id === "hours" ? state.hours_deferred : id === "projects" && state.deferred;
 }
 
-// The subscribe step only appears when DayShirube AI or Cloud was picked.
-const startSetupPages = () => START_SETUP_PAGES.filter((id) => id !== "buy" || startBuyPlan());
+// The last step subscribes when DayShirube AI or Cloud was picked. Someone who signed in first sees the plan they have.
+const startSetupPages = () => START_SETUP_PAGES.filter((id) => id !== "buy" || startBuyPlan() || startSigninOn());
 
 function startProgress(page) {
   const pages = startSetupPages();
@@ -78,7 +79,7 @@ function startProgress(page) {
     const done = page === "complete" || (id === "welcome" ? current !== 0 : startIsDone(id));
     const state = i === current ? "current" : !done ? "todo" : startDeferred(id) ? "deferred" : "done";
     const just = entering && state === "done" && (i === current - 1 || (page === "complete" && i === total - 1));
-    const title = tr(START_LABELS[id]);
+    const title = tr(startLabel(id));
     const hint = state === "deferred" ? tr("{name}（あとで決める）", { name: title }) : title;
     const inner = `<span class="start-node-dot">${state === "deferred" ? I.clock : state === "done" ? I.check : i + 1}</span><span class="start-node-name">${esc(title)}</span>`;
     return `<li class="start-node ${state}${just ? " just" : ""}">${done && i !== current
@@ -141,6 +142,7 @@ function viewStart() {
   if (!SERVED) return `<h1>${tr("はじめに")}</h1><p class="readonly-note">${tr("経由（http://localhost:8765）で使えます。")}</p>`;
   const launchIntro = startParam() === "intro";
   loadStart();
+  if (startSigninStored() && !ACCT.data && !ACCT.error && !ACCT.loading) loadAccount().then(startSigninPaint);
   if (!launchIntro && (!START.data || START.language !== uiLanguage)) return `<section class="panel start-wizard"><h1>${tr("はじめに")}</h1>
     <p role="status">${esc(START.error || tr("確認しています…"))}</p>${START.error ? `<button class="btn" data-start-refresh>${tr("再試行")}</button>` : ""}
     ${startButton("today", "スキップ")}</section>`;
@@ -155,7 +157,7 @@ function viewStart() {
     START.enter.celebrate = page === "complete" && START_PAGES.includes(from) && startMotion();
   }
   if (page === "intro") return startIntro();
-  const titles = { account: startSigninLinked() ? "アカウントにつなぎました" : "アカウントにログイン", buy: "内容を確認して申し込む", phone: "どこにいても、あなたの秘書と。", welcome: "表示を設定する", complete: "あなたの仕事環境が整いました。", later: "あとから設定" };
+  const titles = { account: startSigninTitle(), buy: startBuyPlan() ? "内容を確認して申し込む" : "プランを確かめる", phone: "どこにいても、あなたの秘書と。", welcome: "表示を設定する", complete: "あなたの仕事環境が整いました。", later: "あとから設定" };
   const n = START_PAGES.indexOf(page);
   const previous = n > 0 ? startButton(START_PAGES[n - 1], "戻る") : n === 0 ? startButton("welcome", "戻る") : "";
   const next = startButton("next", "続ける", true, page === "ai" && !startAgents().length && !startWish().ai);
@@ -171,15 +173,16 @@ function viewStart() {
           : `<p>${tr("同期先は未設定です。別の PC から引き継ぐ場合は、新しく登録する前に同期の準備をしてください。")}</p>
             <button class="btn" type="button" data-start-sync-help>${tr("同期の準備をチャットで相談する")}</button>`}</details>` : ""}
       ${startLook()}</div>`;
-    actions = startButton("intro", "戻る") + startButton("ai", "この見た目で続ける", true);
+    actions = startButton(startSigninOn() ? "account" : "intro", "戻る") + startButton("ai", "この見た目で続ける", true);
   } else if (page === "ai") {
-    body = `<p>${esc(s.why)}</p>${startAiPaths(s)}`;
+    body = `<p>${esc(s.why)}</p>${startSigninOn() ? `<p class="sub">${tr("Claude Code・Codex のログインは、PC ごとに必要です。")}</p>` : ""}${startAiPaths(s)}`;
     actions = previous + startButton("manual", "AI なしで進む") + next;
   } else if (page === "hours" || page === "projects") {
     const help = page === "projects" && startAiSelection().manual
       ? tr("仕事ごとにタスクをまとめます。フォルダを選ばず、名前だけでも始められます。") : s.why;
-    body = `<p>${esc(help)}</p>${startForm(page)}`;
-    actions = `${previous}${startButton("defer-" + page, "あとで決める")}<button type="submit" form="start-main-form" class="btn primary">${tr("保存して続ける")}</button>
+    body = `<p>${esc(help)}</p>${page === "projects" ? startSigninProjects() : ""}${startForm(page)}`;
+    const busy = page === "projects" && START_SIGNIN.busy;
+    actions = `${previous}${startButton("defer-" + page, "あとで決める")}<button type="submit" form="start-main-form" class="btn primary" ${busy ? "disabled" : ""}>${busy ? startSpinner() : ""}${tr(busy ? "タスクを受け取っています…" : "保存して続ける")}</button>
       ${page === "projects" && s.done ? next : ""}`;
   } else if (page === "phone") {
     body = startPhoneBody();
@@ -360,14 +363,16 @@ function startMeetingRow(m = {}) {
 function startForm(page) {
   const kind = { hours: "basics", projects: "projects", later: "person" }[page];
   const draft = START.draft?.kind === kind ? START.draft : null;
-  const v = draft || startStep(page)?.actions.find((a) => a.form === kind)?.values || {};
-  const field = (label, name, { required = false, max = 40, placeholder = "" } = {}) => `<label class="ds-field">${tr(label)}
+  const saved = startStep(page)?.actions.find((a) => a.form === kind)?.values || {};
+  const v = draft || (kind === "basics" ? startCarriedHours(saved) : saved);
+  const mark = (key) => kind === "basics" ? startCarried(key, startCarriedSame(key, v)) : "";
+  const field = (label, name, { required = false, max = 40, placeholder = "" } = {}) => `<label class="ds-field"><span>${tr(label)} ${name === "name" ? mark(name) : ""}</span>
     <input type="text" name="${name}" value="${esc(v[name] || "")}" maxlength="${max}" ${required ? "required" : ""} placeholder="${esc(tr(placeholder))}"></label>`;
   let fields;
   if (kind === "basics") {
     fields = `${field("名前", "name", { required: true, placeholder: "例: 田中" })}
-      <div class="start-hours-pair"><fieldset><legend>${tr("勤務時間")}</legend><div class="set-work-hours">${settingsTimeRange("work", v.work_start, v.work_end)}</div></fieldset>
-      <fieldset><legend>${tr("昼休み")} <label class="start-no-lunch"><input type="checkbox" name="no_lunch" ${v.no_lunch ? "checked" : ""}> ${tr("休憩の時間は未定")}</label></legend>
+      <div class="start-hours-pair"><fieldset><legend>${tr("勤務時間")} ${mark("work_start")}</legend><div class="set-work-hours">${settingsTimeRange("work", v.work_start, v.work_end)}</div></fieldset>
+      <fieldset><legend>${tr("昼休み")} ${mark("lunch_start")} <label class="start-no-lunch"><input type="checkbox" name="no_lunch" ${v.no_lunch ? "checked" : ""}> ${tr("休憩の時間は未定")}</label></legend>
         <div class="set-work-hours" data-lunch ${v.no_lunch ? "hidden" : ""}>${settingsTimeRange("lunch", v.lunch_start || "12:00", v.lunch_end || "13:00")}</div></fieldset></div>
       ${startDay(v)}
       ${startFocus(v)}
@@ -393,7 +398,7 @@ function startForm(page) {
 function startFocus(v) {
   const cur = v.focus_time ?? D.profile?.preferences?.focus_time ?? "";
   const label = tr("集中したい時間帯");
-  return `<div class="start-look-row start-focus"><span><b>${label}</b><small>${tr("優先度の高い仕事をこの時間に寄せます。")}</small></span>
+  return `<div class="start-look-row start-focus"><span><b>${label} ${startCarried("focus_time", startCarriedSame("focus_time", { focus_time: cur }))}</b><small>${tr("優先度の高い仕事をこの時間に寄せます。")}</small></span>
     <input type="hidden" name="focus_time" value="${esc(cur)}">
     ${segBar("data-start-focus", [...new Set(["", "午前", "午後", cur])].map((k) => [k, esc(tr(k || "決めていない"))]), cur, { label })}</div>`;
 }
@@ -420,6 +425,7 @@ function startReadForm(form) {
 function startRemember(form) {
   START.draft = startReadForm(form);
   if (START.draft.kind === "projects") form.querySelector("[data-project-summary]").innerHTML = startProjectSummary(START.draft);
+  if (START.draft.kind === "basics") startCarriedPaint(form, START.draft);
   if (START.draft.kind === "basics") startDayPaint(form.querySelector("[data-start-day]"), START.draft);
 }
 
@@ -553,7 +559,7 @@ async function startOpenChat() {
 }
 
 async function startSubmit(form, requested = "", override = null) {
-  if (START.saving) return;
+  if (START.saving || START_SIGNIN.busy) return;
   const req = override || startReadForm(form);
   if (req.kind === "basics" && !startDayModel(req)) {
     const day = form.querySelector("[data-start-day]");
@@ -562,6 +568,11 @@ async function startSubmit(form, requested = "", override = null) {
     return;
   }
   if (!override) START.draft = req;
+  if (req.kind === "projects" && startSigninChosen().length) {
+    await startSigninReceive();
+    if (Object.keys(START_SIGNIN.failed).length || route() !== "start") return;   // each row says why; pressing again retries
+  }
+  if (req.kind === "projects" && startSigninCovers() && !req.groups.some(startGroupFilled)) return startGo(requested || "next", true);
   START.saving = true;
   START.saveError = "";
   const buttons = document.querySelectorAll('.start-wizard [type="submit"], .start-wizard [data-start-choice]');

@@ -17,6 +17,10 @@ const shot = files => dir => Object.fromEntries(Object.entries(files).map(([name
 const PEOPLE = ["--people", "--chat-agents"], WORK = { server: [], script: "meeting-prep-server.py" };
 
 module.exports = [
+  { test: "ai-sessions", server: ["--chat-agents", "--starter-packs"],
+    env: dir => ({SESSION_BRIEF_SHOTS: dir, SESSION_FOLLOW_SHOTS: dir}),
+    photos: {"session-brief": "ja.png", "session-draft": "ja-draft.png", "session-follow": "ja-follow.png"},
+    en: {"session-brief": "en.png", "session-draft": "en-draft.png", "session-follow": "en-follow.png"} },
   { test: "ai-history", server: ["--ai-history", "--chat-agents"], args: inDir("a.png"), photos: { "ai-history": "a.png" } },
   { test: "skill-history", server: ["--skill-history", "--chat-agents"], args: inDir("a.png"), photos: { "skill-history": "a.png" } },
   { test: "skill-effects", server: ["--skill-history", "--skill-effects", "--chat-agents"], env: dir => ({ SHOT: path.join(dir, "a.png") }), photos: { "skill-effects": "a.png" } },

@@ -11,8 +11,14 @@ const startDark = (ui) => ui.theme ? ui.theme === "dark" : matchMedia("(prefers-
 function startLook() {
   const skins = startSkies();
   const fresh = !START.data.existing && !startOpened() && !D.ui?.skin && !D.ui?.accent && !D.ui?.theme && !startStep("hours")?.done && !startStep("projects")?.done;
-  const ui = START.look ||= { ...lookPick(D.ui), language: uiLanguage,
+  const carried = startCarriedLook(skins);
+  const first = !START.look, ui = START.look ||= { ...lookPick(D.ui), language: uiLanguage,
     ...(fresh && skins.some((p) => p.id === "skin-aurora") ? { skin: "skin-aurora", theme: "dark" } : {}) };
+  if (first) START.lookCarried = false;
+  if (carried && !START.lookCarried) {   // after a reload the account answers later than the first drawing
+    Object.assign(ui, carried);
+    START.lookCarried = true;
+  }
   const seg = (attr, items, cur, name) => `<div class="start-look-row"><b>${tr(name)}</b>
     <div class="seg" role="group" aria-label="${esc(tr(name))}">${items.map(([v, label]) =>
       `<button type="button" data-preview="${attr}" value="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}">${esc(tr(label))}</button>`).join("")}</div></div>`;
@@ -22,7 +28,9 @@ function startLook() {
       <i style="background:linear-gradient(125deg,${c.orbs[0]},${c.page},${c.orbs[1]})"></i>${esc(p.official ? tr(p.name) : p.name)}</button>`;
   });
   const accents = LOOK_ACCENTS.map(([k, label, c]) => `<button type="button" class="look-ac${ui.accent === k ? " on" : ""}" style="--c:${c}" title="${esc(tr(label))}" data-preview="accent" value="${k}" aria-label="${esc(tr(label))}" aria-pressed="${ui.accent === k}">${I.check || ""}</button>`).join("");
+  const same = carried && Object.keys(carried).length && Object.entries(carried).every(([k, value]) => (ui[k] || "") === value);
   return `<div class="start-look" data-start-look>
+    ${same ? `<p class="start-carried-line"><span class="badge">${tr("引き継ぎ")}</span> ${tr("いつもの見た目です。変えると、この PC だけに反映します。")}</p>` : ""}
     ${seg("language", Object.entries(UI_LANGUAGES), ui.language, "表示言語 / Language")}
     ${startSample(ui)}
     <div class="start-skins" role="group" aria-label="${tr("普段の画面の着せ替え")}">${swatches.join("")}
@@ -104,6 +112,7 @@ async function startSaveLook() {
     lookApply();
     renderChrome();
     START.look = null;
+    if (startSigninOn()) startSigninRemember({ look: true });
     START.saving = false;
     if (route() === "start") startGo("ai");
   } catch (err) {
