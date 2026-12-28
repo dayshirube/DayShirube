@@ -1465,7 +1465,7 @@ def serve(port: int = 8765) -> None:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     import launcher_home
                     if req.get("project") is not None:
-                        done = launch_project_link(str(req["project"]), int(req.get("link", -1)))
+                        done = launch_project_link(str(req["project"]), int(req.get("link", -1)), req.get("folder"))
                         launcher_home.record(GEN, f"link:{req['project']}:{int(req.get('link', -1))}")
                         return self._json(200, {"launched": done})
                     done = launch(str(req.get("id") or ""))

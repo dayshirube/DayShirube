@@ -29,6 +29,20 @@ document.addEventListener("click", async (e) => {
     if (mg.dataset.src) { location.hash = "#/minutes"; setTimeout(() => minSelect("m:" + id), 50); } else { if (route() !== "memo") location.hash = "#/memo"; setTimeout(() => memoOpen(id), 50); } return; }
   const cho = el.closest("[data-chat-open]"); if (cho) { chatOpen(cho.dataset.chatOpen, (CH.openMode === "new") !== (e.ctrlKey || e.metaKey || e.shiftKey)); return; }
   const com = el.closest("[data-chat-openmode]"); if (com) { CH.openMode = com.dataset.chatOpenmode; localStorage.setItem("focus-chat-open", CH.openMode); render(false); return; }
+  const projectChat = el.closest("[data-project-chat]");
+  if (projectChat) {
+    e.stopPropagation();
+    const { projectChat: proj, workFolder: place } = projectChat.dataset;
+    await chatWhenReady();
+    const valid = () => chatFolders().some(f => f.pid === proj && f.path === place);
+    if (!valid()) return toast(tr("作業先が見つかりません。プロジェクトから選び直してください。"), "err");
+    const pane = await chatOpenDraft("", { proj, place, valid, open: false });
+    if (pane) {
+      await closeDrawer();
+      await chatShowDraft(pane);
+    }
+    return;
+  }
   const cni = el.closest("[data-chat-new-in]"); if (cni) { e.stopPropagation(); chatNewConversation("", chatFolderOf(cni.dataset.chatNewIn),true); return; }
   const running = el.closest("[data-chat-running-only]");
   if (running) {

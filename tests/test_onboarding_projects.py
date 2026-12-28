@@ -50,6 +50,27 @@ class StartProjects(unittest.TestCase):
         self.assertEqual(len(tasks.work_folders()), 2)
         self.assertFalse(list(self.a.iterdir()) + list(self.b.iterdir()))
 
+    def test_project_links_follow_work_folder_registration(self):
+        tasks.start_projects(self.req)
+        project = next(p for p in tasks.load_projects() if p["name"] == "Website")
+        pid = project["id"]
+        saved = [{"title": "Readme", "url": tasks._file_url(self.a / "README.md")},
+                 {"title": "Source", "url": tasks._file_url(self.a) + "/"}]
+        project["links"] = saved
+        library = {"project": pid, "role": "docs", "path": str(self.root / "library")}
+        links = tasks.project_links(project, [library, *tasks.load_folders()])
+        self.assertEqual([l["title"] for l in links], ["Readme", "Source", "docs"])
+        self.assertEqual([l.get("work_folder") for l in links], [None, str(self.a), str(self.b)])
+        self.assertNotIn("work_folder", saved[1])
+        with patch("launcher_home.IS_MAC", True), patch("subprocess.Popen") as opened:
+            tasks.launch_project_link(pid, 1, str(self.b))
+            self.assertIn(str(self.b), opened.call_args.args[0])
+            tasks.folder_remove(str(self.a))
+            with self.assertRaises(ValueError):
+                tasks.launch_project_link(pid, 0, str(self.a))
+            opened.assert_called_once()
+        self.assertEqual(tasks.project_links(project, tasks.load_folders())[:2], saved)
+
     def test_registered_chat_folder_checks_project_and_path(self):
         tasks.start_projects(self.req)
         with patch.object(tasks, "under_home", return_value=True):

@@ -25,6 +25,8 @@ If you can’t find a screen, turn it on with the slider icon at the bottom of t
 
 In [Settings → Project](#/settings?tab=projects), enter a name and register it. Use the pencil icon to change its name or color later. To use an existing folder for documents and chats, register it under **Work folders** for that project.
 
+Registered folders appear in the conversation folder picker and the launcher. On desktop, open [Categories](#/projects) or a task’s details. Select a folder name to open it, or the speech bubble beside it to start a conversation there.
+
 ![Project settings](images/settings-projects.png)
 
 ## Home
