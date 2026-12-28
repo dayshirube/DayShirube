@@ -140,6 +140,21 @@ class Window(base.Workspace):
             again = tasks.task_sync_act({"action": "start", "project": "grow"})
             self.assertTrue(again["error"] and again["code"])
 
+    def test_looking_at_skills_changes_nothing_and_a_press_draws_the_screen_again(self):
+        shared = self.shared(self.a)
+        self.cloud.kinds = {**self.cloud.kinds, "portable": 1}
+        skill = shared.workspace / "skills/demo/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("hello")
+        with patch.object(tasks, "_task_sync", return_value=shared), patch.object(tasks, "refresh_outputs") as drawn, \
+                patch.object(tasks, "app_payload", return_value={"projects": []}):
+            row, = tasks.task_sync_act({"action": "portable-review"})["items"]
+            drawn.assert_not_called()
+            done = tasks.task_sync_act({"action": "portable-apply", "items": [{"key": row["key"], "do": "send", "code": row["code"]}]})
+            drawn.assert_called_once()
+            self.assertEqual((done["results"], done["data"]), ([{"key": "skills/demo", "ok": True, "why": ""}], {"projects": []}))
+            self.assertEqual(tasks.task_sync_act({"action": "portable-apply", "items": []})["code"], "busy")
+
 
 if __name__ == "__main__":
     unittest.main()

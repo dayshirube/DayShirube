@@ -115,6 +115,9 @@ def task_sync_status(ask_cloud: bool) -> dict:
     return {"linked": True, **(task_sync_desk.there(shared) if ask_cloud else task_sync_desk.here(shared))}
 
 
+_TASK_SYNC_LOOKS = ("preview", "portable-review")      # these change nothing
+
+
 def task_sync_act(req: dict) -> dict:
     """A button in Settings > Account. A reason it cannot be done comes back as `code`, with the sentence of the command line."""
     import task_sync
@@ -126,15 +129,16 @@ def task_sync_act(req: dict) -> dict:
             raise task_sync_gate.Stopped("signed_out")
         if str(req.get("action", "")).startswith("portable-"):
             import portable_sync
-            return portable_sync.act(shared, req)
-        done = task_sync_desk.act(shared, req)
+            done = portable_sync.act(shared, req)
+        else:
+            done = task_sync_desk.act(shared, req)
     except (task_sync.Paused, task_sync.Refused, task_sync_gate.Stopped, task_sync_gate.Offline) as ex:
         why = "offline" if isinstance(ex, task_sync_gate.Offline) else str(ex)
         return {"error": _task_sync_word(why), "code": why.partition(":")[0]}
     finally:
-        if req.get("action") not in ("preview", "portable-list", "portable-preview"):      # even a sync that was cut off may have changed the file
+        if req.get("action") not in _TASK_SYNC_LOOKS:      # even a sync that was cut off may have changed the file
             refresh_outputs()
-    return done if req.get("action") == "preview" else {**done, **task_sync_status(False), "data": app_payload()}
+    return done if req.get("action") in _TASK_SYNC_LOOKS else {**done, **task_sync_status(False), "data": app_payload()}
 
 
 def _task_sync_report(result: dict) -> bool:

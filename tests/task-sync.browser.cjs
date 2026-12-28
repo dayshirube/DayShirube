@@ -17,6 +17,19 @@ const held = [
   { task: 'STORE-1', field: 'due', mine: '2027-01-15', theirs: '2027-01-20', code: 'c1' },
   { task: 'STORE-2', field: 'status', mine: 'doing', theirs: 'waiting', code: 'c2' },
   { task: 'STORE-1', field: '*', mine: 'edited', theirs: 'deleted', code: 'c3' }];
+const entry = (key, state, code, lines = [], more = {}) => ({ key, state, code, shared: state !== 'new', cautions: [], changes: lines.length ? [{ file: '', lines }] : [], ...more });
+const fresh = () => [
+  entry('data/daily/2099-01-05.md', 'arrived', 'c3', [['', '1. 見積もりを出す'], ['', '09:00-10:30  見積もりの確認']]),
+  entry('skills/weekly-report', 'receive', 'c1', [], { cautions: ['program', 'command'], changes: [
+    { file: 'SKILL.md', lines: [['', '# 週報'], ['-', '1. 先週のタスクを読む'], ['+', '1. 先週のタスクと記録を読む'], ['+', '2. `python3 scripts/run.py` で集計する']] },
+    { file: 'scripts/run.py', lines: [['+', 'print("total")']] }] }),
+  entry('data/harness.yaml', 'receive', 'c2', [['', '下書きは送る前に見せる'], ['-', '金額は必ず元の資料と照合する']], { cautions: ['fewer'] }),
+  entry('CLAUDE.md', 'both', 'c4', [['-', '朝は9時から始める'], ['+', '朝は8時45分から始める']]),
+  entry('skills/minutes', 'send', 'c5', [['-', '決まったことだけを書く'], ['+', '決まったことと、持ち越しを書く']]),
+  entry('skills/letters', 'new', 'c6', [['', '# お礼の手紙']]),
+  entry('skills-user/tidy', 'new', 'c7', [['', '# 片付け']]),
+  entry('skills/reading', 'same', 'c8'),
+  { ...entry('skills/logo', 'blocked', ''), shared: false, why: 'unreadable' }];
 
 (async () => {
   const origin = process.argv[4] || 'http://127.0.0.1:8976';
@@ -28,7 +41,7 @@ const held = [
       const errors = [], sent = [];
       page.on('pageerror', error => errors.push(error.message));
       const shot = async name => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `task-sync-${look}-${name}.png`) }); };
-      let here = { git: false, at: null, here: [] }, there = { there: [], newer: 0, cloud: 'off' }, refuse = null, again = false;
+      let here = { git: false, at: null, here: [] }, there = { there: [], newer: 0, cloud: 'off' }, refuse = null, again = false, portables = [], stale = '';
       // The real server first: not linked, and a press by an AI on the screen is refused.
       await page.goto(origin + '/#/today');
       const real = await page.evaluate(async () => {
@@ -43,8 +56,12 @@ const held = [
         const body = route.request().postDataJSON();
         sent.push(body);
         if (refuse) return route.fulfill({ status: 400, json: { error: 'x', code: refuse } });
-        if (body.action === 'portable-list') return route.fulfill({json:{keys:['day/2026-12-28']}});
-        if (body.action === 'portable-preview') return route.fulfill({json:{mine:'Today',theirs:'Tomorrow',diff:'-Today\n+Tomorrow',code:'version1'}});
+        if (body.action === 'portable-review') return route.fulfill({ json: { items: portables } });
+        if (body.action === 'portable-apply') {
+          const results = body.items.map(x => ({ key: x.key, ok: x.key !== stale, why: x.key === stale ? 'busy' : '' }));
+          portables = portables.map(x => results.some(r => r.ok && r.key === x.key) ? { ...x, state: 'same', changes: [], cautions: [] } : x);
+          return route.fulfill({ json: { linked: true, ...here, results } });
+        }
         if (body.action === 'preview') return route.fulfill({ json: { tasks: 1, logs: 12, logs_kept_here: 3, links_kept_here: 1 } });
         if (body.action === 'start' || body.action === 'join') {
           here = { ...here, at: Math.floor(Date.now() / 1000), here: [...here.here, row(body.project)] };
@@ -83,16 +100,65 @@ const held = [
       await panel.locator('[data-ts-pick]').waitFor();
       assert.equal(await panel.locator('[data-ts=join]').count(), 1, 'a project with a prefix used here cannot be received');
       await shot('1-first');
+
+      // Skills, AI rules and plans: what arrived and what changed here is chosen from the start, the rest waits for the person.
+      portables = fresh();
+      stale = 'data/harness.yaml';
       await panel.locator('[data-portable]').click();
-      const portable = page.locator('dialog.portable-sync');
-      await portable.locator('select').selectOption('day/2026-12-28');
-      await portable.locator('pre').first().waitFor();
-      assert.match(await portable.innerText(), /-Today/);
-      await portable.getByText('承認してこのPCに反映').click();
+      const portable = page.locator('dialog.ptb-dialog'), send = portable.locator('button[value=ok]');
+      await portable.locator('.ptb-row').first().waitFor();
+      assert.equal(await send.innerText(), '3 件を承認して受け取り、1 件を送る');
+      const all = await portable.innerText();
+      for (const part of ['届いたもの', 'どちらを残すか選ぶもの', '送れるもの', 'プログラムを含む', 'scripts/run.py', '必ず守ること', '守ることが減ります', '1月5日', 'そろっているもの 1 件', 'そろえられないもの 1 件']) assert.ok(all.includes(part), part);
+      assert.ok(!/undefined|null|NaN|Invalid/.test(all), all);
+      assert.match(await portable.locator('.ptb-row b').first().innerText(), /weekly-report|必ず守ること/, 'what needs a look comes first');
+      assert.equal(await portable.locator('.ptb-lines .add').first().isVisible(), true, 'the changes that arrived are open');
+      assert.equal(await portable.locator('.ptb-body').evaluate(x => x.scrollWidth <= x.clientWidth), true, 'no sideways scroll');
+      const seen = await send.boundingBox();
+      assert.ok(seen.y + seen.height < 1000, 'the button is in sight without scrolling');
+      await shot('1b-portable');
+      if (process.env.SHOTS) for (const [name, at] of [['choose', '.ptb-group:nth-of-type(2)'], ['send', '.ptb-group:nth-of-type(3)']]) { await portable.locator(at).scrollIntoViewIfNeeded(); await shot('1c-portable-' + name); }
+      await portable.getByRole('button', { name: 'すべて選ぶ' }).click();
+      await portable.locator('label', { hasText: '計画' }).first().click();
+      await portable.getByRole('button', { name: 'この PC の内容を残す' }).last().click();
+      assert.equal(await send.innerText(), '2 件を承認して受け取り、3 件を送る');
+      await portable.locator('.ptb-group', { hasText: 'どちらを残すか選ぶもの' }).getByRole('button', { name: 'Cloud の内容を使う' }).click();
+      assert.equal(await send.innerText(), '3 件を承認して受け取り、3 件を送る');
+      await send.click();
+      await portable.locator('[role=alert]').waitFor();
+      assert.match(await portable.locator('[role=alert]').innerText(), /必ず守ること: 表示したあとに内容が変わった/);
+      const pressed = sent.filter(x => x.action === 'portable-apply');
+      assert.equal(pressed.length, 1, 'one press for all of them');
+      assert.deepEqual(pressed[0].items.map(x => `${x.do} ${x.key} ${x.code}`).sort(), ['receive CLAUDE.md c4', 'receive data/harness.yaml c2', 'receive skills/weekly-report c1',
+        'send skills-user/tidy c7', 'send skills/minutes c5', 'send skills/letters c6'].sort());
+      assert.equal(await send.innerText(), '1 件を承認して受け取る', 'the one that failed is shown again with its new content');
+      stale = '';
+      await send.click();
+      await portable.waitFor({ state: 'detached' });
+
+      // Removing something from the cloud asks first and keeps the dialog open.
+      await panel.locator('[data-portable]').click();
+      await portable.locator('.ptb-quiet summary', { hasText: 'そろっているもの' }).click();
+      await portable.locator('[data-ptb-stop]').first().click();
       await page.keyboard.press('Escape');
-      assert.equal(last().action, 'portable-preview');
-      await portable.getByRole('button', { name: '閉じる', exact: true }).click();
-      await portable.waitFor({state:'detached'});
+      assert.notEqual(last().action, 'portable-apply', 'nothing happens without a yes');
+      assert.equal(await portable.count(), 1);
+      await portable.locator('.ptb-quiet [data-ptb-stop]').first().click();
+      const listed = page.waitForResponse(r => r.request().postData()?.includes('portable-review'));
+      await page.getByRole('button', { name: '消す', exact: true }).click();
+      await listed;
+      await portable.locator('.ptb-row').first().waitFor({ state: 'attached' });
+      const removed = sent.filter(x => x.action === 'portable-apply').at(-1);
+      assert.deepEqual(removed.items.map(x => x.do), ['stop']);
+      refuse = 'offline';
+      await portable.getByRole('button', { name: '閉じる', exact: true }).last().click();
+      await portable.waitFor({ state: 'detached' });
+      await panel.locator('[data-portable]').click();
+      await portable.locator('[role=alert]').waitFor();
+      assert.equal(await send.isDisabled(), true);
+      refuse = null;
+      await page.keyboard.press('Escape');
+      await portable.waitFor({ state: 'detached' });
       await panel.locator('[data-ts-pick]').click();
       const dlg = page.locator('dialog.ts-pick'), ok = dlg.locator('button[value=ok]');
       assert.equal(await dlg.locator('input[type=radio]').count(), 3);
