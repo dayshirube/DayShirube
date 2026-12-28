@@ -89,7 +89,8 @@ async function test() {
         await fr.locator("main").screenshot({path:path.join(path.dirname(process.argv[5]), name + ".png")});
       }
     };
-    await fr.locator('[data-act="asset-new"]').waitFor();
+    await fr.getByText("まだ点検していません").waitFor();   // the full check is the first tab
+    await tab("home"); await fr.locator('[data-act="asset-new"]').waitFor();
     await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
     await shot("welcome");
     const scenarios = await fr.locator("main").evaluate(() => {
@@ -107,7 +108,10 @@ async function test() {
     assert.match(scenarios[1],/一部取得・失敗/);
     assert.match(scenarios[2],/取得待ち/);
     assert.match(scenarios[3],/予定時刻を超過/);
-    await click("asset-new"); await fill("asset-name", "受注ポータル（架空例）"); await fill("owner", "開発チーム");
+    await click("asset-new"); await fill("asset-name", "受注ポータル（架空例）");
+    assert.equal(await fr.locator("#owner").count(), 0);   // the fields for a team are hidden at first
+    await click("save-asset"); await tab("home"); await click("team"); await fr.locator('#tabs [data-v="controls"]').waitFor();
+    await click("asset-edit"); await fill("owner", "開発チーム");
     await fr.locator("#exposure").selectOption("外部公開"); await fr.locator("#importance").selectOption("高"); await click("save-asset");
     await tab("home"); await fr.getByText("最初のチェックを始めましょう").waitFor();
     await click("intake"); await fill("pkg-name", "example-ledger"); await fill("pkg-version", "1.0.0"); await click("lookup"); await notice("新規 1件");
@@ -168,7 +172,7 @@ async function test() {
     assert.ok(reopened.history.some(h => h.phase === "完了" && h.verification.includes("配備版2.0.0")));
     const other = await context.newPage(); await other.goto(origin + "/#/security-watch");
     const stale = other.frameLocator('iframe[data-pack-frame="security-watch"]');
-    await stale.locator('[data-act="asset-edit"]').click();
+    await stale.locator('#tabs [data-v="home"]').click(); await stale.locator('[data-act="asset-edit"]').click();
     await click("asset-new"); await fill("asset-name", "経理端末（架空例）"); await click("save-asset"); await notice("対象を保存");
     await stale.locator("#owner").fill("上書きしない"); await stale.locator('[data-act="save-asset"]').click();
     await stale.locator("#form-error").filter({hasText:"別の画面"}).waitFor();
@@ -225,7 +229,7 @@ async function test() {
     execFileSync("python3", ["-c", worker, ws], { cwd: root, env: { ...env, PYTHONPATH: path.join(root, "tools") } });
     assert.ok(!stored().findings.some(f => f.ref === "DEMO-SCHEDULED"));
     await page.goto(origin + "/#/security-watch");
-    await fr.locator("#asset-pick").waitFor(); await pick("asset-pick", monitor.assetId); await tab("queue");
+    await tab("home"); await fr.locator("#asset-pick").waitFor(); await pick("asset-pick", monitor.assetId); await tab("queue");
     await fr.locator(".record").filter({ hasText: "定期取得した架空の告知" }).waitFor();
     await tab("home"); await fr.getByText(/1 .* 1 部品で照会成功/).first().waitFor();
     await click("history"); await fr.getByText(/毎週.*取得 1件.*次回/).waitFor();
@@ -430,22 +434,26 @@ async function test() {
       await click("github");
       fs.writeFileSync(fixture,"[]");
       await click("github-refresh"); await notice("未解決 0件");
-      assert.ok(stored().findings.find(f=>f.githubRepo).githubAbsent);
+      const goneDir = path.join(ws,"data/pack-store/security-watch/group-gone");
+      const archived = () => fs.existsSync(goneDir) ? fs.readdirSync(goneDir).flatMap(name => JSON.parse(fs.readFileSync(path.join(goneDir,name),"utf8")).findings) : [];
+      assert.deepEqual(archived().map(f=>f.kind),["GitHub Dependabot"]);   // nobody had handled it, so it moved to the history
+      assert.ok(archived()[0].githubAbsent && !stored().findings.some(f=>f.kind === "GitHub Dependabot"));
       assert.equal(fromCode().length,alerts.length);
       assert.equal(fromCode()[0].action,"Review notes");
       assert.ok(!fromCode()[0].githubAbsent);
-      // An unhandled finding that left GitHub's open list is set aside; a handled one stays in the queue.
+      // An unhandled finding that left GitHub's open list moves to the history; a handled one stays in the queue.
       const leftCount = () => fr.locator('#tabs [data-v="queue"]').innerText().then(s=>Number(s.match(/\d+/)?.[0] || 0));
       const codeAlerts = fs.readFileSync(fixture + ".code","utf8");
       const before = await leftCount();
       fs.writeFileSync(fixture + ".code",JSON.stringify(alerts.slice(-1)));
       await tab("home"); await click("github"); await click("github-refresh"); await notice("CodeQL 未解決 1件");
-      const absent = stored().findings.filter(f=>f.githubAbsent);
-      const untouched = absent.filter(f=>!f.action);
-      assert.ok(untouched.length && untouched.length < absent.length);
-      await tab("home");
-      await fr.locator('[data-act="show-gone"]').filter({hasText:untouched.length + "件"}).click();
-      assert.match(await fr.locator("#group-count").innerText(), new RegExp(untouched.length + "件 ／"));
+      assert.deepEqual(stored().findings.filter(f=>f.githubAbsent).map(f=>f.action),["Review notes"]);
+      const untouched = archived();
+      assert.equal(untouched.length,3);
+      await tab("queue");
+      await fr.locator(".gone-history > summary").filter({hasText:"3件"}).click();
+      assert.equal(await fr.locator(".gone-group").count(),3);
+      await shot("gone");
       const left = await leftCount();
       assert.ok(left < before);
       await click("report");
@@ -454,6 +462,8 @@ async function test() {
       fs.writeFileSync(fixture + ".code",codeAlerts);
       await tab("home"); await click("github"); await click("github-refresh"); await notice("CodeQL 未解決 " + alerts.length + "件");
       assert.ok(!fromCode()[0].githubAbsent);
+      assert.deepEqual([fromCode().length,archived().length],[alerts.length,1]);   // back in the ledger, once
+      assert.ok(untouched.filter(f=>f.kind === "GitHub CodeQL").every(f=>fromCode().some(x=>x.id === f.id && !x.githubAbsent)));
       assert.equal(await leftCount(), before);
       await tab("home"); await click("to-queue");
       await tab("queue");
@@ -474,7 +484,7 @@ async function test() {
       fs.writeFileSync(planPath,JSON.stringify({...plans(),...fromChat}));
       await page.reload();
       await page.addStyleTag({content:"#pkStart, #toast { visibility: hidden !important }"});
-      await pick("asset-pick",fromCode()[0].assetId);
+      await tab("home"); await pick("asset-pick",fromCode()[0].assetId);
       await tab("queue");
       const single = fr.locator(".single-group").filter({hasText:"CodeQL #45"});
       await single.locator(".plan-text").waitFor();
@@ -499,7 +509,7 @@ async function test() {
       await notice("方針を削除");
       assert.deepEqual(plans(),fromChat);
       assert.deepEqual(stored(),afterRefresh);
-      assert.equal(stored().findings.filter(f=>f.githubRepo).length,alerts.length + 1);
+      assert.equal(stored().findings.filter(f=>f.githubRepo).length,alerts.length);
     }
     if (process.env.SECURITY_WATCH_LIVE === "1") {
       await page.unrouteAll(); await tab("intake");

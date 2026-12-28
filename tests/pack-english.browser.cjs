@@ -126,6 +126,7 @@ const leftovers = () => {
     if (security && want("security-watch")) {
       view = await open("security-watch");
       await look("security-watch", "start");
+      await view.locator('#tabs [data-v="home"]').click(); await look("security-watch", "welcome");
       await view.getByRole("button", { name: /Add a project/ }).first().click();
       await look("security-watch", "project");
       const act = (name) => view.locator(`[data-act="${name}"]:visible`).first().click();
@@ -138,6 +139,7 @@ const leftovers = () => {
       await view.locator("#report-file").setInputFiles({ name: "scan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ checked_at: "2026-01-01T12:00:00Z", errors: ["failed"],
         items: [{ name: "example-ledger", version: "1.0.0", kind: "vendor", vulns: [{ id: "CVE-2099-0001", summary: "Denial of service", fixed: "1.0.1" }] }, { name: "partial", version: "1", vulns: null }] })) });
       await look("security-watch", "imported");
+      await tab("home"); await act("team"); await view.locator('#tabs [data-v="controls"]').waitFor();
       for (const name of ["home", "queue", "controls"]) await tab(name);
       await view.locator('[data-act="control"]').first().click(); await look("security-watch", "control");
       await act("save-control"); await look("security-watch", "control error"); await view.locator('[data-act="close"]:visible').first().click({ timeout: 1000 }).catch(() => {});
@@ -148,14 +150,20 @@ const leftovers = () => {
         await view.locator('[data-act="close"]:visible').first().click({ timeout: 1000 }).catch(() => {});   // a saved review closes by itself
       }
       await tab("home"); await act("report"); await look("security-watch", "report");
-      // Findings that left GitHub's open list are set aside.
+      // The full check with a result, and the ledger's findings in the same list. Findings that left GitHub's open list move to the history.
+      const auditDir = path.join(ws, "data/pack-store/security-watch/group-audits");
+      fs.mkdirSync(auditDir, { recursive: true });
+      fs.writeFileSync(path.join(auditDir, "repo-1.json"), JSON.stringify({ schema: 1, kind: "repo", name: "demo", place: "~/demo", repo: "example/repo", at: "2026-01-02T00:00:00Z", base: { at: "2026-01-01T00:00:00Z" }, new: ["k1"], gone: ["Old finding"],
+        checks: [{ name: "Example", status: "ok", note: "" }], findings: [{ key: "k1", check: "Example", level: 1, title: "Example finding", why: "Reason", action: "Action", where: "", ref: "", url: "", proof: "" }] }));
       const storeFile = path.join(ws, "data/pack-store/security-watch.json"), store = JSON.parse(fs.readFileSync(storeFile, "utf8"));
       const at = new Date().toISOString();
       store.findings.push(...[1, 2].map((n) => ({ ...store.findings[0], id: "gone-" + n, key: "gone-" + n, kind: "GitHub CodeQL", ref: "py/path-injection", title: "Uncontrolled data", component: "CodeQL #" + n,
         severity: "high", githubRepo: "example/repo", location: "app.py:" + n, first: at, last: at, impact: "未判定", phase: "未着手", owner: "", due: "", decision: "", action: "", verification: "", githubAbsent: at })));
       fs.writeFileSync(storeFile, JSON.stringify(store));
-      view = await open("security-watch"); await view.locator('[data-act="show-gone"]').waitFor(); await look("security-watch", "gone home");
-      await act("show-gone"); await look("security-watch", "gone list");
+      view = await open("security-watch"); await view.locator(".audit-row").first().waitFor();
+      await view.locator("main").evaluate((el) => el.querySelectorAll("details").forEach((d) => { d.open = true; })); await look("security-watch", "one list");
+      await tab("queue"); await view.locator(".gone-history").waitFor();
+      await view.locator("main").evaluate((el) => el.querySelectorAll("details").forEach((d) => { d.open = true; })); await look("security-watch", "gone list");
       await act("report"); assert.match(await view.locator("#report-text").inputValue(), /Gone from GitHub: 2/); await look("security-watch", "gone report");
     }
     assert.equal(missing.size, 0, missing.size + " Japanese texts left");

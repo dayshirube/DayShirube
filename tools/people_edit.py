@@ -123,7 +123,8 @@ def clean_fields(req: dict) -> dict:
     out: dict = {}
     for k, limit in TEXT_FIELDS.items():
         if k in req:
-            v = re.sub(r"[ \t]*\r?\n[ \t]*", " ", str(req[k] or "")).strip()
+            # Line by line: one pattern with the blanks on both sides is quadratic on a long run of tabs.
+            v = " ".join(x.strip(" \t") for x in re.split(r"\r?\n", str(req[k] or ""))).strip()
             if len(v) > limit:
                 raise ValueError(f"長すぎる欄があります（{limit}文字まで）")
             out[k] = v
