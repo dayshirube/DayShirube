@@ -43,6 +43,8 @@ The screens you use most are at the bottom. Choose up to five in More → **Edit
 | Documents | Read documents in your registered folders (edit them on your PC) |
 | Chat | Talk to AI, or continue a chat you started on your PC |
 
+- On a workday afternoon with no plan, choose **Plan the rest of today** in Today. Review the draft in Chat before sending it to AI.
+- In task details, press **Undo** right after changing the status or next action. If a new task cannot be added, you can read the error and retry without losing your entries.
 - Ask AI about the screen you’re viewing with the glowing orb at the bottom right. On devices that support drag and drop, drop text or files onto the orb to prepare a draft. Review it before sending.
 - Press and hold the orb for voice input, questions about this screen, or recent conversations. If your browser doesn’t support voice input, use keyboard dictation.
 - Choose **Select part of the screen** and tap a button or heading to draft a question without activating the item. Inside a pack, the draft includes the screen name and position. Review it before sending.

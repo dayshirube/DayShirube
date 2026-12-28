@@ -34,7 +34,7 @@ Object.assign(UI_MESSAGES_EN, {
 
   // Pictures of packs
   "カレンダーの週の表示。日ごとの作業枠と会議（架空のデータ）": "Calendar week view with each day's work blocks and meetings (sample data)",
-  "ボード。未着手・進行中・待ち・完了の4列に、期限と次の一手つきのカード（架空のデータ）": "Board with four columns, To do, In progress, Waiting, and Done, and cards showing due dates and next steps (sample data)",
+  "ボードの「次にやる」「進行中」「待ち」「実績」の4列と、その下のバックログ（架空のデータ）": "Board with Up next, In progress, Waiting and Achievements above the Backlog (sample data)",
   "メンバー。待っている・渡す・報告のやりとりと、人ごとのカード（架空のデータ）": "People: what you are waiting for, handing over, and reporting, with a card per person (sample data)",
   "メモ帳。朝会のメモとやることのチェックリスト、上に「タスク候補を出す」（架空のデータ）": "Notes: a morning meeting note with a checklist, and the button that suggests tasks above it (sample data)",
   "日程調整の依頼と結果を読み、第一候補を選んで次の仕事に進む画面。架空の会話を使用": "Reading a scheduling request and its result, picking the first choice, and moving on (sample conversation)",
