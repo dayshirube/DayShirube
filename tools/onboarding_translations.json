@@ -678,5 +678,25 @@
     "pt-BR": "Atalho do tela",
     "de": "Desktop Shortcut",
     "fr": "Raccourci du bureau"
+  },
+  "アプリの一覧に加えるコマンド": {
+    "zh-Hans": "复制添加到应用菜单的命令",
+    "zh-Hant": "複製加入應用程式選單的指令",
+    "ko": "앱 메뉴에 추가하는 명령 복사",
+    "vi": "Sao chép lệnh thêm vào menu ứng dụng",
+    "es": "Copiar el comando para añadirlo al menú de aplicaciones",
+    "pt-BR": "Copiar o comando para adicionar ao menu de aplicativos",
+    "de": "Befehl zum Hinzufügen zum App-Menü kopieren",
+    "fr": "Copier la commande d’ajout au menu des applications"
+  },
+  "アプリの一覧": {
+    "zh-Hans": "应用菜单",
+    "zh-Hant": "應用程式選單",
+    "ko": "앱 메뉴",
+    "vi": "Menu ứng dụng",
+    "es": "Menú de aplicaciones",
+    "pt-BR": "Menu de aplicativos",
+    "de": "App-Menü",
+    "fr": "Menu des applications"
   }
 }

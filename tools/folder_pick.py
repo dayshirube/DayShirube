@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import linux_session
+
 TIMEOUT = 600   # 選ぶ画面を開いたまま放置されたら閉じる（秒）
 POWERSHELL = "/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/powershell.exe"   # サービス起動時は PATH に無いため絶対パス
 
@@ -58,6 +60,7 @@ def pick(start: str = "", prompt: str = "資料庫にするフォルダを選ん
         if _wsl():
             out = subprocess.run(["wslpath", "-u", out], capture_output=True, text=True).stdout.strip() or out
         return out
+    linux_session.ensure()
     for tool, args in (("zenity", ["--file-selection", "--directory", f"--title={prompt}"] + ([f"--filename={start}/"] if start else [])),
                        ("kdialog", ["--getexistingdirectory", start or str(Path.home()), "--title", prompt])):
         if shutil.which(tool):

@@ -3,6 +3,7 @@
   python3 tools/launcher_apps.py search <語>   スタートメニューのアプリを名前で探す（AppID を調べる手間をなくす）。Mac は /Applications などの .app から探す（appid に .app のパス）
 
 - 一覧は PowerShell の Get-StartApps（名前と AppID）。10分覚えておく。
+- On desktop Linux the list is that of the application menu (tools/linux_apps.py), and the AppID is the name of the .desktop file.
 - 試し起動（保存の前に開けるか確かめる）は、保存と同じ検査を通したものだけ。アプリはスタートメニューにある AppID だけ。
 """
 from __future__ import annotations
@@ -15,7 +16,9 @@ import threading
 import time
 from pathlib import Path
 
-from windows_host import CHROME, EXPLORER, POWERSHELL, windows_path
+from windows_host import POWERSHELL
+import wsl_env
+
 TTL = 600
 _CACHE: dict = {"at": 0.0, "apps": None, "error": None}
 _LOCK = threading.Lock()
@@ -26,6 +29,10 @@ def start_apps(force: bool = False) -> list[dict]:
     """[{name, appid}]（名前順）。取れなければ例外。"""
     with _LOCK:
         if not force and _CACHE["apps"] is not None and time.time() - _CACHE["at"] < TTL:
+            return _CACHE["apps"]
+        if wsl_env.native_linux():
+            import linux_apps
+            _CACHE.update(at=time.time(), apps=linux_apps.apps(), error=None)
             return _CACHE["apps"]
         if not Path(POWERSHELL).exists():
             raise RuntimeError("Windows の PowerShell が見つかりません")
@@ -50,10 +57,10 @@ def search(q: str, limit: int = 30) -> list[dict]:
         hit.sort(key=lambda a: (0 if words and a["name"].lower().startswith(words[0]) else 1, a["name"].lower()))
         return [{"name": a["name"], "appid": a["appid"]} for a in hit[:limit]]
     apps = start_apps()
-    hit = [a for a in apps if all(w in (a["name"] + " " + a["appid"]).lower() for w in words)] if words else apps
+    hit = [a for a in apps if all(w in (a["name"] + " " + a.get("alt", "") + " " + a["appid"]).lower() for w in words)] if words else apps
     # 名前が語で始まるものを先に
     hit.sort(key=lambda a: (0 if words and a["name"].lower().startswith(words[0]) else 1, a["name"].lower()))
-    return hit[:limit]
+    return [{"name": a["name"], "appid": a["appid"]} for a in hit[:limit]]
 
 
 def appid_known(appid: str) -> bool:
@@ -71,24 +78,13 @@ def missing_apps(items: list[dict]) -> list[str]:
 
 def try_launch(kind: str, target: str, profile: str = "", chrome: str = "") -> str:
     """保存する前に、開けるか試す。保存と同じ検査（＋アプリはスタートメニューにある AppID だけ）。"""
+    import open_target
     target = (target or "").strip()
-    if kind == "url":
-        if not re.match(r"^https?://", target):
-            raise ValueError("Web サイトは http:// か https:// で始めてください")
-        chrome = chrome or CHROME
-        if not Path(chrome).exists():
-            raise ValueError(f"Chrome が見つかりません: {chrome}")
-        argv = [chrome] + ([f"--profile-directory={profile}"] if profile else []) + [target]
-    elif kind == "app":
-        if not APPID_RE.match(target) or not appid_known(target):
-            raise ValueError("スタートメニューに無い AppID です（上の検索から選んでください）")
-        argv = [EXPLORER, "shell:AppsFolder\\" + target]
-    elif kind == "open":
-        if not Path(target).exists():
-            raise ValueError(f"パスが存在しません: {target}")
-        argv = [EXPLORER, windows_path(target)]
-    else:
+    if kind not in ("url", "app", "open"):
         raise ValueError("種類が不正です")
+    if kind == "app" and (not APPID_RE.match(target) or not appid_known(target)):
+        raise ValueError("この PC のアプリの一覧に無い AppID です（上の検索から選んでください）")
+    argv = open_target.argv(kind, target, profile=profile, chrome=chrome)
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return target
 

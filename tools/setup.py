@@ -9,6 +9,7 @@
     --keep-default          このワークスペースを既定にしない
     --workspace-only        ユーザー共通の設定（下の 4〜6）に触れず、ワークスペースの中だけを作る（開発版の見本データ用。tools/dev_app.py）
     --desktop-shortcut      Windows のデスクトップに「Bridge」を置く（ダブルクリックで WSL の serve を起動し、応答してからブラウザで開く）
+                            On desktop Linux: add DayShirube to the application menu (tools/linux_menu.py)
     --remove-desktop-shortcut   上のショートカットを消す
     --mac-launcher          Mac 用。ワークスペースに「Bridge.command」を置く（ダブルクリックで serve を起動し、応答してからブラウザで開く。既にあれば作らない）
     --install-codex [版]    チャット用に Codex CLI の公式の単体版（＋同じ版の codex-code-mode-host）を ~/.local/opt/codex/ に入れる
@@ -34,6 +35,7 @@ import json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 import git_runtime
+import wsl_env
 
 APP = Path(__file__).resolve().parent.parent
 TPL = APP / "template" / "workspace"
@@ -401,11 +403,20 @@ def main() -> int:
     if "--mac-launcher" in args:
         made.append(install_mac_launcher(ws))
     if "--desktop-shortcut" in args:
-        import windows_setup
-        made += windows_setup.install_desktop_shortcut(APP, ws)
+        if wsl_env.native_linux():
+            import linux_menu
+            made += linux_menu.install(APP, ws)
+        else:
+            import windows_setup
+            made += windows_setup.install_desktop_shortcut(APP, ws)
     if "--remove-desktop-shortcut" in args:
-        import windows_setup
-        made += windows_setup.remove_desktop_shortcut() or ["デスクトップのショートカットはありませんでした"]
+        if wsl_env.native_linux():
+            import linux_menu as shortcut
+            remove = shortcut.remove
+        else:
+            import windows_setup
+            remove = windows_setup.remove_desktop_shortcut
+        made += remove() or ["デスクトップのショートカットはありませんでした"]
     if "--install-codex" in args:
         import codex_setup
         i = args.index("--install-codex")

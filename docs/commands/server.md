@@ -61,6 +61,16 @@ python3 tools/setup.py ~/projects/personal --link --remove-desktop-shortcut   # 
 - 中身は `%LOCALAPPDATA%\Bridge\OpenBridge.vbs`（UTF-16 で書くので、日本語・空白を含むパスでも動く）→ `tools/start.sh` です。
 - 以前の `tools/open-bridge.vbs`（デスクトップに手でコピーするもの）も使えますが、新しく置くときはこちらにします。
 
+### Linux のアプリの一覧から開く
+
+WSL 以外の Linux では、同じ `--desktop-shortcut` でアプリの一覧（メニュー）に DayShirube を加えます。開くと、止まっていればサーバーを裏で起動し、既定のブラウザで開きます。`--remove-desktop-shortcut` で消せます。
+
+```bash
+python3 tools/setup.py ~/DayShirube --link --desktop-shortcut
+```
+
+ログイン時の自動起動は `bash tools/autostart.sh install` です。systemd のユーザーサービスを使います。
+
 ### 開く
 
 Windows のブラウザで `http://localhost:8765/` を開きます（ブックマーク推奨）。サーバーは自分の PC 内（127.0.0.1）からだけ接続できます。

@@ -146,6 +146,7 @@ def refresh_icons(force: bool = False) -> dict:
         idx = {}
     have = load_icons()
     import launcher_home
+    import wsl_env
     # 自分用は、外へ取りに行かないアプリのアイコンだけ（サイトの favicon は取らない）。自動で並べたアプリも
     items = [i for i in launcher_items_all() if (not i.get("private") or i.get("kind") == "app") and (force or i["id"] not in have)]
     if not force and net_quiet():   # site icons come from the sites; the icons of apps are on this PC
@@ -160,6 +161,16 @@ def refresh_icons(force: bool = False) -> dict:
             app = launcher_home.resolve_mac_app(i) if kind == "app" else (target if target.endswith(".app") else None)
             if app and launcher_home.mac_icon(app, ICON_DIR / f"{iid}.png"):
                 idx[iid], res[iid] = {"file": f"{iid}.png", "src": app, "at": now}, "ok"
+            else:
+                res[iid] = "アイコンが見つからない"
+        elif wsl_env.native_linux() and kind in ("app", "open", "exe"):   # folders and files keep the drawn icon
+            import linux_apps
+            picture = linux_apps.icon_file(target) if kind == "app" else None
+            if picture:
+                for old in ICON_DIR.glob(f"{iid}.*"):
+                    old.unlink()
+                (ICON_DIR / f"{iid}{picture.suffix}").write_bytes(picture.read_bytes())
+                idx[iid], res[iid] = {"file": f"{iid}{picture.suffix}", "src": str(picture), "at": now}, "ok"
             else:
                 res[iid] = "アイコンが見つからない"
         elif kind == "app" and re.match(r"^[\w.!\-]+$", target):
@@ -185,7 +196,7 @@ def refresh_icons(force: bool = False) -> dict:
 
 
 def launch_project_link(pid: str, idx: int) -> str:
-    """大枠（data/projects/<id>.yaml）の links を開く。https は Chrome、file:// は Windows のエクスプローラー（既定のアプリ）、onenote: は OneNote"""
+    """大枠（data/projects/<id>.yaml）の links を開く。https は Chrome（無ければ既定のブラウザ）、file:// は既定のアプリ、onenote: は OneNote"""
     import subprocess
     from urllib.parse import unquote
     pr = next((x for x in load_projects() if x["id"] == pid), None)
@@ -206,18 +217,13 @@ def launch_project_link(pid: str, idx: int) -> str:
             raise ValueError("このリンクは開けません（https / file / onenote のみ）")
         subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return l.get("title") or url
+    import open_target
     if re.match(r"^https?://", url):
-        chrome = (load_launcher().get("settings") or {}).get("chrome_path") or CHROME
-        if not Path(chrome).exists():
-            raise ValueError(f"Chrome が見つかりません: {chrome}")
-        argv = [chrome, url]
+        argv = open_target.argv("url", url, chrome=str((load_launcher().get("settings") or {}).get("chrome_path") or ""))
     elif url.startswith("file://"):
-        lp = local_path(str(to_linux_path(url.split("#")[0])))
-        if not Path(lp).exists():
-            raise ValueError(f"パスが存在しません: {lp}")
-        argv = [EXPLORER, windows_path(lp)]
+        argv = open_target.argv("open", local_path(str(to_linux_path(url.split("#")[0]))))
     elif url.startswith("onenote:"):
-        argv = [EXPLORER, url]
+        argv = open_target.argv("link", url)
     else:
         raise ValueError("このリンクは開けません（https / file / onenote のみ）")
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

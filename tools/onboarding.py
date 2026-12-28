@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from settings import HM
+import wsl_env
 
 DESKTOP_MARK = Path.home() / ".config" / "bridge" / "desktop-shortcut"   # setup.py --desktop-shortcut が書く（中身は .lnk の場所）
 
@@ -71,7 +72,7 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
     n_folders = len(ctx.get("work_folders") or [])
     n_libraries = len(ctx.get("doc_folders") or [])
     n_items = ctx.get("launcher_private_items") or 0
-    mac, windows = sys.platform == "darwin", sys.platform == "win32"
+    mac, windows, linux = sys.platform == "darwin", sys.platform == "win32", wsl_env.native_linux()
     desktop, service = False, False
     startup = []
     if windows:
@@ -150,9 +151,9 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
          "why": (t("DayShirube を「アプリケーション」フォルダへ移して開き直すと、使えるようになります。", "Move DayShirube to the Applications folder and reopen it to use this.")
                  if outside and not service else t("PC にログインしたら、DayShirube を裏で起動しておきます。", "Start DayShirube in the background when you sign in.")),
          "done": service if mac else desktop or service,   # Mac の Bridge.command は自動ではないので、済みにしない
-         "detail": t("・", " · ").join(x for x, ok in (((t("Finder から開く Bridge.command", "Bridge.command for Finder") if mac else t("デスクトップのショートカット", "Desktop shortcut")), desktop), (t("ログイン時に自動で起動", "Starts at login"), service)) if ok) or t("まだ", "Not configured"),
+         "detail": t("・", " · ").join(x for x, ok in (((t("Finder から開く Bridge.command", "Bridge.command for Finder") if mac else t("アプリの一覧", "App menu") if linux else t("デスクトップのショートカット", "Desktop shortcut")), desktop), (t("ログイン時に自動で起動", "Starts at login"), service)) if ok) or t("まだ", "Not configured"),
          "actions": [*([] if service or outside else [{"kind": "autostart", "label": t("ログイン時に自動で起動する", "Start at login")}]),
-                     *([] if mac or desktop else [{"kind": "copy", "label": t("デスクトップに置くコマンド", "Copy desktop shortcut command"), "text": f"python3 {core}/tools/setup.py {ws} --desktop-shortcut"}])]}]),
+                     *([] if mac or desktop else [{"kind": "copy", "label": t("アプリの一覧に加えるコマンド", "Copy command to add it to your app menu") if linux else t("デスクトップに置くコマンド", "Copy desktop shortcut command"), "text": f"python3 {core}/tools/setup.py {ws} --desktop-shortcut"}])]}]),
     ]
     _order_ai_paths(out[0], ctx.get("channel"), t)
     return out

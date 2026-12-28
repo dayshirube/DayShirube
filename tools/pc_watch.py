@@ -3,7 +3,7 @@
   python3 tools/pc_watch.py [秒]      見張って結果を出す（既定 30 秒）
 
 - 「取り直す」は押した瞬間の 1 秒しか測らないので、ファンが回る・重くなる瞬間を逃しやすい。それを補う。
-- 測るプロセスは 1 つだけ起こす（macOS は top、Windows は PowerShell の Get-Counter を 1 回）。測るあいだ待ってから、まとめて返す。
+- 測るプロセスは 1 つだけ起こす（macOS は top、Windows は PowerShell の Get-Counter を 1 回。Linux reads /proc and starts none）。測るあいだ待ってから、まとめて返す。
 - 値は全コアを 100% としたもの。同じ名前のプロセスは合計。何も保存しない。
 """
 from __future__ import annotations
@@ -15,6 +15,8 @@ import re
 import subprocess
 import sys
 from collections import Counter
+
+import wsl_env
 
 INTERVAL = 3
 SECONDS = (15, 30, 60)
@@ -76,7 +78,11 @@ def watch(seconds: int = 30) -> dict:
     if seconds not in SECONDS:
         raise ValueError(f"見張る長さは {'・'.join(map(str, SECONDS))} 秒のどれかです")
     samples = seconds // INTERVAL
-    series, total, peak = (_mac if sys.platform == "darwin" else _win)(samples)
+    if wsl_env.native_linux():
+        import pc_health_linux
+        series, total, peak = pc_health_linux.watch(samples, INTERVAL)
+    else:
+        series, total, peak = (_mac if sys.platform == "darwin" else _win)(samples)
     if not series:
         raise ValueError("CPU の測定値を読み取れませんでした")
     n = len(series)

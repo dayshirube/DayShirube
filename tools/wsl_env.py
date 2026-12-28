@@ -11,6 +11,11 @@ import subprocess
 import sys
 
 
+def native_linux() -> bool:
+    """A Linux PC of its own, where no Windows program can be reached."""
+    return sys.platform.startswith("linux") and not is_wsl()
+
+
 def is_wsl() -> bool:
     return sys.platform == "linux" and "microsoft" in os.uname().release.lower()
 

@@ -199,7 +199,7 @@ def _after_swap() -> list[str]:
         r = subprocess.run([sys.executable, str(APP / "tools" / "setup.py"), ws, "--link"], capture_output=True, text=True)
         done.append(f"ワークスペース {ws} のリンクを張り直し" + ("" if r.returncode == 0 else f"（失敗: {r.stderr.strip()[:200]}）"))
     unit = Path.home() / ".config" / "systemd" / "user" / "bridge-serve.service"
-    m = re.search(r"^ExecStart=\S+\s+(\S+tasks\.py)", unit.read_text(encoding="utf-8"), re.M) if unit.exists() else None
+    m = re.search(r'^ExecStart=(?:"[^"]+"|\S+)\s+"?([^"\n]+?tasks\.py)\b', unit.read_text(encoding="utf-8"), re.M) if unit.exists() else None
     runs_this = bool(m) and Path(m.group(1)).resolve() == (APP / "tools" / "tasks.py").resolve()
     if runs_this and subprocess.run(["systemctl", "--user", "is-active", "--quiet", "bridge-serve"]).returncode == 0:
         subprocess.run(["systemctl", "--user", "restart", "bridge-serve"])
