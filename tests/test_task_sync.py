@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "tools"), str(Path(__file__).resolve().parent)]
 import task_sync as c
-from task_sync_file import TaskFile, encode
+from task_sync_file import TaskFile, Unreadable, encode
 from task_sync_gate import Gate, Offline, Stopped
 from task_sync_stand_in import StandIn
 
@@ -523,6 +523,48 @@ class Scenario(unittest.TestCase):
         self.same()
         self.assertEqual(self.a.doc.ids.count("GROW-2"), 1)
         self.assertEqual(self.a.notes("GROW-2"), ["only once"])
+
+    def test_tasks_written_on_one_line(self):
+        head = BASE[:BASE.index("  - id: GROW-1")]
+        one = '  - {id: GROW-1, title: "料金: 表", status: doing, due: 2026-12-22, next_action: 表に入れる}   # 田中さん\n'
+        two = "  - {id: GROW-2, title: second, status: todo,\n     due: 2027-01-01}\n\n  # the end\n"
+        for text in (head + one + two, (head + one + two).replace("\n", "\r\n")):
+            with self.subTest(crlf="\r" in text):
+                doc = TaskFile(text)
+                self.assertEqual(doc.text(), text)
+                before = doc.task("GROW-1")
+                doc.set("GROW-1", "priority", "high")
+                doc.add_logs("GROW-2", [encode({"date": dt.date(2026, 12, 28), "note": "asked"})])
+                again = TaskFile(doc.text())
+                self.assertEqual(again.task("GROW-1"), {**before, "priority": "high"})
+                self.assertEqual(again.task("GROW-2")["due"], dt.date(2027, 1, 1))
+                self.assertEqual([e["note"] for e in again.task("GROW-2")["log"]], ["asked"])
+                for kept in ("# 田中さん", "  # the end", "goal: ship      # keep this comment"):
+                    self.assertIn(kept, doc.text())
+                self.assertEqual("\r\n" in doc.text(), "\r" in text)
+        for text in (head + "  - {id: GROW-1,   # why\n     title: a}\n", head.replace("tasks:\n", "tasks: [{id: GROW-1, title: a}]\n")):
+            with self.assertRaises(Unreadable):
+                TaskFile(text)
+
+    def test_sharing_tasks_written_on_one_line(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.a, self.b = (PC(temp.name, n, self.cloud, self.now, "someone") for n in ("mac", "win"))
+        self.a.path.write_text(BASE[:BASE.index("  - id: GROW-1")]
+                               + "  - {id: GROW-1, title: 料金表, status: todo, due: 2026-12-22}\n"
+                               + "  - {id: GROW-2, title: second, status: todo}\n", encoding="utf-8")
+        self.a.c.start()
+        self.a.c.sync()
+        self.b.c.join()
+        self.both()
+        self.same()
+        self.assertEqual((self.b.doc.task("GROW-1")["title"], self.b.doc.task("GROW-1")["due"]), ("料金表", dt.date(2026, 12, 22)))
+        self.b.edit("GROW-1", title="新しい料金表")
+        self.a.edit("GROW-1", priority="high")
+        self.a.log("GROW-2", "asked")
+        self.both()
+        self.same()
+        self.assertEqual((self.a.doc.task("GROW-1")["title"], self.b.doc.task("GROW-1")["priority"]), ("新しい料金表", "high"))
 
     def test_damaged_file_sends_nothing(self):
         before = self.cloud.writes
