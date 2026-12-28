@@ -55,7 +55,7 @@ python3 tools/release.py build           # dist/DayShirube-1.1.0.zip（Git で�
 python3 tools/release.py prepush [--no-tests] [--push]   # --push: すべて通ったらそのまま git push
 ```
 
-1. `changelog.d/` のうち、コミット済みで変更のないファイルを `CHANGELOG.md` の今の版にまとめ、「Collect changelog entries」の1コミットにする。書きかけ（未コミット）のファイルは残す。`CHANGELOG.md` に未コミットの変更がある・書式（「- 」で始まる行）が違う・同じ行が重なるときは、まとめずに止まる。
+1. `changelog.d/` のうち、コミット済みで変更のないファイルを `CHANGELOG.md` の今の版にまとめ（今の版をすでに公開していて `v<版>` の印があるときは、先頭の「## 次の版（未公開）」の下にまとめる）、「Collect changelog entries」の1コミットにする。書きかけ（未コミット）のファイルは残す。`CHANGELOG.md` に未コミットの変更がある・書式（「- 」で始まる行）が違う・同じ行が重なるときは、まとめずに止まる。
 2. 二重チェック（push に含まれる `origin/<ブランチ>..HEAD` のすべてのコミットの追加行が対象。あとのコミットで消した行も、履歴として公開されるため調べる）: 個人の情報（`/Users/<名前>/`・`/home/<名前>/`、メールアドレス、この PC の Git のユーザー名・メール・ホームのフォルダ名。例の名前 `<user>`・`user`・`example.com` は通す。値はコードに書かず実行時に取る）／公開しないパス（`git config --add dayshirube.privatePath packs/<id>` でこの PC だけに登録する。途中のコミットで触れていれば止める）／Python と JS の構文（JS は node で確かめる。PATH に無ければ nvm・Homebrew・Windows の標準の場所から探し、見つからなければ JS だけ飛ばして知らせる）／単体テスト（`tests/test_*.py`。自分のワークスペースは使わず、毎回 `template/workspace` を写した新しいワークスペースで流す）／Node の試験（`tests/*.test.cjs`。node が無ければ飛ばして知らせる。`--no-tests` では単体テストと一緒に省く）／push 先に自分にない変更がないこと。未コミットの変更が残っていれば、push に含まれないことを知らせる。
 3. すべて通ると「→ push してよい」。✗ が1つでもあれば、理由を出して push しない。
 4. AI のコマンドのサンドボックスの中では、単体テストのうちローカルのポート・入れ子のサンドボックス・`/tmp` などを使うものが飛ばされる（`tests/sandbox_skip.py` の `@outside_sandbox`）。飛ばしたまま push しないよう、ポートを開けない環境では単体テストを ✗ にする。AI はサンドボックスの外で `prepush --push` を実行し、確認と push を1回の承認で済ませる。送るのは確認を始めた時点のコミットまでで、途中で増えたコミットは次の push に回す。開発中に単体テストだけ流すときは、サンドボックスの中でよい。
@@ -65,7 +65,7 @@ python3 tools/release.py prepush [--no-tests] [--push]   # --push: すべて通�
 
 - 変更ごとに `changelog.d/YYYY-MM-DD-<短い英字>.md` を新しく作り、「- 」で始まる行で書く（例: `changelog.d/2026-12-06-chat-image-copy.md`）。
 - `CHANGELOG.md` を直接書き換えない。並行して作業する会話がどれも同じファイルの先頭に足すと、ほかの会話の変更が混ざり、チャットの自動コミットから外れるため。
-- `bump` と `notes` が、新しいファイル名の順に `CHANGELOG.md` の版の見出しのすぐ下へ移し、取り込んだファイルを消す。`changelog.d/README.md` は説明なので取り込まない。
+- `bump` と `notes` が、新しいファイル名の順に `CHANGELOG.md` の版の見出しのすぐ下へ移し、取り込んだファイルを消す。今の版を公開したあと（`v<版>` の印がある）は、`notes`・`prepush` は公開済みの版の見出しに足さず、先頭に「## 次の版（未公開）」を作ってその下へ入れる。`bump` はその見出しを新しい版の見出しに書き換える。`changelog.d/README.md` は説明なので取り込まない。
 - 配る前に、固有名詞（人名・社内の URL）が混ざっていないか確かめる。
 
 ## 受け取る側（利用者）

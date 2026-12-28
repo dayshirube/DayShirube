@@ -98,6 +98,20 @@ class Prepush(unittest.TestCase):
         self.assertIn("Collect changelog entries", git(self.d, "log", "-1", "--format=%s"))
         self.assertEqual(git(self.d, "status", "--porcelain").strip(), "?? changelog.d/2026-12-06-wip.md")
 
+    def test_fold_after_a_release_goes_under_the_next_version(self):
+        git(self.d, "tag", "v1.2.3")   # 1.2.3 has been published
+        self.commit("changelog.d/2026-12-28-a.md", "- 公開のあとの変更\n")
+        notes, problems = prepush.fold()
+        self.assertEqual(problems, [])
+        t = (self.d / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("## 次の版（未公開）\n- 公開のあとの変更\n\n## 1.2.3（2026-12-01）\n- 前の行\n", t,
+                      "the published version's section is left as it was")
+        self.commit("changelog.d/2026-12-29-b.md", "- もう1つ\n")
+        prepush.fold()
+        t = (self.d / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertEqual(t.count("## 次の版（未公開）"), 1)
+        self.assertIn("## 次の版（未公開）\n- もう1つ\n- 公開のあとの変更\n", t)
+
     def test_fold_stops_on_bad_format_and_duplicate(self):
         self.commit("changelog.d/2026-12-05-a.md", "書式が違う\n- 前の行\n")
         notes, problems = prepush.fold()

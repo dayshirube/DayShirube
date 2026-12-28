@@ -38,6 +38,31 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual(release.pending(), [])
         self.assertEqual(release.notes(), 0)
 
+    def test_after_a_release_notes_go_under_the_next_version_and_bump_names_it(self):
+        saved = release.released
+        release.released = lambda v: v == "1.2.3"
+        try:
+            self.assertEqual(release.notes(), 2)
+            t = release.CHANGELOG.read_text(encoding="utf-8")
+            self.assertIn("## 次の版（未公開）\n- 新しい変更\n- 古い変更\n\n## 1.2.3（2026-12-01）\n- 前からの行\n", t)
+            (release.FRAGMENTS / "2026-12-07-c.md").write_text("- 版の直前の変更\n", encoding="utf-8")
+            head = release.bump("1.3.0")
+            self.assertIn("1 行を取り込みました", head)
+            t = release.CHANGELOG.read_text(encoding="utf-8")
+            self.assertNotIn("次の版（未公開）", t)
+            self.assertRegex(t, r"## 1\.3\.0（[\d-]+）\n- 版の直前の変更\n- 新しい変更\n- 古い変更\n\n## 1\.2\.3（2026-12-01）\n- 前からの行\n")
+        finally:
+            release.released = saved
+
+    def test_an_unreleased_version_still_takes_its_notes(self):
+        saved = release.released
+        release.released = lambda v: False
+        try:
+            release.notes()
+            self.assertNotIn("次の版", release.CHANGELOG.read_text(encoding="utf-8"))
+        finally:
+            release.released = saved
+
     def test_build_stops_with_pending(self):
         with self.assertRaisesRegex(ValueError, "取り込んでいない変更が 2 件"):
             release.build()
