@@ -39,9 +39,9 @@
 .start-signin > * { margin: 0; }
 .start-signin > .notice, .start-signin > [role="status"] { width: 100%; box-sizing: border-box; }
 .start-signin-who { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); }
-.start-signin h2 { font-size: calc(15px * var(--fs, 1)); }
+.start-signin h2 { font-size: calc(16px * var(--fs, 1)); }
 .start-receive { list-style: none; padding: 0; width: 100%; display: grid; gap: 6px; }
-.start-receive label { display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border-radius: 12px; background: var(--surface-2, var(--surface)); }
+.start-receive label { display: flex; align-items: center; gap: 10px; min-height: 44px; box-sizing: border-box; padding: 8px 12px; border-radius: var(--r-sm); background: var(--surface-2, var(--surface)); }
 .start-receive label > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
 .start-receive b { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .start-signin-who svg, .start-plan-kept dt svg { flex: none; width: 14px; height: 14px; color: var(--ink-3); }
@@ -50,7 +50,7 @@
 .start-uses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; width: 100%; }
 .start-use {
   position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 84px; box-sizing: border-box; padding: 14px;
-  border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 70%, transparent); cursor: pointer; transition: border-color .2s, background .2s;
+  border: 1px solid var(--line); border-radius: var(--r); background: color-mix(in srgb, var(--surface) 70%, transparent); cursor: pointer; transition: border-color .2s, background .2s;
 }
 .start-use:hover:not(.off) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .start-use:has(:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }

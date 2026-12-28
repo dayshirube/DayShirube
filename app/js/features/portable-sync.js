@@ -7,15 +7,15 @@ document.addEventListener("click", async event => {
   dlg.style.width = "min(44rem,94vw)";
   dlg.style.maxHeight = "90dvh";
   dlg.style.overflow = "auto";
-  dlg.innerHTML = `<form method="dialog"><h3>${tr("スキル・AIの約束・時間割をそろえる")}</h3>
+  dlg.innerHTML = `<form method="dialog"><header class="ask-head"><h3>${tr("スキル・AIの約束・時間割をそろえる")}</h3>${closeBtn("", { cls: "", escKey: true, submit: true })}</header>
     <p class="sub">${tr("手動で1件ずつ反映します。Cloudに保存する内容と、受け取る指示やコードを確認してください。")}</p>
     <select class="ds-input" disabled aria-label="${tr("対象")}"></select>
     <div role="status" class="sub"></div><div data-review></div>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">${tr("閉じる")}</button><span style="display:contents"></span></div></form>`;
+    <div class="row" data-portable-actions style="display:flex;gap:8px;flex-wrap:wrap"></div></form>`;
   document.body.append(dlg);
   dlg.onclose = () => dlg.remove();
   showDismissibleDialog(dlg);
-  const pick=dlg.querySelector("select"), review=dlg.querySelector("[data-review]"), status=dlg.querySelector("[role=status]"), buttons=dlg.querySelector("span");
+  const pick=dlg.querySelector("select"), review=dlg.querySelector("[data-review]"), status=dlg.querySelector("[role=status]"), buttons=dlg.querySelector("[data-portable-actions]");
   pick.style.maxWidth="100%";
   let shown;
   async function ask(action, extra={}) {

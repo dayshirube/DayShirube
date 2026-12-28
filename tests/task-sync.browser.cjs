@@ -91,7 +91,7 @@ const held = [
       await portable.getByText('承認してこのPCに反映').click();
       await page.keyboard.press('Escape');
       assert.equal(last().action, 'portable-preview');
-      await portable.getByText('閉じる').click();
+      await portable.getByRole('button', { name: '閉じる', exact: true }).click();
       await portable.waitFor({state:'detached'});
       await panel.locator('[data-ts-pick]').click();
       const dlg = page.locator('dialog.ts-pick'), ok = dlg.locator('button[value=ok]');
