@@ -5,6 +5,9 @@ const startPhoneKey = () => "focus-start-phone:" + D.root;
 const startPhoneChoice = () => localStorage.getItem(startPhoneKey());
 let startPhone = null;
 
+// Cloud comes with a plan or an invitation. A gateway from before cloud_access answers with the plan only.
+const startPhoneAllowed = (account) => startBuyChoice() === "invite" || (account.cloud_access ?? account.plan?.cloud) === true;
+
 // Signed in first, with Cloud: another PC is probably the one the phone opens, so staying with it is the first choice.
 const startPhoneOther = () => startSigninOn() && startPhone?.stage === "ready";
 
@@ -127,8 +130,7 @@ async function startPhoneRead(p, connect = false) {
         const account = await api("/api/account");
         if (p !== startPhone) return;
         rememberAccount(account);
-        const invited = startBuyChoice() === "invite";
-        if (!invited && account.plan?.cloud !== true) return startPhoneSet(p, "wish");
+        if (!startPhoneAllowed(account)) return startPhoneSet(p, "wish");
         const active = r.remote && r.remote_cloud && r.cloud_connected;
         return startPhoneSet(p, active && r.devices.length ? "existing" : "ready");
       }
@@ -136,8 +138,7 @@ async function startPhoneRead(p, connect = false) {
         const account = await api("/api/account");
         if (p !== startPhone) return;
         rememberAccount(account);
-        const invited = startBuyChoice() === "invite";
-        if (account.key_invalid || !account.linked || (!invited && account.plan?.cloud !== true)) return startPhoneSet(p, "wish");
+        if (account.key_invalid || !account.linked || !startPhoneAllowed(account)) return startPhoneSet(p, "wish");
         for (const pref of ["remote", "remote_cloud"]) {
           if (r[pref]) continue;
           r = (await api("/api/remote", { pref, value: true })).remote;

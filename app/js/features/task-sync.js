@@ -41,7 +41,11 @@ function tsLoad(force = false) {
   const turn = ++TS.turn, current = () => TS.turn === turn;   // an answer from before a press must not replace what the press changed
   TS.loading = turn;
   TS.at = Date.now();
-  const paint = () => { if (route() === "settings" && setTab() === "account" && !document.querySelector("dialog[open]")) render(false); };
+  const paint = () => {
+    if (route() !== "settings" || setTab() !== "account" || document.querySelector("dialog[open]")) return;
+    const menu = openMoreMenu();   // drawing again would close an open "…" menu under the pointer, so it waits until the menu closes
+    if (menu) menu.addEventListener("toggle", paint, { once: true }); else render(false);
+  };
   (async () => {
     try {
       const here = await api("/api/task-sync");
