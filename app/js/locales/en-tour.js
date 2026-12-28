@@ -40,7 +40,7 @@ Object.assign(UI_MESSAGES_EN, {
   "ICS で購読すると、会社や家族の予定も並びます。": "Subscribe with ICS to show work or family calendars too.",
   "タスクを状態ごとに並べて、仕事の流れを見る画面です。": "See the flow of work with tasks grouped by status.",
   "4つの列": "Four columns",
-  "未着手・進行中・待ち・完了。カードをドラッグして状態を変えます。": "To do, in progress, waiting, and done. Drag a card to change its status.",
+  "次にやる・進行中・待ち・実績の4列です。選んだ仕事と期限が近い仕事は「次にやる」、ほかの未着手は下の「バックログ」にあります。": "Up next, In progress, Waiting and Achievements. Up next shows tasks you chose or that are due soon or overdue. Other unstarted tasks are in the Backlog below.",
   "人の返事を待つタスクはここへ。催促の時期をお知らせします。": "Put tasks waiting on someone here. DayShirube reminds you when to follow up.",
   "大枠ごとの並びにも切り替えられます。": "You can also group tasks by project.",
   "タスクを足す": "Add a task",

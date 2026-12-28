@@ -88,6 +88,7 @@ document.addEventListener("submit", async (event) => {
     toast(tr("{0} を追加しました{1}", { 0: result.id, 1: result.inbox ? tr("（未整理）") : "" }));
   } catch (error) {
     for (const field of form.elements) field.disabled = false;
+    if (form.closest(".m-sheet-bg:not(.out)")?.isConnected) form.querySelector("button[type=submit]").focus({ preventScroll: true });
     toast(tr("追加できませんでした: {0}", { 0: error.message }), { err: true });
   }
 });
@@ -154,9 +155,11 @@ function openTask(id) { if (!taskById(id)) return; M.taskSheet = { id, edit: nul
 function paintTaskSheet() {
   const S = M.taskSheet; if (!S) return;
   const t = taskById(S.id); if (!t) { closeSheet(); return; }
+  const statusFocus = document.activeElement?.matches("[data-task-st]:focus-visible, .m-task-sheet #m-toast button:focus-visible");
   const scroll = $(".m-sheet-body")?.scrollTop || 0;
   openSheet(taskSheetHtml(t), tr("{0} の詳細", { 0: t.id }), "m-task-sheet");
   const b = $(".m-sheet-body"); if (b) b.scrollTop = scroll;
+  if (statusFocus) $(".m-task-sheet [data-task-st].on")?.focus({ preventScroll: true });
   document.querySelectorAll(".m-inline").forEach(grow);
   const ta = $(".m-edit textarea"); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
 }

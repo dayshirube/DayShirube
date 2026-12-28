@@ -244,6 +244,29 @@ class Commands(Workspace):
             code = tasks.main(["tasks.py", "task-sync", *args])
         return code, out.getvalue()
 
+    def test_a_save_while_the_screens_are_refreshed_is_sent_soon(self):
+        self.shared(self.a).start("grow")
+        rounds, now = [], [0]
+
+        def round_(shared, real=gate.Shared.round):
+            result = real(shared)
+            if rounds:                      # the first round brought something, so the screens are refreshed
+                raise SystemExit
+            rounds.append(now[0])
+            return {"grow": {**result["grow"], "changed": True}}
+
+        def refresh():
+            self.path.write_text(self.path.read_text(encoding="utf-8") + "# saved meanwhile\n", encoding="utf-8")
+
+        def sleep(seconds):
+            now[0] += seconds
+        wait = gate.wait
+        with patch.object(gate.Shared, "round", round_), patch.object(tasks, "refresh_outputs", refresh), \
+                patch.object(gate, "wait", lambda shared, seen, in_use: wait(shared, seen, in_use, sleep=sleep, clock=lambda: now[0])), \
+                self.assertRaises(SystemExit):
+            tasks.task_sync_loop()
+        self.assertEqual(now[0], gate.LOOK_SECONDS)
+
     def test_nothing_is_sent_until_a_project_is_shared(self):
         self.assertEqual(self.run_cli()[0], 0)
         self.assertEqual(tasks.next_id("grow"), "GROW-3")
