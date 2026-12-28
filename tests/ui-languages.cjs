@@ -77,53 +77,81 @@ for (const file of [...scripts(path.join(root, "js")), ...scripts(path.join(root
 const desktopKeys = new Set(Object.keys(english));
 const desktopFiles = new Set(desktopCatalog.map(({filename}) => filename));
 for (const script of mobileCatalog) if (!desktopFiles.has(script.filename)) script.runInContext(context);
-const missing = used.filter(([file, key]) => !(phoneOnly(file) ? Object.hasOwn(english, key) : desktopKeys.has(key)))
+// A deferred catalog only covers its own renderers. Other screens still need their
+// messages at startup, even if opening a different screen would register them.
+const deferred = new Map();
+function registerDeferred(files, sources) {
+  const scripts = sources.map(source => {
+    const filename = path.join(root, source);
+    return new vm.Script(fs.readFileSync(filename, "utf8"), {filename});
+  });
+  const scope = vm.createContext({window: {}, DSUI: {}, UI_MESSAGES_EN: {}, UI_TRANSLATIONS: {}});
+  for (const script of scripts) script.runInContext(scope);
+  const catalog = {scripts, english: scope.UI_MESSAGES_EN, translations: scope.UI_TRANSLATIONS};
+  for (const file of files) deferred.set(path.join(root, file), catalog);
+}
+// chpLoadVisual in chat-panel.js and meetingPrepSlot in today.js.
+registerDeferred(["chat-visual", "chat-visual-library", "chat-visual-preview"].map(name => `js/features/${name}.js`),
+  ["js/locales/chat-visual.js"]);
+const prep = ["meeting-prep", "work-compare", "work-ahead"];
+registerDeferred(prep.map(name => `js/features/${name}.js`), prep.map(name => `js/locales/${name}.js`));
+// Both scripts install messages for the review card before review.js runs.
+const sessions = "../packs/ai-sessions/";
+registerDeferred(["follow.js", "brief.js", "review.js"].map(name => sessions + name),
+  [sessions + "follow.js", sessions + "brief.js"]);
+const deferredCatalogs = new Set(deferred.values());
+const missing = used.filter(([file, key]) => phoneOnly(file) ? !Object.hasOwn(english, key)
+  : !desktopKeys.has(key) && !Object.hasOwn(deferred.get(file)?.english ?? {}, key))
   .map(([file, key]) => `${path.relative(path.join(root, ".."), file)}: ${key}`);
 assert.deepEqual(missing, [], "Add these messages to app/js/locales");
-for (const key of Object.keys(english)) assert.ok(Object.hasOwn(translations, key), key);
 for (const key of ["勤務前", "月の勤怠", "雑談", "動画", "ダッシュボード", "ガント", "抜き書きを削除"]) {
   assert.ok(Object.hasOwn(english, key), key);
 }
-for (const [key, row] of Object.entries(translations)) {
-  assert.ok(Object.hasOwn(english, key), `Missing English entry: ${key}`);
-  assert.equal(row.length, 8, key);
-  const source = english[key];
-  const availability = /空き|空い|未使用 .*GB|実行枠/.test(key) && !/無料/.test(key);
-  const literals = (key.match(/[\w.-]+\.(?:json|ya?ml|md|toml|py|js)\b|\b(?:taskreview|decisions|auto_approve|PreToolUse|report_to)\b/g) || [])
-    .filter(token => source.includes(token));
-  for (const text of row) {
-    assert.ok(text.trim() || english[key] === "", key);
-    assert.ok(!/[▁�]/.test(text), key);
-    assert.deepEqual(markers(text), markers(key), key);
-    assert.ok(!/Stencils|@\s*info:\s*status|[♪ღ]|_BAR_/.test(text), key);
-    if (availability) {
-      assert.doesNotMatch(text, /免费|免費|무료|miễn phí|gratis|gratuit|kostenlos|grátis/i, key);
+function checkCatalog({english, translations}) {
+  for (const key of Object.keys(english)) assert.ok(Object.hasOwn(translations, key), key);
+  for (const [key, row] of Object.entries(translations)) {
+    assert.ok(Object.hasOwn(english, key), `Missing English entry: ${key}`);
+    assert.equal(row.length, 8, key);
+    const source = english[key];
+    const availability = /空き|空い|未使用 .*GB|実行枠/.test(key) && !/無料/.test(key);
+    const literals = (key.match(/[\w.-]+\.(?:json|ya?ml|md|toml|py|js)\b|\b(?:taskreview|decisions|auto_approve|PreToolUse|report_to)\b/g) || [])
+      .filter(token => source.includes(token));
+    for (const text of row) {
+      assert.ok(text.trim() || english[key] === "", key);
+      assert.ok(!/[▁�]/.test(text), key);
+      assert.deepEqual(markers(text), markers(key), key);
+      assert.ok(!/Stencils|@\s*info:\s*status|[♪ღ]|_BAR_/.test(text), key);
+      if (availability) {
+        assert.doesNotMatch(text, /免费|免費|무료|miễn phí|gratis|gratuit|kostenlos|grátis/i, key);
+      }
+      if (/試用/.test(key)) {
+        assert.doesNotMatch(text, /审讯|審訊|审判|審判|재판|phiên tòa|\bjuicio\b|tribunal|Gerichtsverfahren|procès/i, key);
+      }
+      if (/申請|案/.test(key)) assert.doesNotMatch(text, /cầu hôn|求婚|청혼|demande en mariage/i, key);
+      if (/枠|時間帯|空き/.test(key)) assert.doesNotMatch(text, /tragaperras|machines? à sous|caça-níqueis|Spielautomat/i, key);
+      if (key.includes("${") && source.includes("${")) {
+        assert.equal(text.split("$").length, source.split("$").length, key);
+      }
+      for (const literal of literals) assert.ok(text.includes(literal), `${key}: ${literal} missing in ${text}`);
+      if (key.includes("|")) {
+        const parts = text.split("|");
+        assert.equal(parts.length, key.split("|").length, key);
+        assert.ok(parts.every(part => part.trim()), key);
+      }
+      // Typical damage left by machine translation: lost brackets, HTML entities, filler tokens and language tags.
+      if (balanced(source)) assert.ok(balanced(text), `${key}: ${text}`);
+      if (!/&(quot|amp|lt|gt);|_{2,}/.test(source)) assert.ok(!/&(quot|amp|lt|gt);|_{2,}/.test(text), `${key}: ${text}`);
+      assert.ok(!/中文\(/.test(text), `${key}: ${text}`);
+      for (const brand of ["DayShirube", "Claude", "Codex", "GitHub", "OpenAI", "Haiku", "Opus"]) {
+        if (key.includes(brand) && source.includes(brand)) assert.ok(text.includes(brand), `${key}: ${text}`);
+      }
+      assert.deepEqual(text.match(/https?:\/\/[^\s()（）]+/g) || [], (english[key] ?? key).match(/https?:\/\/[^\s()（）]+/g) || [], key);
+      assert.deepEqual(placeholders(text), placeholders(english[key] ?? key), key);
     }
-    if (/試用/.test(key)) {
-      assert.doesNotMatch(text, /审讯|審訊|审判|審判|재판|phiên tòa|\bjuicio\b|tribunal|Gerichtsverfahren|procès/i, key);
-    }
-    if (/申請|案/.test(key)) assert.doesNotMatch(text, /cầu hôn|求婚|청혼|demande en mariage/i, key);
-    if (/枠|時間帯|空き/.test(key)) assert.doesNotMatch(text, /tragaperras|machines? à sous|caça-níqueis|Spielautomat/i, key);
-    if (key.includes("${") && source.includes("${")) {
-      assert.equal(text.split("$").length, source.split("$").length, key);
-    }
-    for (const literal of literals) assert.ok(text.includes(literal), `${key}: ${literal} missing in ${text}`);
-    if (key.includes("|")) {
-      const parts = text.split("|");
-      assert.equal(parts.length, key.split("|").length, key);
-      assert.ok(parts.every(part => part.trim()), key);
-    }
-    // Typical damage left by machine translation: lost brackets, HTML entities, filler tokens and language tags.
-    if (balanced(source)) assert.ok(balanced(text), `${key}: ${text}`);
-    if (!/&(quot|amp|lt|gt);|_{2,}/.test(source)) assert.ok(!/&(quot|amp|lt|gt);|_{2,}/.test(text), `${key}: ${text}`);
-    assert.ok(!/中文\(/.test(text), `${key}: ${text}`);
-    for (const brand of ["DayShirube", "Claude", "Codex", "GitHub", "OpenAI", "Haiku", "Opus"]) {
-      if (key.includes(brand) && source.includes(brand)) assert.ok(text.includes(brand), `${key}: ${text}`);
-    }
-    assert.deepEqual(text.match(/https?:\/\/[^\s()（）]+/g) || [], (english[key] ?? key).match(/https?:\/\/[^\s()（）]+/g) || [], key);
-    assert.deepEqual(placeholders(text), placeholders(english[key] ?? key), key);
   }
 }
+checkCatalog({english, translations});
+for (const catalog of deferredCatalogs) checkCatalog(catalog);
 for (const code of codes) {
   context.code = code;
   evaluate("setUiLanguage(code)");
@@ -142,19 +170,19 @@ console.log("Ten display languages and all translation placeholders checked");
 // A saved language is selected before some feature scripts register their messages.
 function coldStart(scripts, code) {
   const sandbox = vm.createContext({
-    window: {TASK_DATA: {ui: {language: code}}},
+    window: {TASK_DATA: {ui: {language: code}}}, DSUI: {},
     document: {documentElement: {}, addEventListener() {}, querySelectorAll: () => []},
   });
   for (const script of scripts) script.runInContext(sandbox);
   assert.equal(sandbox.document.documentElement.lang, code);
-  return vm.runInContext("tr", sandbox);
+  return {tr: vm.runInContext("tr", sandbox), sandbox};
 }
 for (const code of codes) {
   context.code = code;
   evaluate("setUiLanguage(code)");
   const switched = evaluate("tr");
-  const desktopTr = coldStart(desktopCatalog, code);
-  const mobileTr = coldStart(mobileCatalog, code);
+  const {tr: desktopTr, sandbox} = coldStart(desktopCatalog, code);
+  const {tr: mobileTr} = coldStart(mobileCatalog, code);
   const column = ["zh-Hans", "zh-Hant", "ko", "vi", "es", "pt-BR", "de", "fr"].indexOf(code);
   for (const key of mobileKeys) {
     assert.ok(Object.hasOwn(english, key), key);
@@ -164,6 +192,14 @@ for (const code of codes) {
     const expected = code === "ja" ? key : code === "en" ? english[key] : translations[key][column];
     assert.equal(switched(key), expected, `Language switch ${code}: ${key}`);
     if (desktopKeys.has(key)) assert.equal(desktopTr(key), expected, `Desktop ${code}: ${key}`);
+  }
+  for (const catalog of deferredCatalogs) {
+    for (const script of catalog.scripts) script.runInContext(sandbox);
+    for (const [key, en] of Object.entries(catalog.english)) {
+      if (desktopKeys.has(key)) continue; // A pack may supply a fallback for an existing label.
+      const expected = code === "ja" ? key : code === "en" ? en : catalog.translations[key][column];
+      assert.equal(desktopTr(key), expected, `Deferred ${code}: ${key}`);
+    }
   }
 }
 console.log(`Cold starts checked for ${codes.length} languages: ${desktopKeys.size} desktop, ${mobileKeys.size} mobile messages`);

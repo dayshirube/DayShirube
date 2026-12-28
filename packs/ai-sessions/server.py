@@ -236,7 +236,9 @@ def ai_sessions_follow(req):
                 or job.get("follow_grant") or not session_follow.allowed(job)
                 or chat_activity.phase(job["events"])[0] == "approval"):
             raise ValueError("この仕事には予約できません。最新の状況を確認してください。")
-        language = "en" if req.get("language") == "en" else "ja"
+        language = req.get("language", "ja")
+        if not isinstance(language, str) or language not in session_follow.LANGUAGES:
+            raise ValueError("依頼文が変わりました。もう一度内容を確認してください。")
         message = session_follow.prompt(kind, language)
         if message != req.get("message"):
             raise ValueError("依頼文が変わりました。もう一度内容を確認してください。")
@@ -420,7 +422,7 @@ def _session_digest(running):
                 for _, entry in fresh.values()]
     return {"items": rows, "ai": enabled, "unavailable": sources[0] is None,
             "prompts": {lang: {k: session_follow.prompt(k, lang) for k in session_follow.PROMPTS}
-                        for lang in ("ja", "en")}}
+                        for lang in session_follow.LANGUAGES}}
 
 
 def _session_inspect(req):

@@ -7,32 +7,25 @@ import re
 import time
 
 import session_brief
+from server_text import say
+from ui_languages import NAMES as LANGUAGES
 
 PROMPTS = {
-    "secretary": (
-        "完了後、同じAIが依頼と結果の抜粋から次の指示を考えます。必要な場合だけ、この会話に下書き・点検・比較・手順整理のいずれかを1回依頼します。",
-        "After completion, the same AI considers excerpts of the request and result. Only if useful, it asks once in this conversation for a draft, check, comparison or plan.",
-    ),
-    "check": (
-        "直前の依頼と結果を照合し、満たした条件、抜け、まだ確認できていないことを根拠付きで短く整理してください。",
-        "Check the last result against the request. Briefly list what was met, what was missed and what remains unverified, with evidence.",
-    ),
-    "prepare": (
-        "直前の依頼と結果を踏まえ、次に進める仕事を一つ選び、そのまま使える下書きと、本人が決める点を分けて示してください。",
-        "Use the last request and result to pick one next step. Prepare a usable draft and list decisions for the user separately.",
-    ),
+    "secretary": "完了後、同じAIが依頼と結果の抜粋から次の指示を考えます。必要な場合だけ、この会話に下書き・点検・比較・手順整理のいずれかを1回依頼します。",
+    "check": "直前の依頼と結果を照合し、満たした条件、抜け、まだ確認できていないことを根拠付きで短く整理してください。",
+    "prepare": "直前の依頼と結果を踏まえ、次に進める仕事を一つ選び、そのまま使える下書きと、本人が決める点を分けて示してください。",
 }
-LIMIT = (
-    "この会話の情報だけで回答し、変更や送信、承認は行わないでください。",
-    "Use only this conversation. Do not make changes, send anything or approve actions.",
-)
+LIMIT = "この会話の情報だけで回答し、変更や送信、承認は行わないでください。"
+
+
+def reply_only(text, language):
+    separator = "" if language in ("ja", "zh-Hans", "zh-Hant") else " "
+    return text + separator + say(language, LIMIT)
 
 
 def prompt(kind, language):
-    i = int(language == "en")
-    if kind == "secretary":
-        return PROMPTS[kind][i]
-    return PROMPTS[kind][i] + (" " if i else "") + LIMIT[i]
+    text = say(language, PROMPTS[kind])
+    return text if kind == "secretary" else reply_only(text, language)
 
 
 @dataclass(frozen=True)
@@ -145,7 +138,7 @@ def dispatch(host, jid, job, grant):
             if session_brief.conflict(rules, [plan.message], proposed=True):
                 reason = "scope"
                 return
-            message = plan.message + (" " + LIMIT[1] if grant.language == "en" else LIMIT[0])
+            message = reply_only(plan.message, grant.language)
         reason = "billing"
         if not autonomy.subscription_cli(grant.agent):
             return
