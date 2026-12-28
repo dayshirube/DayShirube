@@ -67,7 +67,7 @@ Use **Open** in the history to copy an accepted draft. **Undo decision** returns
 
 ### Find documents that no longer match a decision
 
-AI can check whether a document you hand out still shows an old date or price. In **Prepare work ahead**, choose **Add**, then **Find records that disagree**. Write what should be true. Choose 2 to 5 records in total: what was decided and the documents in use now. You can also include the decisions recorded for the project.
+AI can check whether a document you hand out still shows an old date or price. In **Prepare work ahead**, choose **Add**, then **Find records that disagree**. Write what should be true. Choose 2 to 5 records in total: what was decided and the documents in use now. You can also include the decisions recorded for the project. Change **Where the documents are** to choose from a work folder.
 
 ![Choosing the records to compare](images/work-compare-pick.png)
 

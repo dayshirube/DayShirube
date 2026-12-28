@@ -13,6 +13,7 @@ import autonomy
 import cloud_link
 import work_ahead as work
 import work_compare as compare
+import work_office
 
 MEMO = "# Decisions\n- The east shop trial starts on January 18.\n- Entry is free.\n"
 FLYER = "# Flyer (in use)\nThe east shop trial\nStarts: January 20\nEntry: free\n"
@@ -245,6 +246,84 @@ class WorkCompare(TestCase):
         self.assertEqual(self.state(), "changed")
         self.assertFalse(self.tick())
         self.agent.assert_not_called()
+
+    def shop(self, **fields):
+        """A registered work folder next to the workspace, with one document that disagrees."""
+        root = Path(self.enterContext(TemporaryDirectory())).resolve() / "shop"
+        (root / "plans").mkdir(parents=True)
+        (root / "plans" / "poster.md").write_text(FLYER, encoding="utf-8")
+        self.enterContext(patch.object(tasks, "load_folders", lambda: self.folders))
+        self.folders = [dict(path=str(root), name="Shop", project=self.args["project"]["id"], **fields)]
+        return root
+
+    def test_a_document_of_a_work_folder_is_named_without_its_place(self):
+        root = self.shop()
+        poster = str(root / "plans" / "poster.md")
+        listing = self.edit("compare_sources", project=self.args["project"])
+        self.assertEqual(listing["folders"], [dict(path=str(root), name="Shop")])
+        self.assertEqual(self.edit("compare_files", folder=str(root)),
+                         dict(files=[dict(path=poster, label="plans/poster.md")], total=1))
+        self.allow(sources=["memo.md", poster])
+        with patch.object(autonomy, "generate", side_effect=[self.found(), self.check()]) as model:
+            work.tick(self.path, tasks.worklog_lock, tasks.work_ahead_snapshot, lambda a: True, lambda: True,
+                      clock=lambda: self.now)
+        self.assertEqual([r["name"] for r in model.call_args_list[0].args[1]["records"]], ["memo.md", "Shop/plans/poster.md"])
+        self.assertNotIn(str(root), str(model.call_args_list))
+        result, = self.edit()["results"]
+        self.assertTrue(result["valid"])
+        self.assertEqual((result["compare"]["stale"]["path"], result["labels"]), (poster, {poster: "Shop/plans/poster.md"}))
+        # Correcting the document closes the finding.
+        Path(poster).write_text(FLYER.replace("20", "18"), encoding="utf-8")
+        self.assertFalse(self.edit()["results"][0]["valid"])
+
+    def test_a_folder_that_is_no_longer_registered_is_not_read(self):
+        root = self.shop()
+        self.allow(sources=["memo.md", str(root / "plans" / "poster.md")])
+        self.folders = []
+        self.assertEqual(self.state(), "changed")
+        self.assertFalse(self.tick())
+        self.agent.assert_not_called()
+
+    def test_only_visible_documents_of_registered_folders_can_be_picked(self):
+        root = self.shop(exclude=["old"])
+        body = "Starts: January 20"
+        for name in (".hidden/a.md", "node_modules/a.md", "old/a.md", "AGENTS.md", "TASKS.md", ".env", "photo.png"):
+            (root / name).parent.mkdir(exist_ok=True)
+            (root / name).write_text(body, encoding="utf-8")
+        outside = root.parent / "outside.md"
+        outside.write_text(body, encoding="utf-8")
+        (root / "link.md").symlink_to(outside)
+        (root / "hard.md").hardlink_to(outside)
+        listed = {f["label"] for f in self.edit("compare_files", folder=str(root))["files"]}
+        self.assertLessEqual(listed, {"plans/poster.md", "hard.md"})
+        for name in (".hidden/a.md", "node_modules/a.md", "old/a.md", "AGENTS.md", "TASKS.md", ".env", "photo.png",
+                     "link.md", "hard.md", "../outside.md", "plans/../plans/poster.md", "missing.md"):
+            path = f"{root}/{name}"
+            req = {**self.args, "sources": ["memo.md", path]}
+            self.assertEqual(self.edit("preview", **req), {"unreadable": [path]}, name)
+        for folder in (str(root.parent), str(root / "plans"), "", None):
+            with self.assertRaises(ValueError):
+                self.edit("compare_files", folder=folder)
+
+    def test_documents_kept_from_ai_and_private_folders_stay_out(self):
+        root = self.shop()
+        poster = root / "plans" / "poster.md"
+        with patch.object(tasks, "_kept_from_ai", lambda: lambda p: Path(p) == poster):
+            self.assertFalse(self.edit("compare_files", folder=str(root))["files"])
+            req = {**self.args, "sources": ["memo.md", str(poster)]}
+            self.assertEqual(self.edit("preview", **req), {"unreadable": [str(poster)]})
+        for fields in (dict(role="資料"), dict(project="unknown")):
+            self.folders = [{**self.folders[0], **fields}]
+            self.assertFalse(self.edit("compare_sources", project=self.args["project"])["folders"])
+            with self.assertRaises(ValueError):
+                self.edit("compare_files", folder=str(root))
+
+    def test_office_documents_of_a_work_folder_are_read_as_text(self):
+        root = self.shop()
+        sheet = root / "dates.xlsx"
+        sheet.write_bytes(work_office.create(".xlsx", "Topic\tDate\nStart\tJanuary 20"))
+        shown = self.edit("preview", **{**self.args, "sources": ["memo.md", str(sheet)]})["documents"][1]
+        self.assertIn("January 20", shown["text"])
 
     def other_group(self):
         self.projects.append(dict(projects(task("WEST-1", title="West only"), pid="west")[0], _file="west.yaml"))

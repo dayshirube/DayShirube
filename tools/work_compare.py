@@ -21,6 +21,7 @@ import uuid
 import autonomy as core
 import work_ideas as ideas
 import work_office as office
+from work_folders import is_path
 
 KIND = "compare"
 OWN = ("codex", "claude")
@@ -102,8 +103,8 @@ def ledger(view, project):
     return "\n".join(lines)
 
 
-def raw(docs, path):
-    p = docs.target("edit", path)
+def raw(view, name):
+    p = view["work_folders"].target(name) if is_path(name) else view["documents"].target("edit", name)
     with p.open("rb") as stream:
         body = stream.read(office.MAX_BYTES + 1)
     if len(body) > office.MAX_BYTES:
@@ -123,11 +124,13 @@ def read(view, project, name):
     from secrets_vault import redact
     if name == DECISIONS:
         text = ledger(view, project)
+    elif is_path(name) and Path(name).suffix.lower() in office.FORMATS:
+        text = plain(office.process(raw(view, name), Path(name).suffix.lower()))
     elif Path(name).suffix.lower() in office.FORMATS:
         text = view["documents"].preview("edit", name)["original"]
     else:
         try:
-            text = plain(raw(view["documents"], name).decode("utf-8"))
+            text = plain(raw(view, name).decode("utf-8"))
         except UnicodeError:
             raise ValueError(UNREADABLE) from None
     if (not text.strip() or len(text) > LIMIT or redact(text) != text or "[REDACTED]" in text
@@ -142,15 +145,21 @@ def rows(rule, view):
     for name in rule["sources"]:
         try:
             version = (core.stamp(ledger(view, rule["project"]["id"])) if name == DECISIONS
-                       else hashlib.sha256(raw(view["documents"], name)).hexdigest())
+                       else hashlib.sha256(raw(view, name)).hexdigest())
         except (ValueError, OSError, RuntimeError):
             return []
         result.append(dict(path=name, version=version))
     return result
 
 
+def label(view, name):
+    return view["work_folders"].label(name) if is_path(name) else name
+
+
 def texts(rule, view):
-    return [dict(path=name, text=read(view, rule["project"]["id"], name)) for name in rule["sources"]]
+    """label is what the AI and the person see for a document of a work folder."""
+    return [dict(path=name, text=read(view, rule["project"]["id"], name), **({"label": label(view, name)} if is_path(name) else {}))
+            for name in rule["sources"]]
 
 
 def readable(rule, view):
@@ -263,7 +272,7 @@ records or tasks, or these labels. No links, no tools. Language of reason: """
 
 def payload(job):
     data = dict(day=job.day, goal=job.rule["brief"],
-                records=[dict(number=i, name=("Decisions in force" if s["path"] == DECISIONS else s["path"]),
+                records=[dict(number=i, name=("Decisions in force" if s["path"] == DECISIONS else s.get("label") or s["path"]),
                               text=s["text"]) for i, s in enumerate(job.source["sources"], 1)])
     finding = job.source.get("finding")
     if finding:
@@ -406,7 +415,14 @@ def added(entry, view):
 
 
 def shown(entry, view):
-    return dict(added=added(entry, view), folder=str(view["documents"].root))
+    labels = {}
+    for side in pair(entry["compare"]):
+        if is_path(side["path"]):
+            try:
+                labels[side["path"]] = label(view, side["path"])
+            except (ValueError, OSError, RuntimeError):
+                labels[side["path"]] = Path(side["path"]).name
+    return dict(added=added(entry, view), folder=str(view["documents"].root), labels=labels)
 
 
 def valid(entry, view):

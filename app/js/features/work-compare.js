@@ -6,7 +6,10 @@
   const verdicts = {new:"直し漏れの可能性",ask:"どう扱うか確認が必要"};
   const votes = {handled:"対応中・対応済み",unneeded:"今回は不要",wrong:"内容が違う",
     existing:"既存の仕事で対応中",none:"AIが直し漏れではないと判断"};
-  const recordName = path => path===LEDGER?tr("この大枠の有効な決定"):path;
+  const SHOWN = 100;   // rows of a long folder. The filter reaches the rest
+  const labels = new Map();   // documents of work folders: absolute path -> "folder name/relative path"
+  const outside = path => /^(\/|\\\\|[A-Za-z]:[\\/])/.test(path);
+  const recordName = path => path===LEDGER?tr("この大枠の有効な決定"):labels.get(path)||(outside(path)?path.split(/[\\/]/).pop():path);
   const row = (text,action="") => `<div class="qr-row"><div>${text}</div>${action}</div>`;
 
   /* ui: the open dialog of work-ahead.js ({form, body, show, request, button, submit, label, agentName, list, edit, close}). */
@@ -16,9 +19,15 @@
 
   // Runs inside a finished request, where the dialog refuses to start another one.
   function pick(ui,rule,listing,unreadable=[]) {
-    const {files,decisions,sourceLimit,agents}=listing;
+    const {files,decisions,sourceLimit,agents,folders}=listing;
     const names=[...(decisions?[LEDGER]:[]),...files];
-    const chosen=new Set((rule.sources||(decisions?[LEDGER]:[])).filter(n=>names.includes(n) && !unreadable.includes(n)));
+    // Documents of work folders kept from the saved rule: the nearest folder names them.
+    for(const path of (rule.sources||[]).filter(outside)){
+      const home=folders.filter(f=>path.startsWith(f.path) && /[\\/]/.test(path[f.path.length]||"")).sort((a,b)=>b.path.length-a.path.length)[0];
+      if(home)labels.set(path,home.name+path.slice(home.path.length).replace(/\\/g,"/"));
+    }
+    const chosen=new Set((rule.sources||(decisions?[LEDGER]:[])).filter(n=>(names.includes(n) || labels.has(n)) && !unreadable.includes(n)));
+    let place="", current=names, more=0;   // "" is the documents of the workspace
     // Further projects run on DayShirube AI. The first one may use it too when the plan includes it.
     const chosenAgent=()=>agents.length>1?ui.form.elements.agent.value:agents[0];
     const askAgent=agents.length===1?`<p class="discovery-note">${tr("2つ目からの大枠は、DayShirube AI が見回ります。")}</p>`:
@@ -26,7 +35,7 @@
         ${agents.map(a=>`<option value="${a}" ${a===rule.agent?"selected":""}>${ui.agentName(a)}</option>`).join("")}</select></label>`:
       `<input type="hidden" name="agent" value="${esc(rule.agent)}">`;
     const confirm=()=>{
-      const args={...rule,agent:chosenAgent(),sources:names.filter(n=>chosen.has(n))};
+      const args={...rule,agent:chosenAgent(),sources:[...chosen].sort((a,b)=>(b===LEDGER)-(a===LEDGER))};
       ui.request({action:"preview",...args},p=>p.unreadable?pick(ui,args,listing,p.unreadable):review(ui,args,p));
     };
     ui.show(tr("比べる記録を選びます。"),`<strong>${esc(rule.brief)}</strong>${askAgent}
@@ -34,24 +43,42 @@
       <section class="ahead-sources">
         <div class="ahead-source-title"><strong>${tr("比べる記録")}</strong><span aria-live="polite"></span></div>
         <small>${tr("決まったことが書かれた記録と、今使っている資料を合わせて2件から5件選びます。")}</small>
-        ${names.length>6?`<input class="ds-input" type="search" name="filter" aria-label="${tr("ファイル名で絞り込む")}" placeholder="${tr("ファイル名で絞り込む")}">`:""}
-        <div class="ahead-source-options">${[...names].sort((a,b)=>chosen.has(b)-chosen.has(a)).map(n=>`<label>
-          <input type="checkbox" name="source" value="${esc(n)}" ${chosen.has(n)?"checked":""}><span>${esc(recordName(n))}</span></label>`).join("")}</div>
+        ${folders.length?`<label class="qr-note">${tr("資料の置き場所")}<select class="ds-input" name="place"><option value="">${tr("DayShirube の資料")}</option>
+          ${folders.map(f=>`<option value="${esc(f.path)}">${esc(f.name)}</option>`).join("")}</select></label>`:""}
+        <input class="ds-input" type="search" name="filter" aria-label="${tr("ファイル名で絞り込む")}" placeholder="${tr("ファイル名で絞り込む")}">
+        <div class="ahead-source-options"></div><small class="ahead-source-more" aria-live="polite"></small>
       </section>`,
       ui.button("back","戻る")+ui.submit("対象を確認"),{back:()=>ui.edit({...rule,agent:rule.agent===CLOUD?"codex":rule.agent,sources:[...chosen]}),submit:()=>chosen.size>1&&confirm()});
-    const picker=ui.body.querySelector(".ahead-source-options"), filter=ui.form.elements.filter;
+    const picker=ui.body.querySelector(".ahead-source-options"), {filter,place:where}=ui.form.elements;
     const update=()=>{
-      const term=filter?.value.trim().toLowerCase()||"";
       ui.body.querySelector(".ahead-source-title span").textContent=chosen.size+" / "+sourceLimit;
-      for(const box of picker.querySelectorAll("input")){
-        box.disabled=!box.checked && chosen.size>=sourceLimit;
-        box.parentElement.hidden=!box.checked && !recordName(box.value).toLowerCase().includes(term);
-      }
+      for(const box of picker.querySelectorAll("input"))box.disabled=!box.checked && chosen.size>=sourceLimit;
       ui.form.querySelector("footer [type=submit]").disabled=chosen.size<2;
     };
+    // What is chosen stays on top, whichever folder or filter is open.
+    const draw=()=>{
+      const term=filter.value.trim().toLowerCase();
+      const found=current.filter(n=>!chosen.has(n) && recordName(n).toLowerCase().includes(term));
+      picker.innerHTML=[...chosen,...found.slice(0,SHOWN)].map(n=>`<label>
+        <input type="checkbox" name="source" value="${esc(n)}" ${chosen.has(n)?"checked":""}><span>${esc(recordName(n))}</span></label>`).join("");
+      const rest=Math.max(0,found.length-SHOWN)+more;
+      ui.body.querySelector(".ahead-source-more").textContent=rest?tr("ほかに{count}件あります。ファイル名で絞り込んでください。",{count:rest}):"";
+      update();
+    };
     picker.onchange=({target})=>{chosen[target.checked?"add":"delete"](target.value);update();};
-    if(filter)filter.oninput=update;
-    update();
+    filter.oninput=draw;
+    if(where)where.onchange=()=>{
+      const next=where.value;
+      const open=(list,rest)=>{place=where.value=next;current=list;more=rest;filter.value="";draw();picker.scrollTop=0;};
+      if(!next)return open(names,0);
+      where.value=place;   // stays when the folder cannot be read
+      ui.request({action:"compare_files",folder:next},({files,total})=>{
+        const name=folders.find(f=>f.path===next).name;
+        for(const f of files)labels.set(f.path,name+"/"+f.label);
+        open(files.map(f=>f.path),total-files.length);
+      });
+    };
+    draw();
   }
 
   function review(ui,rule,p) {
@@ -68,12 +95,13 @@
 
   function evidence(ui,actions,title,side,key,folder) {
     const file=folder && side.path!==LEDGER;
-    if(file)actions[key]=()=>{ui.close();openDoc(folder+"/"+side.path);};
+    if(file)actions[key]=()=>{ui.close();openDoc(outside(side.path)?side.path:folder+"/"+side.path);};
     return `<section class="ahead-sources"><small>${tr(title)} · ${esc(recordName(side.path))}</small>
       <div class="ahead-draft">${esc(side.quote)}</div>${file?`<div>${ui.button(key,"資料を開く")}</div>`:""}</section>`;
   }
 
   function open(ui,d) {
+    for(const [path,name] of Object.entries(d.labels||{}))labels.set(path,name);
     const c=d.compare, actions={dismiss:()=>ui.request({action:"dismiss",id:d.id})};
     for(const vote of ["handled","unneeded","wrong"])actions[vote]=()=>ui.request({action:"compare_vote",id:d.id,vote});
     const basis=[c.settled,c.stale].map(s=>recordName(s.path)+"「"+s.quote+"」").join(" ／ ");
@@ -86,9 +114,10 @@
       const id=await addTask({project:d.rule.project.id,title:c.title,note});
       if(id)ui.settle(d.id);
     });
-    // Correcting is offered only when what was settled is clear and the record is text in the documents folder.
-    const canCorrect=d.valid && !c.task && c.verdict==="new" && c.stale.path!==LEDGER && /\.(md|markdown|txt)$/i.test(c.stale.path);
-    const quoted=s=>(s.path===LEDGER?"data/decisions.yaml":"data/docs/"+s.path)+"「"+s.quote.slice(0,500)+"」";
+    // Correcting is offered only when what was settled is clear and the record is text in the documents folder,
+    // which is as far as the assistant can write its copies (tools/work_job.py).
+    const canCorrect=d.valid && !c.task && c.verdict==="new" && c.stale.path!==LEDGER && !outside(c.stale.path) && /\.(md|markdown|txt)$/i.test(c.stale.path);
+    const quoted=s=>(s.path===LEDGER?"data/decisions.yaml":outside(s.path)?recordName(s.path):"data/docs/"+s.path)+"「"+s.quote.slice(0,500)+"」";
     actions.delegate=()=>{
       ui.close();
       workJob.handOver({task:"",project:d.rule.project.id,title:c.title,

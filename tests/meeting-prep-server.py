@@ -47,6 +47,17 @@ with tempfile.TemporaryDirectory() as directory:
         second = dict(project, id="west", name="West", prefix="WEST",
                       tasks=[dict(id="WEST-1", title="West demo", status="todo", priority="mid")])
         (tasks.PROJECTS / "west.yaml").write_text(yaml.safe_dump(second), encoding="utf-8")
+        # A work folder with more documents than one screen of the picker shows.
+        shop = root.resolve() / "shop"
+        (shop / "plans").mkdir(parents=True)
+        for i in range(105):
+            (shop / f"draft-{i:03}.md").write_text("Draft", encoding="utf-8")
+        poster = shop / "plans/poster.md"
+        poster.write_text("# Poster (in use)\nPlease reply by May 10" if english else
+                          "# 掲示（使用中）\n5月10日までに返信してください", encoding="utf-8")
+        os.utime(poster, (1, 1))
+        (tasks.DATA / "folders.yaml").write_text(yaml.safe_dump(
+            dict(folders=[dict(path=str(shop), name="Shop", project="west")])), encoding="utf-8")
     activity.days_activity = lambda days, *a, **kw: {day: [] for day in days}
     update_notice.latest_release = lambda *a: None
     # Simulate the advance check while the fixture already holds the editor lock.
@@ -203,6 +214,18 @@ with tempfile.TemporaryDirectory() as directory:
         if payload["instructions"] == "Offline test":
             return None
         return json.dumps(dict(terms=["Rating", "Trial" if english else "体験"]))
+
+    def simulate_cloud(stage, given, turn):
+        if stage == "check":
+            return dict(answer=dict(verdict="new", task=None, reason=
+                "No registered task covers this change." if english else "同じ修正のタスクはありません。"))
+        quote = [r["text"].splitlines()[-1] for r in given["records"]]
+        return dict(answer=dict(
+            settled=dict(source=1, quote=quote[0]), stale=dict(source=2, quote=quote[1]),
+            title="Change the reply date on the poster to May 8" if english else "掲示の締切を5月8日に直す",
+            why="The notes say May 8, the poster May 10." if english else "決定メモは5月8日、掲示は5月10日です。"))
+
+    tasks._watch_over_cloud = simulate_cloud
 
     import autonomy
     autonomy.generate = simulate_search

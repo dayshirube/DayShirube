@@ -265,7 +265,7 @@
       form.inert=true;
       try {
         const result=await send({...args,revision:data?.revision});
-        if(!["preview","compare_sources","file_list","file_preview","review_file"].includes(args.action)){
+        if(!["preview","compare_sources","compare_files","file_list","file_preview","review_file"].includes(args.action)){
           data=result;
           host.update(data);
         }

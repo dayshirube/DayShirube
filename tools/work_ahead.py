@@ -126,7 +126,10 @@ def editor(path, req, view, now, paused):
                 raise ValueError(core.STALE)
             compare.check_project(rules, group, view)
             return dict(files=view["documents"].choices(), decisions=bool(compare.ledger(view, group["id"])),
-                        sourceLimit=compare.MAX_SOURCES, agents=compare.agents(rules, view))
+                        sourceLimit=compare.MAX_SOURCES, agents=compare.agents(rules, view),
+                        folders=view["work_folders"].folders(group["id"]))
+        if action == "compare_files":
+            return view["work_folders"].listing(req.get("folder"))
         if action in ("file_list", "file_preview", "review_file", "save_file", "find_sources", "check_sources", "source_results"):
             entry = history.get(req.get("id"))
             if not entry or not execution.accepted(entry) or entry["rule"]["project"] not in groups(view["projects"]):
