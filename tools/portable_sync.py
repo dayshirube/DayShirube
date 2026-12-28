@@ -1,4 +1,4 @@
-"""Review a single, explicitly chosen skill, set of instructions or day's plan on the two PCs."""
+"""Skills, instructions and day plans between the person's own PCs. They see every change and approve all of them in one press."""
 from __future__ import annotations
 
 from datetime import date
@@ -14,11 +14,12 @@ import tempfile
 import yaml
 import task_sync
 from task_sync import PROJECT, Refused
-from task_sync_gate import looks_secret
+from task_sync_gate import Offline, Stopped, looks_secret
 
 KIND = "portable"
 SKILL = re.compile(r"(skills(?:-user)?)/([a-zA-Z0-9][a-zA-Z0-9_-]{0,63})")
 RULES = ("CLAUDE.md", "data/harness.yaml")
+LITTER = {".DS_Store", "Thumbs.db", "desktop.ini", "__pycache__"}      # left behind by the system, not part of a skill
 GENERATED = re.compile(r"<!-- dayshirube:harness:begin.*?<!-- dayshirube:harness:end -->", re.S)
 SENSITIVE = re.compile(r"(?im)(?:(?:^|[,{])\s*(?:export\s+)?[\"']?[\w-]*(?:password|passwd|token|api[_-]?key|secret|private[_-]?key)[\"']?\s*[:=]\s*\S|-----BEGIN [^\n]*PRIVATE KEY|\[REDACTED\]|://[^/\s]+:[^/\s]+@)")
 
@@ -31,6 +32,7 @@ def require(ok, reason="unreadable"):
 def safe(ws, name):
     path = ws
     for part in name.split("/"):
+        require(not re.match(r"\.[^.]", part), "hidden_file")
         require(part not in ("", ".", "..") and not part.startswith(".") and
                 not re.search(r"[\\:\x00-\x1f]", part) and not part.lower().endswith((".pem", ".key", ".p12", ".tfvars", ".env")))
         require(not re.match(r"(?i)^(?:id_(?:rsa|dsa|ecdsa|ed25519)|credentials|secrets?|passwords?|tokens?)(?:[._-]|$)", part), "secret")
@@ -47,7 +49,10 @@ def clean(text):
 
 def day(key):
     require(re.fullmatch(r"data/daily/\d{4}-\d\d-\d\d\.md", key))
-    return date.fromisoformat(Path(key).stem)
+    try:
+        return date.fromisoformat(Path(key).stem)
+    except ValueError:
+        raise Refused("unreadable") from None
 
 
 def valid(key):
@@ -60,9 +65,11 @@ def files(path):
     found = {}
     for child in path.rglob("*"):
         name = child.relative_to(path).as_posix()
-        safe(path, name)
-        if child.is_dir():
+        if LITTER.intersection(name.split("/")):
             continue
+        if child.is_dir() and not child.is_symlink():      # an empty folder is nothing to carry; the path of a file in it is checked below
+            continue
+        safe(path, name)
         require(child.is_file() and child.stat().st_size <= 300000 and len(found) < 50, "too_large")
         found[name] = clean(child.read_text(encoding="utf-8"))
     require("SKILL.md" in found)
@@ -232,63 +239,245 @@ def install(ws, key, obj, before):
         raise
 
 
-def render(obj):
+HIDDEN = re.compile("[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\U000e0000-\U000e007f]")
+RUNS = re.compile(r"https?://|\b(?:python3?|node|npx|npm|pip3?|bash|sh|zsh|curl|wget|sudo|osascript|powershell|git|brew)\s+\S", re.I)
+MOST = 100      # items in one press
+
+
+def pages(key, obj):
+    """The text a person reads before they decide, by file. One page without a name for all but skills."""
     if obj is None:
-        return ""
-    return "\n".join(f"--- {name} ---\n{value if isinstance(value,str) else json.dumps(value,ensure_ascii=False,indent=2)}"
-                     for name,value in sorted(obj.items()))
+        return {}
+    if SKILL.fullmatch(key):
+        return obj
+    if key == RULES[0]:
+        return {"": obj["instructions"]}
+    if key == RULES[1]:
+        return {"": "\n".join(obj["never"])}
+    rows = [f"{b['start']}-{b['end']}  " + " / ".join(str(b[k]) for k in ("title", "task", "action") if b[k]) for b in obj["blocks"]]
+    return {"": "\n".join([f"{i}. {goal}" for i, goal in enumerate(obj["goals"], 1)] + rows)}
+
+
+def visible(line):
+    """Characters that hide or reorder text are spelled out, so that the text cannot look like something else."""
+    return HIDDEN.sub(lambda m: f"⟨U+{ord(m[0]):04X}⟩", line)
+
+
+def changes(key, old, new):
+    """What would change, by file: rows of [sign, line]. A side that does not exist yet gives the whole text without signs."""
+    before, after = pages(key, old), pages(key, new)
+    if old is None or new is None:
+        return [{"file": name, "lines": [["", visible(line)] for line in text.splitlines()]} for name, text in sorted((before or after).items())]
+    found = []
+    for name in sorted({*before, *after}):
+        a, b = before.get(name), after.get(name)
+        if a == b:
+            continue
+        rows = []
+        for line in list(difflib.unified_diff((a or "").splitlines(), (b or "").splitlines(), lineterm="", n=2))[2:]:
+            rows.append(["…", ""] if line.startswith("@@") else [line[0].strip(), visible(line[1:])])
+        found.append({"file": name, "lines": rows[1:] if rows and rows[0][0] == "…" else rows})
+    return found
+
+
+def cautions(key, mine, theirs, shown):
+    """What to look at first before the AI here follows what arrived."""
+    old, new = pages(key, mine), pages(key, theirs)
+    gone, come = [], []
+    for name in {*old, *new}:
+        a, b = old.get(name, "").splitlines(), new.get(name, "").splitlines()
+        gone += [line for line in a if line not in b]
+        come += [line for line in b if line not in a]
+    found = []
+    if key == RULES[1] and gone:
+        found.append("fewer")
+    if SKILL.fullmatch(key) and any(not page["file"].lower().endswith((".md", ".txt")) for page in shown):
+        found.append("program")
+    if any(HIDDEN.search(line) for line in come):
+        found.append("hidden")
+    if not key.startswith("data/daily/"):
+        import skill_grow
+        if any(RUNS.search(line) for line in come):
+            found.append("command")
+        if skill_grow._needs_review(["-" + line for line in gone] + ["+" + line for line in come]):
+            found.append("words")
+    return found
+
+
+class Aligned:
+    """What this PC and the cloud last had in common, by key. It tells who changed something since. Kept on this PC only."""
+
+    def __init__(self, shared):
+        self.path = shared.folder / "portable-aligned"      # no suffix: *.json there are the shared projects
+        try:
+            kept = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            kept = {}
+        self.items = kept if isinstance(kept, dict) else {}
+
+    def get(self, key, unit):
+        kept = self.items.get(key)
+        return kept if isinstance(kept, dict) and kept.get("unit") == unit else None
+
+    def put(self, key, unit, seq, obj):
+        self._save(key, {"unit": unit, "seq": seq, "stamp": stamp(obj)})
+
+    def drop(self, key):
+        self._save(key, None)
+
+    def _save(self, key, new):
+        if self.items.get(key) != new:
+            self.items.pop(key, None)
+            if new:
+                self.items[key] = new
+            task_sync.write(self.path, dump(self.items))
+
+
+class Desk:
+    """One look at everything, or one press. Call it inside shared.locked()."""
+
+    def __init__(self, shared):
+        self.ws, self.gate, self.aligned = shared.workspace, shared.gate, Aligned(shared)
+        answer = self.gate.ask({"do": "units", "kind": KIND})
+        require(answer.get("kinds", {}).get(KIND, 0) >= 1, "unknown_kind")
+        self.remote = {m["name"]: {**m, "unit": u} for u, m in answer["units"].items() if m["kind"] == KIND and m["format"] == 1}
+
+    def keys(self):
+        """Everything shared, and what could be. Plans of days gone by are only listed while they are shared."""
+        found = set(self.remote)
+        for base in ("skills", "skills-user"):
+            for f in safe(self.ws, base).glob("*/SKILL.md"):
+                key = f.parent.relative_to(self.ws).as_posix()
+                if SKILL.fullmatch(key) and not f.parent.is_symlink() and not f.is_symlink():
+                    found.add(key)
+        found.update(name for name in RULES if safe(self.ws, name).is_file())
+        for f in safe(self.ws, "data/daily").glob("????-??-??.md"):
+            key = "data/daily/" + f.name
+            try:
+                if f.is_file() and day(key) >= date.today():
+                    found.add(key)
+            except Refused:
+                continue
+        return sorted(found)
+
+    def code(self, key, mine, unit, seq):
+        return stamp([getattr(self.gate, "identity", ""), key, mine, unit, seq])
+
+    def mine(self, key):
+        try:
+            mine = local(self.ws, valid(key))
+        except (OSError, ValueError):       # not text, or not readable
+            raise Refused("unreadable") from None
+        if mine is not None:
+            validate(key, mine)
+        return mine
+
+    def theirs(self, key):
+        """The copy in the cloud: (its content or None, its revision, the change number it was read at)."""
+        shared = self.remote.get(key)
+        if not shared:
+            return None, 0, 0
+        page = self.gate.pull(shared["unit"], 0)
+        field = next((t["fields"].get("snapshot") for t in page["tasks"] if t["task"] == PROJECT), None)
+        if not field:                       # sending stopped halfway: nothing is there yet
+            return None, 0, page["seq"]
+        validate(key, field["v"])
+        if SKILL.fullmatch(key):
+            for name in field["v"]:
+                safe(self.ws / key, name)
+        return field["v"], field["r"], page["seq"]
+
+    def look(self, key):
+        clean(valid(key))
+        shared = self.remote.get(key)
+        unit = shared["unit"] if shared else ""
+        row = {"key": key, "shared": bool(shared), "changes": [], "cautions": []}
+        if key.startswith("data/daily/") and day(key) < date.today():
+            return {**row, "state": "past", "code": ""}
+        mine, kept = self.mine(key), self.aligned.get(key, unit) if unit else None
+        if kept and kept["seq"] == shared["seq"] and mine is not None and stamp(mine) == kept["stamp"]:
+            return {**row, "state": "same", "code": self.code(key, mine, unit, shared["seq"])}     # nothing to fetch
+        theirs, _, seq = self.theirs(key)
+        row["code"] = self.code(key, mine, unit, seq)
+        if theirs is None:
+            require(mine is not None, "missing")
+            return {**row, "state": "new", "changes": changes(key, mine, None)}
+        if mine == theirs:
+            self.aligned.put(key, unit, seq, mine)
+            return {**row, "state": "same"}
+        state = ("removed" if kept else "arrived") if mine is None else "both"
+        if mine is not None and kept:
+            state = "receive" if stamp(mine) == kept["stamp"] else "send" if stamp(theirs) == kept["stamp"] else "both"
+        row["changes"] = changes(key, theirs, mine) if state == "send" else changes(key, mine, theirs)
+        if state != "send":
+            row["cautions"] = cautions(key, mine, theirs, row["changes"])
+        return {**row, "state": state}
+
+    def review(self):
+        rows = []
+        for key in self.keys():
+            try:
+                rows.append(self.look(key))
+            except Refused as exc:
+                shown = "" if looks_secret(key) else key
+                rows.append({"key": shown, "shared": key in self.remote, "state": "blocked", "why": str(exc), "code": "", "changes": [], "cautions": []})
+        return {"items": rows}
+
+    def press(self, key, what, code):
+        """Do one thing the person chose, if both sides are still what they saw."""
+        valid(key)
+        shared = self.remote.get(key)
+        unit = shared["unit"] if shared else ""
+        if what == "stop":                  # nothing here changes, so it works for a copy that cannot be read as well
+            require(unit, "busy")
+            self.gate.close(unit)
+            del self.remote[key]
+            return self.aligned.drop(key)
+        mine = self.mine(key)
+        theirs, revision, seq = self.theirs(key)
+        require(code == self.code(key, mine, unit, seq), "busy")
+        if what == "receive" and theirs is not None and mine != theirs:
+            install(self.ws, key, theirs, mine)
+            return self.aligned.put(key, unit, seq, theirs)
+        require(what == "send" and mine is not None and mine != theirs, "busy")
+        if not unit:
+            unit = self.gate.ask({"do": "open", "kind": KIND, "format": 1, "id": stamp(key), "prefix": "P" + stamp(key)[:18],
+                                  "name": key, "number": 1})["unit"]
+        done = self.gate.commit(unit, secrets.token_hex(8), {"op": secrets.token_hex(8), "task": PROJECT,
+            "kind": "update" if revision else "create", "set": {"snapshot": mine}, "base": {"snapshot": revision}, "logs": []})
+        require(done["status"] == "ok" and not done.get("conflicts"), "busy")
+        self.aligned.put(key, unit, done["rev"], mine)
+
+
+def chosen(req):
+    rows = req.get("items")
+    require(isinstance(rows, list) and 0 < len(rows) <= MOST, "busy")
+    require(all(isinstance(r, dict) and isinstance(r.get("key"), str) and r.get("do") in ("send", "receive", "stop") for r in rows), "busy")
+    require(len({r["key"] for r in rows}) == len(rows), "busy")
+    return rows
 
 
 def act(shared, req):
-    ws, gate = shared.workspace, shared.gate
-    require(not task_sync.uses_git(ws), "git_sync")
+    """`portable-review` lists everything with what would change. `portable-apply` does what the person chose, each on its own:
+    one that cannot be done is reported and does not stop the others."""
+    require(not task_sync.uses_git(shared.workspace), "git_sync")
     with shared.locked():
-        answer = gate.ask({"do":"units", "kind":KIND})
-        require(answer.get("kinds",{}).get(KIND, 0) >= 1, "unknown_kind")
-        remote = {m["name"]:u for u,m in answer["units"].items() if m["kind"]==KIND and m["format"]==1}
-        if req["action"] == "portable-list":
-            keys = set(remote)
-            for base in ("skills", "skills-user"):
-                for f in safe(ws, base).glob("*/SKILL.md"):
-                    k = f.parent.relative_to(ws).as_posix()
-                    if SKILL.fullmatch(k) and not f.parent.is_symlink() and not f.is_symlink():
-                        keys.add(k)
-            keys.update(n for n in RULES if safe(ws,n).is_file())
-            keys.update("data/daily/"+p.name for p in safe(ws,"data/daily").glob("????-??-??.md") if p.is_file())
-            return {"keys":sorted(keys, reverse=True)}
-        key = valid(str(req.get("key","")))
-        clean(key)
-        unit, mine = remote.get(key), local(ws,key)
-        if mine is not None:
-            validate(key, mine)
-        field = None
-        if unit:
-            field = next((t["fields"].get("snapshot") for t in gate.pull(unit,0)["tasks"] if t["task"]==PROJECT), None)
-        theirs = field["v"] if field else None
-        if field:
-            validate(key, theirs)
-            if SKILL.fullmatch(key):
-                for name in theirs:
-                    safe(ws/key, name)
-        code = stamp([getattr(gate, "identity", ""), key, mine, unit, field])
-        if req["action"] == "portable-preview":
-            a,b = render(mine),render(theirs)
-            return dict(code=code, mine=a, theirs=b, unit=bool(unit), same=mine==theirs,
-                        diff="\n".join(difflib.unified_diff(a.splitlines(),b.splitlines(),lineterm="")))
-        require(req.get("code")==code, "busy")
-        if req["action"] == "portable-stop" and unit:
-            gate.close(unit)
-        elif req["action"] == "portable-receive" and theirs is not None and mine!=theirs:
-            install(ws,key,theirs,mine)
-        elif req["action"] == "portable-send" and mine is not None and mine!=theirs:
-            if not unit:
-                unit = gate.ask({"do":"open","kind":KIND,"format":1,"id":stamp(key),"prefix":"P"+stamp(key)[:18],
-                                 "name":key,"number":1})["unit"]
-            done = gate.commit(unit, secrets.token_hex(8), {"op":secrets.token_hex(8),"task":PROJECT,
-                "kind":"update" if field else "create","set":{"snapshot":mine},
-                "base":{"snapshot":field["r"] if field else 0},"logs":[]})
-            require(done["status"]=="ok" and not done.get("conflicts"),"busy")
-        else:
-            raise Refused("busy")
-        gate.fresh()
-        return {}
+        if req["action"] == "portable-review":
+            return Desk(shared).review()
+        require(req["action"] == "portable-apply", "busy")
+        rows, desk, results = chosen(req), Desk(shared), []
+        for at, row in enumerate(rows):
+            why = ""
+            try:
+                desk.press(row["key"], row["do"], row.get("code"))
+            except Refused as exc:
+                why = str(exc)
+            except (OSError, ValueError):
+                why = "write"
+            except (Offline, Stopped) as exc:       # the same for the rest
+                why = str(exc) if isinstance(exc, Stopped) else "offline"
+                results += [{"key": r["key"], "ok": False, "why": why} for r in rows[at:]]
+                break
+            results.append({"key": row["key"], "ok": not why, "why": why})
+        shared.gate.fresh()
+        return {"results": results}

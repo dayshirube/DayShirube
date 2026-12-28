@@ -74,13 +74,59 @@ const launchChromium = require('./browser-launch.cjs');
     await addPage.locator('[data-mobile-task-form] input[name="title"]').fill('再送のタスク');
     const submit = addPage.locator('[data-mobile-task-form] button[type="submit"]');
     await submit.click();
-    await addPage.locator('#m-toast.err').waitFor();
+    const hit = el => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    };
+    const sheet = page.getByRole('dialog');
+    const error = sheet.locator('#m-toast.err[role="status"]');
+    await error.waitFor();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      assert.ok(await error.evaluate(hit), 'add failure readable at ' + width);
+      assert.equal(await sheet.locator('input[name=title]').inputValue(), '再送のタスク');
+      assert.ok(await submit.isEnabled());
+    }
     await submit.click();
     await addPage.locator('#m-toast:not(.err)', { hasText: 'TEST-3' }).waitFor();
     assert.equal(sent.length, 2);
     assert.match(sent[0].request_id, /^[0-9a-f]{32}$/);
     assert.equal(sent[1].request_id, sent[0].request_id);
-    console.log('Mobile task list, date filter, details and Today render correctly; a resent add keeps its request ID.');
+    const changes = [];
+    await page.route('**/api/status', route => {
+      const body = route.request().postDataJSON();
+      changes.push(body);
+      const task = { ...undated, status: body.undo ? 'todo' : body.status };
+      return route.fulfill({ json: { result: { undo: 'restore-status' },
+        data: { ui: { language: 'ja' }, projects: [{ id: 'test', name: 'Test', tasks: [task] }] } } });
+    });
+    await undatedRow.locator('[data-task-open]').tap();
+    const done = sheet.locator('[data-task-st="done"]');
+    const undo = sheet.getByRole('button', { name: '元に戻す' });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 640 });
+      if (width === 320) await done.tap();
+      else await done.press('Enter');
+      await undo.waitFor();
+      assert.equal(await done.getAttribute('aria-pressed'), 'true');
+      assert.ok(await undo.evaluate(hit), 'undo is reachable at ' + width);
+      if (width === 320) await undo.tap();
+      else {
+        assert.ok(await undo.evaluate(el => el === document.activeElement));
+        await page.keyboard.press('Enter');
+      }
+      await sheet.locator('[data-task-st="todo"][aria-pressed=true]').waitFor();
+      assert.equal(changes.at(-1).undo, 'restore-status');
+    }
+    await done.tap();
+    await undo.waitFor();
+    await sheet.locator('[data-sheet-close]').tap();
+    await page.locator('body > #m-toast button').tap();
+    await undatedRow.waitFor();
+    assert.equal(await page.locator('#m-toast').count(), 1);
+    assert.equal(changes.length, 6);
+    assert.deepEqual(errors, []);
+    console.log('Passed task dates, add retry and undo inside and outside the task sheet.');
   } finally {
     await browser.close();
   }

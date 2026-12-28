@@ -70,6 +70,16 @@ class Workspace(unittest.TestCase):
         return tasks.task_action({**req, "request_id": rid} if rid else req)
 
 
+class EditedFields(Workspace):
+    def test_the_priority_shown_for_a_task_without_one_is_not_saved(self):
+        self.file.write_text(PROJECT.replace("    priority: mid\n", ""), encoding="utf-8")
+        self.assertEqual(len(tasks.update_task("PROJ-1", {"title": "Renamed", "priority": "mid"})["changed"]), 1)
+        self.assertNotIn("priority", self.tasks_in_file()[0])
+        tasks.update_task("PROJ-1", {"priority": "high"})
+        tasks.update_task("PROJ-1", {"priority": "mid"})
+        self.assertEqual(self.tasks_in_file()[0]["priority"], "mid")
+
+
 class MeetingHistory(Workspace):
     def test_completed_task_keeps_state_across_meetings_and_resends(self):
         self.file.write_text(PROJECT.replace("status: todo", "status: done"), encoding="utf-8")

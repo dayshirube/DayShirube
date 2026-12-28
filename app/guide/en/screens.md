@@ -2,7 +2,7 @@
 
 Move the pointer to the left edge for the sidebar, or to the top edge for search and settings. Rest it on the right edge to see what the AI is running and which conversations finished today; press one to open it. Tasks and plans changed on screen stay under "Recent changes" for 7 days, and Undo takes them back one at a time. Changes the AI made by operating the screen are marked "By AI". Similar screens share one place, and you switch between them at the top (for example Week / Month / Long term).
 
-Choose a project from the folder icon in the top bar to keep the same filter as you move between screens. Select **×** to show everything again.
+Choose a project from the folder icon in the top bar to keep the same filter as you move between screens. When you filter to one project, new tasks default to it unless a project is already specified. Select **×** to show everything again.
 
 In full screen on Mac, hover over the short line at the top center to show the search bar. In split view, the column controls stay above the search bar.
 
@@ -193,7 +193,7 @@ The table lists shortcuts. You do not need to learn them.
 | `Ctrl+K` (`⌘+K` on a Mac) | Find a screen, action, task or chat by name and open it |
 | `/` | Search tasks, chats, notes and documents together |
 | `?` | Show the shortcuts for this screen |
-| Number keys `1` to `0` | Switch screens. A screen keeps its key when you hide others or add packs |
+| Number keys `1` to `0` | Switch screens. Press `?` outside a text field to see the current key for each screen |
 | `n` | Add a task (in edit mode) |
 | `m` | Start or stop voice input |
 | `Shift+←` / `Shift+→` | Previous or next day, or the tab to the left or right |
