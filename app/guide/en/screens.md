@@ -142,7 +142,7 @@ Documents, apps and how your PC is doing.
 | [Launcher](#/launcher) (pack: PC and integrations) | Open the apps and sites you use. Sets open several at once |
 | [PC](#/pc) | How busy your PC is, what’s running, updates for installed apps, and what fills the disk |
 
-On Mac and in the Windows app, press **Monitoring off** on the PC screen to turn monitoring on. DayShirube records load while it runs. Windows shows CPU and physical memory usage. When load stays high, you receive a notification. Open it to see the graph and the processes at that time. On Linux, the PC screen shows the current load, services and pending updates, without a load history.
+On Mac, on Linux and in the Windows app, press **Monitoring off** on the PC screen to turn monitoring on. DayShirube records load while it runs. Windows and Linux show CPU and physical memory usage. When load stays high, you receive a notification. Open it to see the graph and the processes at that time. On Linux, the PC screen also shows services and pending updates.
 
 ![Document library, showing a document in a registered folder](images/docs.png)
 

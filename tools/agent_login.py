@@ -23,6 +23,9 @@ def can_launch(agent: str, exe: str | None) -> bool:
         return Path(exe).suffix.lower() == ".exe"
     if sys.platform == "darwin":
         return True
+    if terminal_kind() == "shell":
+        import linux_terminal
+        return linux_terminal.available()
     from windows_host import POWERSHELL
 
     return terminal_kind() == "wsl" and bool(os.environ.get("WSL_DISTRO_NAME")) and Path(POWERSHELL).is_file()
@@ -89,7 +92,7 @@ def open_login(agent: str) -> dict:
     import agents
     import claude_setup
 
-    if agent not in LOGIN_ARGS or (sys.platform not in ("darwin", "win32") and terminal_kind() != "wsl"):
+    if agent not in LOGIN_ARGS:
         raise ValueError("この接続はターミナルからログインしてください。")
     exe = claude_setup.find_bin() if agent == "claude" else agents.AGENTS[agent].bin()
     if not exe:
@@ -110,6 +113,9 @@ def open_login(agent: str) -> dict:
                         raise OSError("The CLI exited before sign-in opened")
                 except subprocess.TimeoutExpired:
                     pass
+    elif terminal_kind() == "shell":
+        import linux_terminal
+        linux_terminal.run(argv)
     else:
         _open_wsl_terminal(argv)
     return {"ok": True}

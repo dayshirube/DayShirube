@@ -1,7 +1,7 @@
 """The apps of a desktop Linux, read from the .desktop files that its application menu uses.
 
 An app is known by its desktop file ID (org.gnome.Calculator.desktop). Only an app found here is started, with the command in
-its own file and without a shell. Versions come from dpkg, so other packages (rpm, Flatpak, Snap) are listed without one.
+its own file and without a shell. Versions come from dpkg, rpm, Flatpak and Snap; an app from elsewhere is listed without one.
 """
 from __future__ import annotations
 
@@ -100,9 +100,9 @@ def icon_file(appid: str) -> Path | None:
     return next((p for p in places if p.suffix in (".png", ".svg") and p.is_file()), None)
 
 
-def _dpkg(*args: str) -> str:
+def _run(*argv: str) -> str:
     try:   # exit code 1 also means that only some of the files belong to a package
-        return subprocess.run(["dpkg-query", *args], capture_output=True, encoding="utf-8", errors="replace", timeout=30,
+        return subprocess.run(argv, capture_output=True, encoding="utf-8", errors="replace", timeout=30,
                               stdin=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C"}).stdout
     except (OSError, subprocess.TimeoutExpired):
         return ""
@@ -110,13 +110,56 @@ def _dpkg(*args: str) -> str:
 
 def versions(files: list[str]) -> dict[str, str]:
     """{.desktop file: version of the package it came with}"""
+    flatpak, snap, rest = {}, {}, []
+    for file in files:
+        try:
+            entry = read_entry(Path(file))
+        except OSError:
+            continue
+        if entry.get("X-Flatpak"):
+            flatpak[file] = entry["X-Flatpak"]
+        elif entry.get("X-SnapInstanceName"):
+            snap[file] = entry["X-SnapInstanceName"]
+        else:
+            rest.append(file)
+    return {**_deb_versions(rest), **_rpm_versions(rest), **_flatpak_versions(flatpak), **_snap_versions(snap)}
+
+
+def _flatpak_versions(app: dict[str, str]) -> dict[str, str]:
+    """The same app can be installed for one person and for the whole PC, in different versions."""
+    known = {}
+    for line in _run("flatpak", "list", "--app", "--columns=application,installation,version").splitlines() if app else []:
+        name, place, version = (line.split("\t") + ["", ""])[:3]
+        known[name, place == "user"] = version.strip()
+    home = str(Path.home()) + "/"
+    return {f: v for f, name in app.items() if (v := known.get((name, f.startswith(home))))}
+
+
+def _snap_versions(app: dict[str, str]) -> dict[str, str]:
+    known = {row[0]: row[1] for line in _run("snap", "list").splitlines()[1:] if len(row := line.split()) > 1} if app else {}
+    return {f: known[name] for f, name in app.items() if name in known}
+
+
+def _rpm_versions(files: list[str]) -> dict[str, str]:
+    if not files or not shutil.which("rpm"):
+        return {}
+    # Every file name of each package that owns one of them: rpm does not say which file a package was found for
+    wanted, out = set(files), {}
+    for line in _run("rpm", "-qf", "--qf", "[%{=VERSION}\t%{FILENAMES}\n]", "--", *files).splitlines():
+        version, _, path = line.partition("\t")
+        if path in wanted:
+            out[path] = version
+    return out
+
+
+def _deb_versions(files: list[str]) -> dict[str, str]:
     owner = {}
-    for line in _dpkg("-S", "--", *files).splitlines() if files else []:
+    for line in _run("dpkg-query", "-S", "--", *files).splitlines() if files else []:
         package, _, path = line.partition(": ")
         owner[path] = package.split(",")[0]
     if not owner:
         return {}
-    rows = _dpkg("-W", "-f", "${binary:Package}\t${Package}\t${Version}\n", "--", *sorted(set(owner.values()))).splitlines()
+    rows = _run("dpkg-query", "-W", "-f", "${binary:Package}\t${Package}\t${Version}\n", "--", *sorted(set(owner.values()))).splitlines()
     version = {}
     for full, short, value in (row.split("\t") for row in rows):
         # 2:1.4.0-3ubuntu1 → 1.4.0, the version that the app itself shows

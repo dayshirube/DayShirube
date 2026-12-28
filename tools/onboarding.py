@@ -152,7 +152,8 @@ def steps(ctx: dict, *, language: str = "ja") -> list[dict]:
                  if outside and not service else t("PC にログインしたら、DayShirube を裏で起動しておきます。", "Start DayShirube in the background when you sign in.")),
          "done": service if mac else desktop or service,   # Mac の Bridge.command は自動ではないので、済みにしない
          "detail": t("・", " · ").join(x for x, ok in (((t("Finder から開く Bridge.command", "Bridge.command for Finder") if mac else t("アプリの一覧", "App menu") if linux else t("デスクトップのショートカット", "Desktop shortcut")), desktop), (t("ログイン時に自動で起動", "Starts at login"), service)) if ok) or t("まだ", "Not configured"),
-         "actions": [*([] if service or outside else [{"kind": "autostart", "label": t("ログイン時に自動で起動する", "Start at login")}]),
+         "actions": [*([{"kind": "autostart-off", "label": t("自動起動を解除する", "Turn off start at login")}] if service and not mac else []),
+                     *([] if service or outside else [{"kind": "autostart", "label": t("ログイン時に自動で起動する", "Start at login")}]),
                      *([] if mac or desktop else [{"kind": "copy", "label": t("アプリの一覧に加えるコマンド", "Copy command to add it to your app menu") if linux else t("デスクトップに置くコマンド", "Copy desktop shortcut command"), "text": f"python3 {core}/tools/setup.py {ws} --desktop-shortcut"}])]}]),
     ]
     _order_ai_paths(out[0], ctx.get("channel"), t)

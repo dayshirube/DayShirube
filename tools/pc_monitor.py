@@ -1,4 +1,4 @@
-"""Optional Windows (native or around WSL) and macOS load sampling while the local server is running."""
+"""Optional Windows (native or around WSL), desktop Linux and macOS load sampling while the local server is running."""
 from __future__ import annotations
 
 from contextlib import closing
@@ -36,6 +36,9 @@ def sample() -> dict:
     if wsl_env.is_wsl():
         import pc_monitor_wsl
         return pc_monitor_wsl.sample()
+    if wsl_env.native_linux():
+        import pc_monitor_linux
+        return pc_monitor_linux.sample()
     import pc_health_mac
 
     memory = pc_health_mac._memory()
@@ -51,8 +54,9 @@ def sample() -> dict:
 class Monitor:
     def __init__(self, folder: Path, notify):
         self.wsl = wsl_env.is_wsl()
-        self.windows = sys.platform == "win32" or self.wsl   # physical memory of Windows instead of macOS pressure
-        self.path = folder / ("pc-monitor-wsl.sqlite3" if self.wsl else "pc-monitor-windows.sqlite3" if self.windows else "pc-monitor.sqlite3")
+        # None is macOS, which reports its memory pressure instead of a percentage
+        self.platform = "wsl" if self.wsl else "windows" if sys.platform == "win32" else "linux" if wsl_env.native_linux() else None
+        self.path = folder / (f"pc-monitor-{self.platform}.sqlite3" if self.platform else "pc-monitor.sqlite3")
         self.notify = notify
         self.lock = threading.Lock()
         self.wake = threading.Event()
@@ -86,8 +90,8 @@ class Monitor:
         oldest = end - max(HOURS) * 3600
         start = end - span
         out = {"enabled": False, "sample_error": self.error, "start": start, "end": end, "samples": [], "events": []}
-        if self.windows:
-            out["platform"] = "wsl" if self.wsl else "windows"
+        if self.platform:
+            out["platform"] = self.platform
         if not self.path.is_file():
             return out
         with self.lock, self.connect() as db:
@@ -99,7 +103,7 @@ class Monitor:
                 out["end"] = end = start + span
             for row in db.execute("SELECT * FROM samples WHERE at BETWEEN ? AND ? ORDER BY at", (start, end)):
                 values = [row["at"], row["cpu"], row["pressure"], row["swap"]]
-                if self.windows:
+                if self.platform:
                     values.append(row["memory_pct"])
                 if self.wsl:
                     values.append(row["wsl_pct"])
@@ -130,7 +134,7 @@ class Monitor:
                     "pressure": current["pressure"], "swap": current["swap"],
                     "top_cpu": current["top_cpu"], "top_mem": current["top_mem"],
                 }
-                if self.windows:
+                if self.platform:
                     event["memory_pct"] = current["memory_pct"]
                 if self.wsl:
                     import pc_monitor_wsl
@@ -139,7 +143,7 @@ class Monitor:
         with db:
             db.execute("INSERT INTO samples (at, cpu, pressure, swap, active, event) VALUES (?, ?, ?, ?, ?, ?)",
                        (at, current["cpu"], current["pressure"], current["swap"], active, json.dumps(event) if event else None))
-            if self.windows:
+            if self.platform:
                 db.execute("UPDATE samples SET memory_pct = ? WHERE at = ?", (current["memory_pct"], at))
             if self.wsl:
                 db.execute("UPDATE samples SET wsl_pct = ? WHERE at = ?", (current["wsl_pct"], at))
@@ -165,10 +169,13 @@ class Monitor:
             event = self.record(db, current, enabled_at)
             self.error = False
         if event:
-            if self.windows:
+            if self.platform:
                 if self.wsl:
                     import pc_monitor_wsl
                     event.update(pc_monitor_wsl.processes(event))
+                elif self.platform == "linux":
+                    import pc_monitor_linux
+                    event.update(pc_monitor_linux.processes())
                 else:
                     import pc_monitor_windows
                     event.update(pc_monitor_windows.processes())

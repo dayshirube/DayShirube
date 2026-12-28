@@ -1,4 +1,4 @@
-/* Load history of a Mac, Windows, or Windows with WSL. Sampling and notifications run in the local server. */
+/* Load history of a Mac, Windows, Windows with WSL, or Linux. Sampling and notifications run in the local server. */
 "use strict";
 
 const PC_MONITOR = { hours: 1, at: null, data: null, busy: false, error: "", revealed: null, retry: null };
@@ -102,7 +102,8 @@ const PC_WSL_METRICS = [
   ...PC_WINDOWS_METRICS,
   { key: "wsl", label: "WSL のメモリの使用率", max: 100, read: (row) => row[5], format: (v) => `${v}%` },
 ];
-const pcMonitorMetrics = (d) => ({ windows: PC_WINDOWS_METRICS, wsl: PC_WSL_METRICS })[d.platform] || PC_MONITOR_METRICS;
+const PC_LINUX_METRICS = [...PC_WINDOWS_METRICS, PC_MONITOR_METRICS[2]];
+const pcMonitorMetrics = (d) => ({ linux: PC_LINUX_METRICS, windows: PC_WINDOWS_METRICS, wsl: PC_WSL_METRICS })[d.platform] || PC_MONITOR_METRICS;
 const pcMonitorReason = (event) => tr((event.memory_pct == null ? PC_MONITOR_REASON : event.inside ? PC_WSL_REASON : PC_WINDOWS_REASON)[event.reason]);
 
 function pcMonitorValue(metric, row) {
@@ -148,7 +149,7 @@ function pcMonitorReading(row, d) {
   if (d.platform === "wsl") return tr("{0} ｜ CPU {1}% ｜ 物理メモリ {2}% ｜ WSL {3}%", {
     0: pcMonitorTime(row[0], true), 1: row[1], 2: row[4], 3: row[5],
   });
-  if (d.platform === "windows") return tr("{0} ｜ CPU {1}% ｜ 物理メモリ {2}%", {
+  if (d.platform === "windows" || d.platform === "linux") return tr("{0} ｜ CPU {1}% ｜ 物理メモリ {2}%", {
     0: pcMonitorTime(row[0], true), 1: row[1], 2: row[4],
   });
   return tr("{0} ｜ CPU {1}% ｜ メモリ {2} ｜ スワップ {3}", {

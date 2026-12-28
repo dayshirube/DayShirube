@@ -101,7 +101,7 @@ def status() -> dict:
         ai = pc_ai.usage()
     except (OSError, subprocess.SubprocessError) as ex:
         errors.append(f"AI・DayShirube: {ex}")
-    return {"platform": "linux", "fetched_at": dt.datetime.now().isoformat(timespec="seconds"), "linux": w, "ai": ai,
+    return {"platform": "linux", "load_monitor": True, "fetched_at": dt.datetime.now().isoformat(timespec="seconds"), "linux": w, "ai": ai,
             "health": pc_linux.status(), "advice": _advice(w), "errors": errors}
 
 

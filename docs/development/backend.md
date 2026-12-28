@@ -27,6 +27,7 @@
 | `pc_ai.py` | PC の状態の「AI・Bridge が使っている分」。Claude Code・Codex・serve とその子孫のプロセスを ps で集める（macOS・WSL 共通） |
 | `pc_watch.py` | PC の状態の「見張る」。数十秒のあいだ CPU を数秒おきに測り、推移と重かったプロセスを返す |
 | `pc_monitor_wsl.py` | WSL から測る Windows と WSL の負荷（負荷の推移）。監視中だけ PowerShell を1つ開いておき、30秒ごとに値を聞く |
+| `pc_monitor_linux.py` | Linux デスクトップの負荷（負荷の推移）。`/proc` から30秒ごとに測る |
 | `pc_disk.py` | PC の「ディスク」。大きいフォルダを `du` の並列で測り、種類と片付け方の目安を付ける（読むだけ。`/api/pc/disk`） |
 | `pc_disk_history.py` | ドライブごとに直近30日分の空き容量を保持し、空きが50 GB未満になった時に通知の要否を判定する |
 | `pc_disk_windows.py` | WSL から C ドライブの内訳を測る。PowerShell で読むだけの小さなプログラムを動かし、フォルダを `/mnt/c/…` で返す |

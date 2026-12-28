@@ -6,6 +6,8 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -15,28 +17,67 @@ ICON = Path(__file__).resolve().parent.parent / "app" / "brand" / "bridge-64.png
 SERVICE = "org.freedesktop.Notifications"
 
 
+# Waits for the click in its own process, so a restart of the server or the end of a hook does not lose it.
+# notify-send prints the name of the pressed action. Exit code 3: it could not be shown.
+WAIT_SECONDS = 12 * 60 * 60
+OPEN_ON_CLICK = 'url=$1; shift; pressed=$("$@") || exit 3; [ "$pressed" != default ] || exec xdg-open "$url"'
+
+
 def _call(method: str, *args: str) -> bool:
+    return _answer(method, *args) is not None
+
+
+def _answer(method: str, *args: str) -> str | None:
     gdbus = shutil.which("gdbus")
     if not gdbus:
-        return False
+        return None
     try:
         result = subprocess.run(
             [gdbus, "call", "--session", "--timeout", "2", "--dest", SERVICE,
              "--object-path", "/org/freedesktop/Notifications", "--method", f"{SERVICE}.{method}",
              "--", *args],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace", timeout=3,
         )
-        return result.returncode == 0
+        return result.stdout if result.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
-        return False
+        return None
 
 
 def available() -> bool:
     return sys.platform == "linux" and ICON.is_file() and _call("GetCapabilities")
 
 
+@lru_cache(maxsize=1)
+def _sends_actions() -> bool:
+    """notify-send can wait for a click since libnotify 0.8."""
+    if not all(map(shutil.which, ("notify-send", "timeout", "xdg-open"))):
+        return False
+    try:
+        return "--action" in subprocess.run(["notify-send", "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                            errors="replace", timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def opens_url() -> bool:
-    return False
+    return _sends_actions() and "'actions'" in (_answer("GetCapabilities") or "")
+
+
+def _show_with_link(title: str, body: str, url: str, sound: bool) -> bool:
+    label = {"ja": "開く"}.get(os.environ.get("LANG", "")[:2], "Open")
+    argv = ["timeout", str(WAIT_SECONDS), "notify-send", "--app-name=DayShirube", f"--icon={ICON}", f"--action=default={label}",
+            f"--hint=string:desktop-entry:{APP_ID}", f"--hint=boolean:suppress-sound:{'false' if sound else 'true'}",
+            "--", title, escape(body, quote=False).replace("\\", "\\\\")]   # notify-send reads backslash escapes in the body
+    try:
+        proc = subprocess.Popen(["/bin/sh", "-c", OPEN_ON_CLICK, "sh", url, *argv], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return False
+    try:
+        return proc.wait(0.5) != 3
+    except subprocess.TimeoutExpired:   # it is shown and waits for the click
+        threading.Thread(target=proc.wait, daemon=True).start()   # leaves no zombie behind
+        return True
 
 
 def _register_desktop_entry() -> None:
@@ -67,7 +108,7 @@ def _register_desktop_entry() -> None:
 
 def show(title: str, body: str = "", url: str | None = None, tag: str | None = None,
          sound: bool = False) -> bool:
-    """共通の通知引数を受け取る。Linux の通知には現時点でリンクや置き換えを設定しない。"""
+    """Takes the arguments common to all notifiers. Clicking opens the URL where the desktop supports it; nothing is replaced by tag."""
     if sys.platform != "linux" or not ICON.is_file():
         return False
     try:
@@ -75,8 +116,11 @@ def show(title: str, body: str = "", url: str | None = None, tag: str | None = N
     except (OSError, UnicodeError):
         # 登録できなければ、通知の引数で名前とアイコンを渡す。
         pass
+    title, body = title.replace("\0", ""), body.replace("\0", "")
+    if url and url.startswith(("http://", "https://")) and opens_url() and _show_with_link(title, body, url, sound):
+        return True
     hints = f"{{'desktop-entry': <'{APP_ID}'>, 'suppress-sound': <{'false' if sound else 'true'}>}}"
     return _call("Notify", "DayShirube", "0", json.dumps(ICON.as_uri(), ensure_ascii=False),
-                 json.dumps(title.replace("\0", ""), ensure_ascii=False),
-                 json.dumps(escape(body.replace("\0", ""), quote=False), ensure_ascii=False),
+                 json.dumps(title, ensure_ascii=False),
+                 json.dumps(escape(body, quote=False), ensure_ascii=False),
                  "[]", hints, "-1")

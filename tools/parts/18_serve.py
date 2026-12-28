@@ -101,7 +101,7 @@ def serve(port: int = 8765) -> None:
             notifier.show(title, body,
                           url=f"http://localhost:{port}/#/pc?event={event_at}", tag=f"dayshirube-pc-load-{event_at}")
 
-    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform in ("darwin", "win32") or wsl_env.is_wsl() else None
+    monitor = pc_monitor.Monitor(GEN, notify_pc_load) if sys.platform in ("darwin", "win32") or sys.platform.startswith("linux") else None
 
     def notify_disk(event, drive=""):
         profile = load_profile()

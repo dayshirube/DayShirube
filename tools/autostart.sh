@@ -2,6 +2,7 @@
 # Bridge の編集モード（tools/tasks.py serve）を自動起動にする / やめる
 #   bash tools/autostart.sh install     登録して今すぐ起動
 #   bash tools/autostart.sh uninstall   登録を消して停止
+#   bash tools/autostart.sh disable     Stop starting at sign-in, and leave a running server alone
 #   bash tools/autostart.sh status      状態を表示
 #
 # 仕組み
@@ -70,6 +71,10 @@ EOF
     if [ -n "$STARTUP" ]; then rm -f "$VBS"; fi
     if [ -n "$WSL" ]; then echo "自動起動をやめました（linger は残しています。不要なら: loginctl disable-linger $USER）"; else echo "自動起動をやめました"; fi
     ;;
+  disable)
+    systemctl --user disable bridge-serve.service
+    if [ -n "$STARTUP" ]; then rm -f "$VBS"; fi
+    ;;
   status)
     echo "サービス: $(systemctl --user is-enabled bridge-serve 2>/dev/null || true) / $(systemctl --user is-active bridge-serve 2>/dev/null || true)"
     [ -z "$WSL" ] || echo "linger:   $(loginctl show-user "$USER" -p Linger --value 2>/dev/null)"
@@ -77,5 +82,5 @@ EOF
     code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8765/ || true)
     echo "接続:     http://localhost:8765/ → ${code:-接続できない}"
     ;;
-  *) sed -n 2,5p "$0"; exit 1 ;;
+  *) sed -n 2,6p "$0"; exit 1 ;;
 esac

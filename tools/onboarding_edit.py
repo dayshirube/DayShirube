@@ -180,7 +180,13 @@ def enable_autostart(ws: Path, core: Path) -> str:
 
 
 def disable_autostart(ws: Path, core: Path) -> None:
+    """The running server is the one that answers this request, so it is not stopped."""
+    if sys.platform == "darwin":
+        raise ValueError("This action is not available on macOS")
     if sys.platform != "win32":
-        raise ValueError("This action is available for the Windows app")
+        r = subprocess.run(["bash", str(core / "tools" / "autostart.sh"), "disable"], capture_output=True, text=True, timeout=60)
+        if r.returncode:
+            raise ValueError(f"自動起動を解除できませんでした: {(r.stderr or r.stdout).strip()[-300:]}")
+        return
     import autostart_windows
     autostart_windows.configure(core, ws, enable=False)

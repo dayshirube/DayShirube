@@ -3816,6 +3816,7 @@ const UI_MESSAGES_EN = {
   "この会話でうまくいった手順を、次回も使えるスキルにまとめる": "Turn a workflow from this conversation into a reusable skill",
   "再開コマンドをコピー": "Copy resume command",
   "PowerShell で続けるコマンドをコピー": "Copy command to resume in PowerShell",
+  "ターミナルで続けるコマンドをコピー": "Copy command to resume in a terminal",
   "Mac のターミナルで続けるコマンドをコピー": "Copy command to resume in Mac Terminal",
   "スキルに残す": "Save as a skill",
   "会話を追加": "Add conversation",

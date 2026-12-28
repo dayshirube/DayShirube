@@ -16,6 +16,7 @@ WSL と Mac では、ワークスペースで次のコマンドを実行する�
 bash tools/autostart.sh install     # 自動起動に登録して今すぐ起動
 bash tools/autostart.sh status      # 状態の確認
 bash tools/autostart.sh uninstall   # 自動起動をやめる
+bash tools/autostart.sh disable     # 次のログインからの起動だけをやめる（Linux・WSL。動いているサーバーは止めない）
 ```
 
 画面の「はじめに」の完了画面 →「あとから設定」→「ログイン時に自動で起動する」でも同じ登録ができます（Mac・WSL）。

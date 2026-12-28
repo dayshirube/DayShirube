@@ -307,6 +307,7 @@ def _core_info() -> dict:
     import release
     i = release.info()
     return {"version": i["version"], "api_version": extensions.API_VERSION, "core": i["path"],
+            "native_linux": wsl_env.native_linux(),
             "git": i["git"], "workspace": str(ROOT), "native_windows": sys.platform == "win32"}
 
 
