@@ -96,7 +96,7 @@ def update_task(task_id: str, fields: dict, req_marker: str | None = None) -> di
             o = old.get("priority")
             if v not in PRIORITIES:
                 raise ValueError(f"priority 不正: {v}")
-            if v == o:
+            if v == (o or "mid"):      # no priority is shown as mid, and the edit dialog always sends the one it shows
                 continue
             out = v
             changes.append(f"優先度 {o or 'なし'} → {v}")
