@@ -191,7 +191,14 @@ internal sealed partial class DayShirube : Form
             throw new InvalidOperationException(T("DayShirube のファイルが見つかりません。セットアップをやり直すか、ZIP をすべて展開してください。",
                                                   "DayShirube files are missing. Run Setup again or extract the complete ZIP."));
         start.EnvironmentVariables["PYTHONUTF8"] = "1";
-        if (WindowsUpdate.InstalledProduct != null)
+        start.EnvironmentVariables.Remove("BRIDGE_WINDOWS_STORE");
+        if (StorePackage.Active)
+        {
+            // Windows deletes a package's AppData on uninstall. The server falls back to %USERPROFILE%\DayShirube.
+            start.EnvironmentVariables["BRIDGE_WINDOWS_STORE"] = "1";
+            start.EnvironmentVariables.Remove("BRIDGE_WINDOWS_WORKSPACE_DEFAULT");
+        }
+        else if (WindowsUpdate.InstalledProduct != null)
         {
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             start.EnvironmentVariables["BRIDGE_WINDOWS_WORKSPACE_DEFAULT"] = Path.Combine(local, "DayShirube", "Workspace");

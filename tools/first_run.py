@@ -102,6 +102,21 @@ def desktop_workspace_default() -> Path:
     return DEFAULT_WS
 
 
+def check_store_workspace(ws: Path) -> None:
+    """Windows keeps new AppData files of a Store app in a private folder and deletes them on uninstall."""
+    target = os.path.normcase(ws.resolve())
+    for name in ("LOCALAPPDATA", "APPDATA"):
+        folder = os.environ.get(name)
+        if folder and Path(target).is_relative_to(os.path.normcase(Path(folder).resolve())):
+            raise SystemExit(
+                f"データが AppData の中にあります: {ws}\n"
+                f"Microsoft Store 版では、アンインストールするとデータが消えるおそれがあるため開けません。"
+                f"DayShirube をすべて終了し、このフォルダを {DEFAULT_WS} に移してから開き直してください。\n\n"
+                f"Your data is inside AppData: {ws}\n"
+                f"The Microsoft Store version cannot keep it safe there. Exit every DayShirube, move this folder to "
+                f"{DEFAULT_WS}, then open DayShirube again.")
+
+
 def serving_root(port: int, ws: Path | None = None) -> str | None:
     """port で動いている serve のワークスペース（data.js の "root"）。動いていなければ None、別のアプリなら ""。
     ws を渡すと、先に /api/health のワークスペースの印（パスの SHA-256）と比べる（data.js は大きくなるので読まずに済ませる）"""
@@ -283,6 +298,9 @@ def _main(argv: list[str]) -> int:
         install = APP.parent.resolve()
         if ws == install or install in ws.resolve().parents:
             raise SystemExit("インストール先の外にあるワークスペースを指定してください。\nSelect a workspace outside the installation directory.")
+    from windows_host import STORE
+    if desktop and STORE:
+        check_store_workspace(ws)
     fresh = ws is None or not is_workspace(ws)
     if fresh:
         ws = (ws or DEFAULT_WS).expanduser().resolve()

@@ -234,9 +234,12 @@ internal sealed partial class DayShirube
     {
         var menu = new MenuStrip();
         var application = new ToolStripMenuItem("DayShirube");
-        updateItem = new ToolStripMenuItem(T("更新を確認", "Check for updates"));
-        updateItem.Click += async (sender, args) => await CheckUpdate(true);
-        application.DropDownItems.Add(updateItem);
+        if (!StorePackage.Active)
+        {
+            updateItem = new ToolStripMenuItem(T("更新を確認", "Check for updates"));
+            updateItem.Click += async (sender, args) => await CheckUpdate(true);
+            application.DropDownItems.Add(updateItem);
+        }
         application.DropDownItems.Add(T("終了", "Exit"), null, (sender, args) => ExitApplication());
         menu.Items.Add(application);
         Controls.Add(menu);
@@ -246,6 +249,8 @@ internal sealed partial class DayShirube
 
     private async void StartUpdateChecks(Uri page)
     {
+        if (StorePackage.Active)
+            return;   // the Microsoft Store updates this copy
         networkSetting = new Uri(page, "/api/network");
         updateTimer = new Timer { Interval = 6 * 60 * 60 * 1000 };
         updateTimer.Tick += async (sender, args) => await CheckUpdate(false);

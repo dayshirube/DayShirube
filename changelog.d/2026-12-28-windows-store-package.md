@@ -1,0 +1,1 @@
+- **Microsoft Store 版の準備**: Windows アプリを Store 用のパッケージ（MSIX）にまとめられるようにしました。データはユーザーフォルダの DayShirube に保存し、更新は Store が行います。ログイン時の自動起動は未対応です。公開はまだです。

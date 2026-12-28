@@ -120,7 +120,7 @@ def _build_launcher(root: Path, package: Path, csc: Path, path_converter: str | 
                         *(f"/reference:{winpath(root / name)}" for name in assemblies),
                         winpath(source / "WindowsHello.cs"), winpath(source / "DesktopVault.cs"),
                         winpath(source / "DayShirube.cs"), winpath(source / "DesktopLifetime.cs"), winpath(source / "WebPanels.cs"),
-                        winpath(source / "StartupCover.cs"), winpath(source / "WindowsUpdate.cs"), winpath(signing)], check=True)
+                        winpath(source / "StartupCover.cs"), winpath(source / "WindowsUpdate.cs"), winpath(source / "StorePackage.cs"), winpath(signing)], check=True)
         subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
                         f"/out:{winpath(root / 'DayShirube.Notification.exe')}",
                         f"/win32icon:{winpath(release.APP / 'app/brand/bridge.ico')}",
