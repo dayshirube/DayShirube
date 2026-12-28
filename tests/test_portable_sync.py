@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]/"tools"),str(Path(__file__).parent)]
 import portable_sync as sync
@@ -43,6 +44,17 @@ class Portable(unittest.TestCase):
         self.press(self.b,key,"receive")
         self.press(self.a,key,"stop")
         self.assertEqual(f.read_text(),"changed")
+
+    def test_a_pc_that_may_not_make_links(self):
+        key=self.send("skills/example/SKILL.md","hello")
+        f=self.b.workspace/key/"SKILL.md"
+        with patch.object(Path,"symlink_to",side_effect=OSError(1314,"privilege not held")):
+            with patch.object(sync.sys,"platform","darwin"), self.assertRaises(OSError):
+                self.press(self.b,key,"receive")
+            self.assertFalse(f.exists())
+            with patch.object(sync.sys,"platform","win32"):
+                self.press(self.b,key,"receive")
+        self.assertEqual(f.read_text(),"hello")
 
     def test_account_switch_and_replaced_copy(self):
         key=self.send("skills/demo/SKILL.md", "new")

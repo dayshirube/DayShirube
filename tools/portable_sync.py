@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import secrets
+import sys
 import tempfile
 
 import yaml
@@ -184,7 +185,13 @@ def install(ws, key, obj, before):
                         require(link.resolve() == path.resolve(), "already_here")
                     else:
                         link.parent.mkdir(parents=True, exist_ok=True)
-                        link.symlink_to(path.resolve(), target_is_directory=True)
+                        try:
+                            link.symlink_to(path.resolve(), target_is_directory=True)
+                        except OSError:
+                            # Windows refuses links to ordinary users. setup.py makes none there either, so the skill stays unlinked.
+                            if sys.platform != "win32":
+                                raise
+                            continue
                         linked.append(link)
                 if before is not None:
                     # Keep the displaced version outside the active skills and the shared copy.
