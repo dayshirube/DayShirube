@@ -4,9 +4,9 @@ kind: feature
 category: work
 name: ボード
 description: タスクを状態別・大枠別に並べ、止まっている仕事と進み具合をひと目で確認します。
-version: 1
+version: 2
 icon: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z"
 routes: [board, projects]
 customize: {name: true, description: true}
 talk:   # 話すとこうなる（パックの説明に出す例。say: チャットでの一言 / then: AI がすること / shot: 結果の画面）
-  - {say: "Web サイトのリニューアルに「お問い合わせフォームを直す」を足して。期限は金曜", then: "大枠に期限つきのタスクを足します。ボードの「未着手」の列に、次の一手と一緒に並びます", shot: docs/talk-add.webp}
+  - {say: "Web サイトのリニューアルに「お問い合わせフォームを直す」を足して。期限は明日", then: "期限が近いので「次にやる」に並びます。自分で選んだ仕事や、期限まで3営業日以内・期限超過の仕事もここです。ほかの未着手は下の「バックログ」に入ります", shot: docs/talk-add.webp}

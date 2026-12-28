@@ -125,6 +125,19 @@ async function run() {
       await menu(caption).getByRole("option", {name, exact:true}).click();
     };
     const folderPick = picker("対象フォルダ"), folderMenu = menu("対象フォルダ");
+    const checkFolder = async width => {
+      await page.setViewportSize({ width, height: 850 });
+      await folderPick.click();
+      await folderMenu.waitFor();
+      const rect = await folderMenu.boundingBox();
+      assert.ok(rect.x >= 0 && rect.x + rect.width <= width, JSON.stringify({ width, rect }));
+      assert.ok(await folderMenu.evaluate(el => el.scrollWidth === el.clientWidth), "full folder paths fit");
+      await page.keyboard.press("Escape");
+      await folderMenu.waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, "closed at " + width);
+    };
+    for (const width of [1280, 960, 768, 600]) await checkFolder(width);
+    await page.setViewportSize({ width: 1350, height: 850 });
     await folderPick.click();
     const currentFolder = folderMenu.getByRole("option", {selected:true});
     assert.match(await currentFolder.innerText(), /ワークスペースの資料/);
@@ -134,7 +147,7 @@ async function run() {
       await page.evaluate(() => document.fonts.ready);
       await page.mouse.move(650, 400);
       const top = await folderPick.boundingBox(), list = await folderMenu.boundingBox();
-      const x = Math.floor(top.x) - 8, y = Math.floor(top.y) - 8;
+      const x = Math.floor(Math.min(top.x, list.x)) - 8, y = Math.floor(top.y) - 8;
       await page.screenshot({path:process.argv[7], animations:"disabled", clip:{x, y,
         width:Math.ceil(Math.max(top.x + top.width, list.x + list.width)) - x + 8,
         height:Math.ceil(list.y + list.height) - y + 10}});
@@ -148,7 +161,10 @@ async function run() {
     await page.keyboard.press("Enter");
     await page.locator(".org-tree-pane.current .org-tree-root").getByText("運用チームの資料").waitFor();
     assert.ok(await folderPick.evaluate(el => el === document.activeElement));
+    await checkFolder(390);
     await page.locator('[data-org-tab="scan"]').click();
+    await checkFolder(600);
+    await page.setViewportSize({ width: 1350, height: 850 });
     await choose("古い資料の目安", "180 日");
     await picker("古い資料の目安").getByText("180 日", {exact:true}).waitFor();
     // 日数を変えた読み込みが終わってから開く（途中で描き直すと画像が差し替わり、decode が失敗する）

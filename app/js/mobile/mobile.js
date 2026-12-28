@@ -73,26 +73,51 @@ async function apiOnce(path, body, requestId) {
 }
 
 let toastTimer;
+function hideToast() {
+  clearTimeout(toastTimer);
+  const t = $("#m-toast");
+  if (t.querySelector("button:focus-visible")) $(".m-task-sheet [data-task-st].on")?.focus({ preventScroll: true });
+  t.className = "m-toast";
+  t.replaceChildren();
+}
 function toast(text, { err = false, label, run } = {}) {
+  clearTimeout(toastTimer);
   const t = $("#m-toast");
   t.className = "m-toast show" + (err ? " err" : "");
   t.innerHTML = `<span>${esc(text)}</span>${label ? `<button>${esc(label)}</button>` : ""}`;
-  if (label) t.querySelector("button").onclick = () => { t.className = "m-toast"; run(); };
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = "m-toast"; }, label ? 8000 : 6000);
+  if (label) {
+    const button = t.querySelector("button");
+    button.onclick = () => { hideToast(); run(); };
+    if (document.activeElement?.matches(".m-task-sheet [data-task-st]:focus-visible")) button.focus({ preventScroll: true });
+  }
+  if (err && t.closest(".m-task-sheet")) return;
+  toastTimer = setTimeout(hideToast, label ? 8000 : 6000);
 }
 
 // ================= 下から出るシート（会話の一覧・タスクの詳細・メモ。1つずつ） =================
 function openSheet(inner, label, cls = "") {
   let el = $(".m-sheet-bg");
   if (!el || el.classList.contains("out")) { el?.remove(); el = document.createElement("div"); el.className = "m-sheet-bg"; document.body.appendChild(el); }
-  let sh = el.querySelector(".m-sheet");   // 開いているシートは中身だけ差し替える（出てくる動きを繰り返さない）
+  let sh = el.querySelector(".m-sheet");
+  // Keep a single live region, including its undo action, across task sheet redraws.
+  const notice = $("#m-toast");
+  if (sh && cls !== "m-task-sheet") releaseTaskNotice(sh);
   if (!sh) { sh = document.createElement("div"); sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true"); el.appendChild(sh); }
   sh.className = `m-sheet ${cls}`; sh.setAttribute("aria-label", label); sh.innerHTML = inner;
+  if (sh.classList.contains("m-task-sheet")) sh.appendChild(notice);
   return el;
+}
+function releaseTaskNotice(sheet) {
+  const notice = sheet.querySelector("#m-toast");
+  if (!notice) return;
+  if (notice.classList.contains("err")) hideToast();
+  document.body.appendChild(notice);
 }
 function closeSheet() {
   Object.assign(M, { sheet: false, renaming: null, taskSheet: null, memoSheet: null, memoList: false }); MD.stack = [];
-  const el = $(".m-sheet-bg"); if (!el) return; el.classList.add("out"); setTimeout(() => el.remove(), 200);
+  const el = $(".m-sheet-bg"); if (!el) return;
+  releaseTaskNotice(el);
+  el.classList.add("out"); setTimeout(() => el.remove(), 200);
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-sheet-close]") || e.target.classList?.contains("m-sheet-bg")) closeSheet(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".m-sheet-bg")) closeSheet(); });
@@ -105,6 +130,7 @@ async function reload(quiet = false) {
   try { D = (await api("/api/data")).data || D; mcache.set("data", D); M.freshD = true; if (!quiet) toast(tr("読み直しました")); }
   catch (e) { if (!quiet) toast(tr("読み直せませんでした: {0}", { 0: e.message }), { err: true }); }
   loadingD = false;
+  M.planAI = null;
   render();
 }
 
@@ -118,6 +144,17 @@ const DAY_SKILL = {
 };
 const FOLD = 5;
 const plain = (t) => String(t || "").trim().replace(/^(🎯|🗓|💬|📝)\uFE0F?\s*/u, "");
+// On an empty day the chat may not have opened yet. Do not resume a conversation to check availability.
+function planAIReady() {
+  if (M.agents) return M.agents.some(a => a.ok);
+  if (!M.planAI && M.freshD) {
+    const check = M.planAI = {};
+    api("/api/chat").then(j => { check.ready = (j.agents || []).some(a => a.ok); })
+      .catch(() => { check.ready = "error"; })
+      .finally(() => { if (M.tab === "today" && M.planAI === check) render(); });
+  }
+  return M.planAI?.ready;
+}
 function viewToday() {
   const now = new Date(), today = iso(now), day = D?.daily?.[today], cur = now.getHours() * 60 + now.getMinutes();
   const hour = now.getHours(), greet = hour < 5 ? tr("遅くまでお疲れさまです") : hour < 11 ? tr("おはようございます") : hour < 17 ? tr("こんにちは") : tr("お疲れさまです");
@@ -136,15 +173,19 @@ function viewToday() {
   const mts = meetingsFor(now), work = isWorkDay(now), free = freeMinutes(now, mts);
   const office = (prof().office_days || []).includes(WK[now.getDay()]);
   const tags = work ? [`${office ? IC.building + tr("出社日") : IC.home + tr("在宅")}`, `${IC.cal}${tr("会議 {count}件", { count: mts.filter((m) => !m.off).length })}`, `${IC.clock}${tr("作業可能")} ${mins(free)}`] : [tr("{0}休日", { 0: IC.moon })];
-  // 今の枠に合わせたボタン: 会議中（終わって15分まで）→ 会議メモ、朝で計画の確認がまだ → 朝の確認、終業30分前（または棚卸の通知の時刻）から → 棚卸
+  // Match the empty state to the actions available for this day and time.
   const slot = nowSlot(), acts = [];
   if (slot?.kind === "meeting") acts.push(`<button class="m-hero-btn" data-meeting-memo>${IC.note}${tr("会議メモを書く")}</button>`);
   if (nowB?.t && !["done", "dropped"].includes(nowB.t.status)) acts.push(`<button class="m-hero-btn" data-task-open="${esc(nowB.t.id)}">${tr("{0}{1} を開く", { 0: IC.play, 1: esc(nowB.t.id) })}</button>`);
-  if (!/朝の確認[:：]\s*済/.test(day?.meta || "") && cur < 13 * 60 && (work || day)) acts.push(`<button class="m-hero-btn" data-day-skill="morning">${IC.play}${tr("朝の確認")}</button>`);
   const wh = prof().work_hours || { start: "09:00", end: "17:30" }, dayEnd = Math.max(hm(wh.end), ...blocks.filter((b) => b.kind !== "rest").map((b) => b.e));
+  const emptyWorkday = !blocks.length && work;
+  const ready = emptyWorkday ? planAIReady() : null;
+  const morning = (blocks.length || (ready === true && cur < dayEnd)) && cur < 13 * 60 && !/朝の確認[:：]\s*済/.test(day?.meta || "");
+  if (morning) acts.push(`<button class="m-hero-btn" data-day-skill="morning">${IC.play}${tr("朝の確認")}</button>`);
+  else if (ready === true && cur < dayEnd) acts.push(`<button class="m-hero-btn" data-plan-rest>${IC.note}${tr("今日の残りを計画する")}</button>`);
   const rAt = String(prof().preferences?.review_notify_at || ""), reviewAt = /^(1[2-9]|2[0-3]):[0-5]\d$/.test(rAt) ? hm(rAt) : hm(wh.end) - (+prof().preferences?.review_notify_minutes || 10);   // 終業前の棚卸の通知と同じ時刻から
   if (hasQuickReview(day)) acts.push(`<button type="button" class="m-hero-btn" data-quick-review="phone">${IC.check}${tr("1分の棚卸")}</button>`);
-  else if (work && !day?.review && cur >= Math.min(dayEnd - 30, reviewAt)) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
+  else if ((!emptyWorkday || ready === true) && work && !day?.review && cur >= Math.min(dayEnd - 30, reviewAt)) acts.push(`<button class="m-hero-btn" data-day-skill="review">${IC.check}${tr("棚卸を始める")}</button>`);
   let card;
   if (nowB) {
     const pct = Math.round(((cur - nowB.s) / Math.max(1, nowB.e - nowB.s)) * 100);
@@ -154,7 +195,9 @@ function viewToday() {
   } else if (blocks.length) {
     card = `<div class="m-now-time"><span>${tr("今")}</span>${next ? `<span>${tr("次まで{time}", { time: mins(next.s - cur) })}</span>` : ""}</div><p class="m-now-title">${next ? tr("空き時間") : tr("今日の予定はおしまい")}</p>`;
   } else {
-    card = `<p class="m-now-title">${tr("今日の計画はまだありません")}</p><div class="m-now-sub">${tr("「朝の確認」で、チャットに計画を作ってもらえます")}</div>`;
+    const hint = morning ? tr("「朝の確認」で、チャットに計画を作ってもらえます")
+      : ready === false ? tr("使える AI がありません") : ready === "error" ? tr("会話の接続を確認できませんでした。") : "";
+    card = `<p class="m-now-title">${tr("今日の計画はまだありません")}</p>${hint ? `<div class="m-now-sub">${hint}</div>` : ""}`;
   }
   const nx = nowB && next ? `<div class="m-now-next"><b>${esc(next.start)}</b><span>${esc(planTitle(plain(next.title)))}</span></div>` : "";
   // 今日のフォーカス（PC の画面の「今日のフォーカス」と同じ考え方。長期のものは期限が近いときだけ）と待ち
@@ -287,6 +330,10 @@ document.addEventListener("click", (e) => {
   const d = e.target.closest("[data-done]"); if (d) { doneTask(d.dataset.done, d); return; }
   const mo = e.target.closest("[data-today-more]"); if (mo) { M.todayMore = mo.dataset.todayMore; render(); return; }
   if (e.target.closest("[data-meeting-memo]")) { startMeetingMemo(nowSlot()); return; }
+  if (e.target.closest("[data-plan-rest]")) {
+    chatDraft(tr("今から終業までの空き時間と残っているタスクを確認して、今日の計画案を見せてください。"));
+    return;
+  }
   const sk = e.target.closest("[data-day-skill]"); if (sk) { const x = DAY_SKILL[sk.dataset.daySkill]; chatStartNew(x.text, `${x.title}（${new Date().getMonth() + 1}/${new Date().getDate()}）`); return; }
 });
 document.addEventListener("visibilitychange", () => {

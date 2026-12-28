@@ -118,11 +118,17 @@ async function undoChange(token, fallback) {
   try { apply((await api("/api/status", { undo: token, fallback })).data); toast(tr("元に戻しました")); }
   catch (err) { toast(tr("元に戻せませんでした: {0}", { 0: err.message }), "err"); }
 }
-// タスクの追加（t なし）・編集（t あり）。期限・見積・優先度・次の一手を画面で変える（log に [画面] と残る）
+// Use the visible project when adding a task, unless the caller chose a specific destination.
+function taskAddProject(projects, suggested) {
+  const single = state.proj.size === 1 ? [...state.proj][0] : null;
+  return [suggested, single, localStorage.getItem("focus-add-proj"), "misc"]
+    .find(id => id && projects.some(p => p.id === id)) || projects[0]?.id;
+}
+
 function taskDlg(t, suggestion) {
   const isNew = !t;
-  const defProj = suggestion?.project || localStorage.getItem("focus-add-proj") || (state.proj.size === 1 ? [...state.proj][0] : "") || "misc";
   const ps = PROJECTS.filter((p) => p.status !== "done");
+  const defProj = isNew && taskAddProject(ps, suggestion?.project);
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask tl-dlg";
     dlg.innerHTML = `<form method="dialog">

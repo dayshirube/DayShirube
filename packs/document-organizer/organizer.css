@@ -5,7 +5,10 @@
 .org-controls label { display: grid; gap: 5px; color: var(--ink-2); font-size: calc(12px * var(--fs, 1)); font-weight: 600; }
 .org-pick { max-width: 100%; }
 .org-pick:not(.org-pick-folder) .chat-pick-menu { width: max-content; min-width: 100%; }
+.org-pick-folder .chat-pick-btn { max-width: 100%; }
 .org-pick-folder .chat-pick-opt b { overflow-wrap: anywhere; }
+/* The standalone button sits at the right edge. With scan controls beside it, open to the right. */
+.org-pick-folder.down:only-child .chat-pick-menu { left: auto; right: 0; transform-origin: top right; }
 .org-pick-focus .chat-pick-menu { left: auto; right: 0; transform-origin: top right; }
 .org-root, .org-file code, .org-choice code { display: block; overflow-wrap: anywhere; color: var(--ink-3); font-size: calc(11px * var(--fs, 1)); }
 .org-root { margin: 6px 0 18px; }
@@ -128,13 +131,14 @@ ul.org-tree-nodes { margin: 0 0 0 8px; padding: 0 0 0 12px; border-inline-start:
   .org-tree-scroll { max-height: 45vh; }
   .org-reading-head { flex-wrap: wrap; }
   .org-seg { max-width: 100%; overflow-x: auto; }
-  .org-head .org-controls { margin-inline-start: 0; }
+  .org-head .org-controls:has(.org-pick-days) { margin-inline-start: 0; }
   .org-layout input[type=search] { min-width: 0; flex: 1 1 160px; }
 }
 
 @container primary-column (max-width: 620px) {
   .org-head .org-seg { flex-wrap: wrap; max-width: 100%; }
-  .org-head .org-controls { min-width: 0; max-width: 100%; margin-inline-start: 0; }
+  .org-head .org-controls { min-width: 0; max-width: 100%; }
+  .org-head .org-controls:has(.org-pick-days) { margin-inline-start: 0; }
   .org-pick-folder .chat-pick-menu { max-width: calc(100cqw - 24px); }
   .org-candidate, .org-review, .org-tree-pair, .org-editorial-diff { grid-template-columns: minmax(0, 1fr); }
   .org-choices { border-right: 0; border-bottom: 1px solid var(--line); max-height: 150px; }
