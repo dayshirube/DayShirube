@@ -24,6 +24,21 @@ scene 決済拒否
   api -> db : 座席を戻す`);
 const usecase = fence('type usecase\nactor buyer "購入者"\ncase see "履歴を見る"\nbuyer -- see');
 const invalid = fence('a "Start"\na -> missing');
+const flow = {
+  type: "flow",
+  direction: "TB",
+  nodes: ["開始", "次の工程の手順書を渡す", "作業", "内容を確認して記録する", "保存", "照合"].map(
+    (label, i) => ({ id: "abcdef"[i], label }),
+  ),
+  edges: [
+    { from: "a", to: "b" },
+    { from: "b", to: "c" },
+    { from: "c", to: "d" },
+    { from: "d", to: "b", label: "次の工程へ" },
+    { from: "d", to: "e" },
+    { from: "e", to: "f" },
+  ],
+};
 const text = [
   system,
   usecase,
@@ -66,7 +81,7 @@ async function test(mobile) {
             ? {
                 history: [
                   { role: "user", text: "Show flow" },
-                  { role: "assistant", text },
+                  { role: "assistant", text: text + "\n\n" + fence(JSON.stringify(flow)) },
                 ],
               }
             : {
@@ -89,7 +104,23 @@ async function test(mobile) {
     await d.locator(".dg-canvas").waitFor();
     // Let mobile finish replacing its cached conversation with the fixture history.
     if (mobile) await page.waitForFunction(() => M.freshD && M.histSid === "d1" && !M.loadingSid);
-    assert.equal(await all.count(), 4);
+    assert.equal(await all.count(), 5);
+    const json = all.nth(4);
+    assert.equal(await json.locator(".dg-error,.dg-source").count(), 0);
+    assert.equal(await json.locator(".dg-card").count(), 6);
+    assert.equal(await json.locator(".dg-canvas svg > path").count(), 6);
+    assert.equal(await json.locator("g[role=button] text").nth(1).textContent(), flow.nodes[1].label);
+    assert.equal(await json.locator(".dg-canvas svg > text").textContent(), "次の工程へ");
+    assert(await json.evaluate((el) => {
+      const loop = el.querySelectorAll(".dg-canvas svg > path")[3];
+      const card = el.querySelectorAll(".dg-card")[2];
+      const point = loop.getPointAtLength(loop.getTotalLength() / 2).matrixTransform(loop.getScreenCTM());
+      return point.x < card.getBoundingClientRect().left;
+    }));
+    assert(await json.evaluate((el) => {
+      const cards = [...el.querySelectorAll(".dg-card")].map((c) => c.getBoundingClientRect());
+      return cards.every((c, i) => !i || c.top > cards[i - 1].bottom) && el.scrollWidth <= el.clientWidth + 2;
+    }));
     assert.equal(await d.locator("svg image").count(), 2);
     assert.equal(await d.locator("svg g[role=button]").count(), 4);
     assert.equal(await d.locator(".dg-canvas svg > path").count(), 3);
@@ -224,6 +255,13 @@ async function test(mobile) {
           "入口 : 基本手順・本人確認\n入力・確認 @browser\nAPI \"予約\"\n入口 -> 入力・確認 -> API",
           "入口",
           "scene : x",
+          JSON.stringify(flow, null, 2),
+          JSON.stringify({ ...flow, edges: [{ from: "a", to: "missing" }] }),
+          JSON.stringify({ ...flow, edges: [{ from: "a", to: "a" }] }),
+          JSON.stringify({ ...flow, nodes: [...flow.nodes, flow.nodes[0]] }),
+          JSON.stringify({ ...flow, nodes: [null] }),
+          JSON.stringify({ ...flow, nodes: Array.from({ length: 41 }, (_, i) => ({ id: "n" + i, label: "A" })), edges: [] }),
+          JSON.stringify(flow).slice(0, -1),
         ],
       );
       const direct = await page.evaluate((layouts) => {
@@ -266,7 +304,7 @@ async function test(mobile) {
         }
       }, layouts);
       assert(direct);
-      assert.deepEqual(checks, [2, 2, ...Array(9).fill("error"), 2, "error", "error"]);
+      assert.deepEqual(checks, [2, 2, ...Array(9).fill("error"), 2, "error", "error", 6, ...Array(6).fill("error")]);
     }
     assert.equal(await d.locator(".dg-play,.dg-controls,input[type=range]").count(), 0);
     assert(await d.locator(".dg-info").isHidden());
@@ -303,7 +341,8 @@ async function test(mobile) {
       await d.evaluate((el) => el.style.removeProperty("width"));
     }
     await d.locator(".dg-layout").selectOption("layers");
-    await page.waitForFunction(() => new Set([...document.querySelectorAll(".chat-md ds-diagram svg > text")].map((t) => t.getBBox().y)).size > 1).catch(() => {});   // redrawn for the width restored above
+    // Only the first diagram changes layout. Sibling flows can have their own edge labels.
+    await d.locator('.dg-canvas svg[data-layout="layers"] > text').nth(2).waitFor();
     assert.equal(await d.locator(".dg-info li").count(), 3);
     const labels = await d.locator("svg > text").evaluateAll((ts) => ts.map((t) => t.getBBox().y));
     assert.equal(new Set(labels).size, 3);
