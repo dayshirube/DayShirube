@@ -477,6 +477,13 @@ Skills are written instructions for AI. In [Settings → AI](#/settings?tab=ai),
 - **Add a new skill**: when AI asks whether to make a skill, say yes. You can also get weekly ideas based on what you often ask for.
 - **Check improvements**: they’re listed in AI Agents → Skills → **Improve skills**. If small fixes are adopted automatically, a risky change may go unnoticed. Turn that off to check everything yourself.
 
+Generate a proposal to group related feedback by topic. Regenerate older drafts to group them. Expand a topic to read the original notes and see the edits.
+
+- **Compare without applying** uses Claude Code to simulate three requests. Compare scores with no skill, the current version and the proposed edit. The trial does not publish anything or send messages.
+- **Adopt** applies one passing proposal. Compare the remaining edits again against the updated instructions. For an instruction already in the skill, check the excerpt and choose **Mark as covered**.
+- **Deferred** items can be resumed. Dismissing a proposal closes only its own notes.
+- **Skill outcomes** shows rework before and after a change when usage records are available.
+
 ### Health check and automatic optimization
 
 On your PC, open **Improve skills** and select **Health check and automatic optimization**. Inspect long instructions, repeated material, network references and executable files. The check runs locally without calling AI or running bundled scripts. Always check the source of an imported skill, even if there are no warnings.

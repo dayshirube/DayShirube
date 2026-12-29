@@ -3372,6 +3372,15 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 .bot-bubble .md-body > :first-child { margin-top: 0; } .bot-bubble .md-body > :last-child { margin-bottom: 0; }
 
 /* AIの道具箱 › スキルを育てる */
+[data-sg-panel] { overflow-wrap: anywhere; }
+.sg-theme { border-top: 1px solid var(--line); padding: 10px 0; }
+.sg-theme summary, [data-sg-topic] summary { cursor: pointer; }
+[data-sg-topic] { padding: 12px 0 4px; }
+[data-sg-topic] + [data-sg-topic] { margin-top: 8px; border-top: 1px solid var(--line); }
+[data-sg-topic] .memo-actions, .sg-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-sg-topic] .memo-actions { margin-top: 10px; }
+[data-sg-topic] blockquote { margin: 8px 0; padding: 8px 12px; background: var(--surface-2); white-space: pre-wrap; }
+.sg-meta { font-size: .9em; color: var(--muted); }
 .sg-summary { white-space: pre-wrap; }
 .sg-diff { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: 10px; padding: 12px; }
 .sg-add { color: var(--good); }
