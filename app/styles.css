@@ -1530,6 +1530,7 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-md img, .chat-tool-images img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; }
 .chat-file-pick { display: inline-flex; gap: 2px; margin-inline: .35em; vertical-align: middle; }
 .chat-img-zoom.chat-inline-image { display: inline-block; max-width: 100%; border: 0; background: transparent; vertical-align: middle; }
+.chat-md br + .chat-inline-image { margin-block: 6px; }
 /* A picture from the web, with its source underneath (chatImageFigure). */
 .chat-md .chat-fig { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 4px 0; vertical-align: top; }
 .chat-md .chat-fig .chat-img-zoom img { display: block; max-width: min(100%, 560px); max-height: 360px; border-radius: 10px; }

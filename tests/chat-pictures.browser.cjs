@@ -132,6 +132,30 @@ const launch = require("./browser-launch.cjs");
       doc.innerHTML = chatReplyHtml("![External](https://example.org/sample.png)", "/example", true);
       return doc.content.querySelectorAll("chat-picture").length;
     }), 0);
+    // A picture after a sentence starts on its own line, with its button beside it; neighbours and table cells stay as written.
+    await page.setViewportSize({width: 1390, height: 850});
+    const lines = await page.evaluate(async () => {
+      const host = document.createElement("div");
+      host.className = "chat-log";
+      host.style.cssText = "position:fixed;inset:0 auto auto 0;width:760px;height:auto;z-index:9999;background:var(--surface)";
+      const text = "引用と同じ見た目だったのが区別でき、言葉の途中で折れにくくなります。スマホにも効きます。".repeat(2);
+      host.innerHTML = `<div class="chat-msg ai"><article class="md-body chat-md">${chatReplyHtml(
+        `1. ${text} ![A](./tasks.png)\n\n${text} ![A](./tasks.png) ![B](./tasks.png) 続きの文\n\n| a |\n|---|\n| ![A](./tasks.png) 名前 |`, "/example", true)}</article></div>`;
+      document.body.append(host);
+      const imgs = [...host.querySelectorAll("img")];
+      imgs.forEach(img => { img.loading = "eager"; });
+      await Promise.all(imgs.map(img => img.decode()));
+      const zoom = host.querySelector("li .chat-inline-image"), box = zoom.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(zoom.closest("li").querySelector("p") || zoom.closest("li"));
+      range.setEndBefore(zoom);
+      const action = zoom.nextElementSibling.getBoundingClientRect();
+      return { above: Math.max(...[...range.getClientRects()].map(r => r.bottom)) <= box.top + 1,
+        action: action.left >= box.right && action.top < box.bottom,
+        breaks: [...host.querySelectorAll("li, .chat-md > p, td")].map(n => n.querySelectorAll("br").length) };
+    });
+    if (process.env.CHAT_PICTURE_SHOT) await page.screenshot({path: process.env.CHAT_PICTURE_SHOT.replace(".png", "-lines.png")});
+    assert.deepEqual(lines, { above: true, action: true, breaks: [1, 2, 0] });
     await page.setViewportSize({width: 800,height:800});
     assert(await button.isHidden());
     assert.deepEqual(errors, []);
