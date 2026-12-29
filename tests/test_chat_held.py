@@ -48,8 +48,10 @@ for line in sys.stdin:
         say(type="system", subtype="task_started", task_id="t1", tool_use_id="u1")
         say(type="user", message={"content": [{"type": "tool_result", "tool_use_id": "u1", "content": "ok"}]})
     if "FINISH" in text:
-        def later():
-            time.sleep(.3); end("t1", "completed"); init(); reply("app ended")
+        def later():   # the test lets the command end once the reply has settled (a file "finish" beside this script)
+            go = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "finish")
+            while not os.path.exists(go): time.sleep(.02)
+            end("t1", "completed"); init(); reply("app ended")
         threading.Thread(target=later).start()
     reply(f"{os.getpid()} {text}")
 while running: time.sleep(.05)
@@ -71,6 +73,8 @@ class HeldProcess(unittest.TestCase):
             self.enterContext(patch.object(tasks, name, return_value=value))
         self.notified = tasks.notify_chat_completed
         self.enterContext(patch.object(chat_approve, "watch_outside", return_value=(None, {})))
+        # Kept processes are found by session id, and every test here uses the same one: start from none.
+        self.enterContext(patch.dict(chat_held._live, clear=True))
         self.addCleanup(self.stop_all)
 
     def stop_all(self):
@@ -138,6 +142,7 @@ class HeldProcess(unittest.TestCase):
 
     def test_a_command_that_ends_starts_a_reply_of_its_own(self):
         _, job = self.send("START FINISH", None)
+        (tasks.DATA.parent / "finish").touch()   # beside the stand-in CLI; a command that ends during the reply belongs to it
         self.until(lambda: len(tasks.CHAT_JOBS) == 2)
         own = list(tasks.CHAT_JOBS.values())[1]
         self.until(lambda: own["done"])
