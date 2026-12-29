@@ -98,6 +98,8 @@ const chatTools = (() => {
     const msg = log?.querySelector(`[data-ct-msg="${pos}"]`);
     if (!msg) return;
     close(p, false);
+    const fold = msg.closest(".chat-progress");
+    if (fold) fold.open = true;
     const anchor = $$(".chat-md :is(h1,h2,h3,h4,h5,h6)", msg)[heading] || msg;
     chatScrollToMessage(log, anchor);
     anchor.tabIndex = -1;

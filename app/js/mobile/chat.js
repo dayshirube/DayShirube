@@ -70,7 +70,7 @@ const md = (t) => window.DOMPurify && window.marked ? DOMPurify.sanitize(marked.
 // 流している最中は、最後の段落の末尾にカーソルを置く
 const caret = (html) => { const c = `<span class="m-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
 const typing = (m) => m.shown != null && m.shown < (m.text || "").length;
-function msgHtml(m, choices) {
+function msgHtml(m, choices, mark) {
   if (m.role === "user") {
     const pics = m.imgs?.length ? `<div class="m-msg-imgs">${m.imgs.map((u, k) => `<button data-zoom="${esc(u)}" aria-label="${tr("添付した画像 {0} を拡大", { 0: k + 1 })}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>`
       : m.nimg ? `<div class="m-msg-nimg">${IC.image}${tr("画像")} ${m.nimg} ${tr("枚")}</div>` : "";
@@ -89,26 +89,28 @@ function msgHtml(m, choices) {
   const cwd = chatCwd();
   if (m._src !== body || m._done !== done || m._cwd !== cwd || m._ver !== MCH.ver) { m._html = mchatHtml(md(body), cwd, done, !done && cwFenceOpen(body)); m._src = body; m._done = done; m._cwd = cwd; m._ver = MCH.ver; }   // 出し終えた返事は整えた HTML を覚えておく。資料へのリンクは押すと開く（doc.js）、画像・選択肢・図は chat-media.js
   const html = chatDistinctChoices(m._html, choices);
-  return m._html && !html ? "<div hidden></div>" : `<div class="m-msg ai">${done ? html : caret(html)}</div>`;
+  return m._html && !html ? "<div hidden></div>" : `<div class="m-msg ai${mark ? " note" : ""}">${done ? html : caret(html)}</div>`;
 }
 // 連続するツールの行は「ツール n回」の1つにまとめる（応答中の最後のまとまりは開いておく）
 // 返事ごとに（次の自分の発言まで）、作った・直したファイルをカードにまとめて返事の最後に出す（doc.js の mdocFilesHtml）
 function items() {
-  const xs = M.msgs, out = []; let files = new Map(), turn = 0;
+  const xs = M.msgs, marks = chatProgress.marks(xs, !!M.run, (m) => (m.text || "").replace(WL_RE, "")), out = [];
+  const put = (html, k = -1, more) => out.push({ html, k, mark: marks[k], ...more });   // rows, folded at the end (chat-progress.js)
+  let files = new Map(), turn = 0;
   const choices = new Set();
   const tail = M.run ? xs.length - (xs.at(-1)?.live && !xs.at(-1).text ? 1 : 0) : -1;
-  const flush = () => { if (files.size) out.push(mdocFilesHtml(files, turn)); files = new Map(); };
+  const flush = () => { if (files.size) put(mdocFilesHtml(files, turn)); files = new Map(); };
   for (let k = 0; k < xs.length; k++) {
     if (xs[k].role === "user") { flush(); turn = k + 1; }
     if (xs[k].role === "user" || xs[k].role === "handoff") choices.clear();
     const browser = chatBrowserRow(xs, k, tail, IC.tool, "m-tools", "m-tool");
     if (browser) {
-      if (browser.html) out.push(browser.html);
+      if (browser.html) put(browser.html, k, { n: xs.slice(k, browser.next).filter(isChatBrowserTool).length });
       k = browser.next - 1;
       continue;
     }
-    if (xs[k].role !== "tool") { out.push(msgHtml(xs[k], choices)); continue; }
-    const all = [];
+    if (xs[k].role !== "tool") { put(msgHtml(xs[k], choices, marks[k]), k, { note: ["ai", "assistant"].includes(xs[k].role) }); continue; }
+    const all = [], first = k;
     while (xs[k]?.role === "tool" && !isChatBrowserTool(xs[k])) all.push(xs[k++]);
     const live = k === tail; k--;
     for (const m of all) {
@@ -119,13 +121,13 @@ function items() {
     }
     const g = all.filter((m) => !m.hide); if (!g.length) continue;   // 履歴から読んだツールの行は出さない
     const cnt = {}; g.forEach((m) => (cnt[m.name] = (cnt[m.name] || 0) + 1));
-    out.push(`<details class="m-tools${live ? " live" : ""}"${live ? " open" : ""}><summary>${IC.tool}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: g.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("、"))}</small></summary>
-      ${g.map((m) => m.say ? toolSayHtml(m, "m-tool") : `<div class="m-tool"><b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
+    put(`<details class="m-tools${live ? " live" : ""}"${live ? " open" : ""}><summary>${IC.tool}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: g.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("、"))}</small></summary>
+      ${g.map((m) => m.say ? toolSayHtml(m, "m-tool") : `<div class="m-tool"><b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`, first, { n: g.length });
   }
   flush();
   const acts = replyActsHtml();
-  if (acts) out.push(acts);
-  return out;
+  if (acts) put(acts);
+  return chatProgress.fold(out, { key: M.chat.sid || "", cls: "m-tools", icon: IC.tool });
 }
 // Quiet reply tools, only under the latest finished reply (touch screens have no hover to reveal them elsewhere).
 const lastReply = () => { const m = M.msgs.at(-1); return !M.run && ["ai", "assistant"].includes(m?.role) && !m.live && !typing(m) && !chatBrowserNotice(m) && (m.text || "").replace(WL_RE, "").trim() ? m : null; };
@@ -151,6 +153,7 @@ function enterFrom(xs) {
   return M.run && prev && xs.length > prev.length && prev.slice(0, -1).every((h, k) => h === xs[k]) ? prev.length : -1;
 }
 const enterMark = (el, i) => { el.classList.add("chat-enter"); el.style.setProperty("--i", i); el.addEventListener("animationend", () => el.classList.remove("chat-enter"), { once: true }); };
+const progressOpen = () => new Set([...document.querySelectorAll("#m-chat-log .chat-progress[open]")].map((d) => d.dataset.detailKey));
 // 変わった行だけ差し替える（全体を書き換えると、ちらつき・スクロールの飛び・開いた「ツール」が閉じる・入力欄が途切れるため）
 function paintLog() {
   const b = $("#m-chat-log"); if (!b) return;
@@ -158,9 +161,11 @@ function paintLog() {
   const xs = items(), prev = b._items || [];
   const openFiles = new Set([...b.querySelectorAll(".m-files[open]")].map((d) => d.dataset.fileTurn));
   const from = enterFrom(xs);
-  if (!b._items || b.children.length !== prev.length) {
+  const openProgress = progressOpen();
+  if (!b._items || b.children.length !== prev.length || xs.length < prev.length) {   // fewer rows: a finished reply folded its progress
     chatPaintWithVideo(b, xs.join(""));
     b.querySelectorAll(".m-files").forEach((d) => { d.open = openFiles.has(d.dataset.fileTurn); });
+    b.querySelectorAll(".chat-progress").forEach((d) => { d.open = openProgress.has(d.dataset.detailKey); });
     if (from >= 0) [...b.children].slice(from).forEach(enterMark);
     b._items = xs; return;
   }
@@ -169,6 +174,7 @@ function paintLog() {
     const t = document.createElement("template"); t.innerHTML = h; const node = t.content.firstElementChild, old = b.children[k];
     if (!node) return;
     if (node.classList.contains("m-files")) node.open = openFiles.has(node.dataset.fileTurn);
+    else if (node.matches(".chat-progress")) node.open = openProgress.has(node.dataset.detailKey);
     else if (node.matches(".chat-browser-activity")) node.open = !!old?.matches(".chat-browser-activity[open]");
     else if (node.tagName === "DETAILS" && old?.matches(".m-tools"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
@@ -258,7 +264,9 @@ function viewChat() {
       ? tr(cur.fast_models ? "高速（追加クレジットを消費）" : cur.id === "bridge-ai" ? "高速（モデル単価は標準の2倍）" : "高速（利用枠の消費が増えます）") : tr(label)])) : "");
   if (M.chat.sid && Date.now() - (META[M.chat.sid]?.t || 0) > 60000) loadMeta(M.chat.sid);
   const xs = M.msgs.length ? items() : null, from = xs ? enterFrom(xs) : -1;
-  const log = xs ? xs.map((h, k) => from >= 0 && k >= from ? h.replace('class="', `style="--i:${k - from}" class="chat-enter `) : h).join("") : emptyHtml();
+  const opened = progressOpen();   // drawing the whole screen again must not close what is being read
+  const keepOpen = (h) => { const key = opened.size && h.match(/^<details class="[^"]*chat-progress" data-detail-key="([^"]*)"/); return key && opened.has(key[1]) ? h.replace("<details ", "<details open ") : h; };
+  const log = xs ? xs.map(keepOpen).map((h, k) => from >= 0 && k >= from ? h.replace('class="', `style="--i:${k - from}" class="chat-enter `) : h).join("") : emptyHtml();
   setTimeout(() => { const b = $("#m-chat-log"); if (b) b._items = M.msgs.length ? items() : null; paintBar(); });
   return `<div class="m-chat-head"><button class="m-icon" data-sheet aria-label="${tr("会話の一覧")}">${IC_LIST}</button>${sel}${eff}<span class="m-sp"></span>
       <button class="m-review" id="m-review" data-review-open aria-label="${tr("判断待ち {0}件（PC の AI管制塔で確認）", { 0: REVIEW.count })}" ${REVIEW.count ? "" : "hidden"}>${reviewInner()}</button>

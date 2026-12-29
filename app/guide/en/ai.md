@@ -110,13 +110,14 @@ Buttons and text in a reply can go straight into your next request.
 | Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place is outlined and marked **Press here**, and the instruction appears next to it. Press the outlined button to go on, or **Next** when there is only something to read or fill in. The card shows the step you are on, and **Stop the guide** ends it |
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
+| Reread what AI wrote while working | Open **Progress** above the reply. These notes appear in lighter text while AI works, then fold into one row when it finishes |
 | See the app or browser AI is looking at | **AI’s screen** above the message box. It updates each time AI looks at a screen (on a computer) |
 | See which files changed | **Changed files** under the reply |
 | Move around a long reply | A long reply with several headings has [Contents] at the top. Open it and press a heading |
 | Copy a reply or command | The copy icon. On Windows, you can also choose the format (bash, PowerShell or cmd) |
 | Use a video or file from a reply elsewhere | Press an icon next to its name. **Show in Finder** (**Show in folder** on Windows) opens the folder with the file selected. **Copy file** lets you paste it with ⌘V (Ctrl+V on Windows) where files can be pasted. For a picture, press it to enlarge it first |
 | Reread a long chat | The contents icon above the chat |
-| See what happened in the browser | Read the result next to **Browser activity**. Open the row to see how many calls it took |
+| See what happened in the browser | Read the result next to **Browser activity**. If you don’t see it, open **Progress** above the reply. Open the row to see how many calls it took |
 
 Select text in a reply for more.
 
