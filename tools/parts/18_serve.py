@@ -770,7 +770,7 @@ def serve(port: int = 8765) -> None:
                         f = doc_safe_path(raw, DOC_EXT | CODE_VIEW_EXT)
                         editable = doc_editable(f)
                     except PermissionError:
-                        f = installed_skill_path(raw)
+                        f = installed_skill_path(raw) or (doc_outside_path(raw) if self._term_ok() else None)
                         if f is None:
                             raise
                         editable = False

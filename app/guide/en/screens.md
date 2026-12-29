@@ -140,7 +140,7 @@ Documents, apps and how your PC is doing.
 
 | Screen | What you can do |
 |---|---|
-| [Document library](#/docs) (pack: Document creation) | Read and edit documents in your registered folders. Export to HTML, PDF or Word |
+| [Document library](#/docs) (pack: Document creation) | Read and edit documents in your registered folders. Export to HTML, PDF or Word. On your PC, documents mentioned in a chat also open read-only when their folder is not registered |
 | [Launcher](#/launcher) (pack: PC and integrations) | Open the apps and sites you use. Sets open several at once |
 | [PC](#/pc) | How busy your PC is, what’s running, updates for installed apps, and what fills the disk |
 
