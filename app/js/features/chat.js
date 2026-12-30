@@ -1141,7 +1141,8 @@ const chatTyping = (m) => m.role === "assistant" && m.shown != null && m.shown <
 // 流している最中は、最後の段落の末尾にカーソル（点滅する縦棒）を置く
 const chatCaret = (html) => { const c = `<span class="chat-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
 let chatTypeT = 0;
-function chatTypeKick() { if (!chatTypeT) chatTypeT = setTimeout(chatTypeTick, 30); }
+// Every second frame: a plain 30 ms timer falls between frames, so the text would move in uneven steps. No frames come while hidden.
+function chatTypeKick() { if (!chatTypeT) chatTypeT = setTimeout(() => document.hidden ? chatTypeTick() : requestAnimationFrame(chatTypeTick), 18); }
 function chatTypeTick() {
   chatTypeT = 0; let more = false;
   CH.panes.forEach((P, i) => {
@@ -1302,6 +1303,7 @@ function chatPaintLog(i) {
     if (reading) chatKeepReading(b, reading);
     if (live && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
     b._items = items;
+    chatLiveRow.mark(b);
     chatSteps.animate(b, steps);
     return;
   }
@@ -1310,6 +1312,7 @@ function chatPaintLog(i) {
     const tpl = document.createElement("template"); tpl.innerHTML = h; const node = tpl.content.firstElementChild;
     const old = b.children[k];
     if (!node) return;
+    if (chatLiveRow.patch(old, node)) { motionTextTail(b._tail ||= {}, k, old.querySelector(".chat-md")); return; }
     if (node.matches(".chat-files, .chat-progress")) node.open = openFiles.has(detailKey(node));
     else if (node.matches(".chat-browser-activity")) node.open = !!old?.matches(".chat-browser-activity[open]");
     else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.matches(".chat-files, .chat-progress"))
@@ -1323,6 +1326,7 @@ function chatPaintLog(i) {
   });
   chatFolds.fillOpen(b);
   b._items = items;
+  chatLiveRow.mark(b);
   chatSteps.animate(b, steps);
 }
 const CHAT_EMPTY_NOTE = {

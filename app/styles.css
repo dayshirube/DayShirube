@@ -113,9 +113,10 @@ body.side-resizing iframe { pointer-events: none; }
   }
   .sidebar-dock > .side-resizer { position: absolute; }
   .edge-bar > * { opacity: 0; pointer-events: none; transition: opacity .16s var(--ease); }
-  .edge-bar:is(:hover:not(.dismissed), :has(:focus-visible), .key-at) > *,
-  body.side-resizing .sidebar-dock > * { opacity: 1; pointer-events: auto; }
-  .edge-bar:has(:focus-visible) > * { transition: none; }
+  /* The children are named: with "> *" after :has(), every change anywhere on the page restyles all of it (docs/development/frontend.md) */
+  .edge-bar:is(:hover:not(.dismissed), :has(:focus-visible), .key-at) > :where(.sidebar, .side-resizer, .topbar),
+  body.side-resizing .sidebar-dock > :where(.sidebar, .side-resizer) { opacity: 1; pointer-events: auto; }
+  .edge-bar:has(:focus-visible) > :where(.sidebar, .side-resizer, .topbar) { transition: none; }
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px; font-weight: 700; font-size: calc(18px * var(--fs, 1)); letter-spacing: -.02em; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #fff;
@@ -1503,7 +1504,7 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-approve.done.ok svg { color: var(--good); }
 .chat-approve.done .chat-approve-text { font-size: calc(11px * var(--fs, 1)); background: none; padding: 0; max-width: 360px; }
 .chat-approve-state svg { width: 14px; height: 14px; }
-.chat-msg.ai:has(~ .chat-msg.user) .chat-choice { opacity: .5; pointer-events: none; }
+.chat-msg.ai.answered .chat-choice {   /* chat-live-row.js */ opacity: .5; pointer-events: none; }
 .chat-quote { position: relative; margin-bottom: 12px; border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--surface-2); }
 .chat-quote > blockquote { margin: 0; border: 0; background: transparent; }
 /* Sits on the corner: it only overlaps the quote's own padding, so the text keeps the full width. */
@@ -2476,7 +2477,7 @@ dialog.ne-dlg { width: min(460px, calc(100vw - 32px)); }
 .cpv-bar.solo .cpv-btn { padding: 2px 8px; }
 .cpv-bar.solo .cpv-lang { font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); }
 .cpv-lang { font-size: calc(12px * var(--fs, 1)); font-weight: 700; color: var(--ink-2); letter-spacing: .02em; }
-.cpv-seg button { padding: 3px 10px; font-size: calc(12px * var(--fs, 1)); }
+.cpv-seg button { padding: 3px var(--cpv-seg-pad, 10px); font-size: calc(12px * var(--fs, 1)); }
 .cpv-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 0; border-radius: 10px; font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; white-space: nowrap; }
 .cpv-btn[hidden] { display: none; }
 .cpv-btn:hover { color: var(--ink); } .cpv-btn svg { width: 13px; height: 13px; }
@@ -2720,7 +2721,7 @@ dialog.drawio-edit iframe { width: 100%; height: 100%; border: 0; display: block
 /* コードのときはパネルの高さを決めて、エディタを残りいっぱいに広げる（パネル自体はスクロールさせない） */
 .drawer.center.doc:has(.mdoc.is-code) { height: var(--doc-h, min(88vh, 900px)); overflow: hidden; display: flex; flex-direction: column; padding-bottom: 18px; }
 .drawer.center.doc.doc-max:has(.mdoc.is-code) { height: calc(100vh - 32px); }
-.drawer.center.doc:has(.mdoc.is-code) > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }   /* パネルの中身の入れ物 */
+.drawer.center.doc:has(.mdoc.is-code) > :where(#drawerBody) { flex: 1; min-height: 0; display: flex; flex-direction: column; }   /* パネルの中身の入れ物 */
 .mdoc.is-code { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mdoc.is-code .mdoc-grid { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
 .mdoc.is-code .mdoc-tree { max-height: none; min-height: 0; }

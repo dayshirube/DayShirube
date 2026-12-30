@@ -78,6 +78,7 @@
 | `spare_queue.py` | 空いたらやる（余りそうな週の枠で、読むだけの仕事を動かす。`docs/spare.md`） |
 | `look_ahead.py` | 調べ物を先に進める（タスクの選び方、AI への依頼文、返事の検査。`docs/spare.md`） |
 | `loose_ends.py` | 途中の話を拾う（会話の選び方、AI への依頼文、返事の検査、本人の答えの控え。`docs/loose-ends.md`） |
+| `chat_transcripts.py` | 会話の記録（追記だけのファイル）を、前に読んだ所の続きから読む。伏せたあとの内容を最近の8会話ぶんメモリに持つ |
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
 | `task_sync.py`・`task_sync_file.py`・`task_sync_gate.py` | 選んだ大枠のタスクだけを Cloud の入口で PC 間にそろえる（試作）。1回分の同期・YAML の書き換え・入口とのやり取り。[しくみ](../commands/task-sync.md) |

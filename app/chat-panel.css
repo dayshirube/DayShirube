@@ -219,7 +219,7 @@ body:has(#drawer.dock.open [data-chp="visual"]) .view[data-route="chat"] {
 .chat-msg.ai .cpv:has([data-visual-open]) { container-type: inline-size; }
 @container (max-width: 315px) {
   .cpv-bar:has([data-visual-open]) .cpv-lang { display: none; }
-  .cpv-bar:has([data-visual-open]) .cpv-seg button { padding-inline: 5px; }
+  .cpv-bar:has([data-visual-open]) .cpv-seg { --cpv-seg-pad: 5px; }
 }
 .visual-body .cpv-table, .visual-body .cpv-svg img { max-height: none; }
 .visual-body .cpv-table { overflow: visible; }

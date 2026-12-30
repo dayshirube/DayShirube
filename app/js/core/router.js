@@ -214,6 +214,7 @@ function afterPaint(quiet = false) {
   listKeys.prepare($("#view"));
   $$(".chat-input").forEach(chatGrow);
   chatDraftObserve();
+  $$(".chat-log").forEach(chatLiveRow.mark);
   if (typeof chatTools !== "undefined") chatTools.mount();
   if (typeof chatAttention !== "undefined") chatAttention?.place();
   if (quiet) { $$("[data-count]").forEach((el, k) => { const small = el.querySelector("small")?.outerHTML || "", key = countKey(el, k), was = COUNT_SEEN.get(key); el.innerHTML = el.dataset.count + small; COUNT_SEEN.set(key, el.dataset.count); if (was != null && was !== el.dataset.count && typeof motionRoll === "function") motionRoll(el.firstChild, was); }); $$(".reveal", $("#view")).forEach((el) => el.classList.remove("reveal")); $$(".ring .fg").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset)); tickClock(); return; }

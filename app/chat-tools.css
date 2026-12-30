@@ -2,16 +2,18 @@
 .chat-main .chat-msg.ai { position: relative; }
 /* Quiet icons: faint and in flow under the latest reply. Under older replies they float over the gap below
    on hover, so opening them never shifts the log. */
-.chat-main .ct-acts { display: flex; gap: 0; margin: 0 0 0 -6px; opacity: .5; transition: opacity .15s, transform .15s; }
-.chat-main .chat-msg.ai:where(:not(:nth-last-child(1 of .chat-msg.ai))) .ct-acts { position: absolute; top: 100%; left: 0; z-index: 3; padding: 1px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line); opacity: 0; transform: translateY(-3px); pointer-events: none; }
-/* Keyboard focus only: mouse focus left behind by a click would keep the row open after the pointer leaves. */
-.chat-main .chat-msg.ai:is(:hover, :has(:focus-visible)) .ct-acts { opacity: 1; transform: none; pointer-events: auto; }
-@media (hover:none) { .chat-main .chat-msg.ai .ct-acts { position: static; padding: 0; background: none; box-shadow: none; opacity: .6; transform: none; pointer-events: auto; } }
+.chat-main .ct-acts { display: flex; gap: 0; margin: 0 0 0 -6px; opacity: var(--ct-seen, .5); transition: opacity .15s, transform .15s; }
+.chat-main .chat-msg.ai:where(.older) .ct-acts { position: absolute; top: 100%; left: 0; z-index: 3; padding: 1px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line); opacity: var(--ct-seen, 0); transform: var(--ct-move, translateY(-3px)); pointer-events: var(--ct-press, none); }
+/* Keyboard focus only: mouse focus left behind by a click would keep the row open after the pointer leaves.
+   Handed down as variables: a class after :has() would restyle the icons of every row whenever a reply grows. */
+.chat-main .chat-msg:has(:focus-visible) { --ct-seen: 1; --ct-move: none; --ct-press: auto; }
+.chat-main .chat-msg.ai:hover .ct-acts { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover:none) { .chat-main .chat-msg.ai .ct-acts { position: static; padding: 0; background: none; box-shadow: none; opacity: var(--ct-seen, .6); transform: none; pointer-events: auto; } }
 /* Sent messages: the icons sit under the bubble, right-aligned, and show on hover only. */
 .chat-main .chat-msg.user { position: relative; flex-direction: column; align-items: flex-end; }
-.chat-main .chat-msg.user .ct-user-acts { position: absolute; top: 100%; right: 0; z-index: 3; margin: 2px 0 0; padding: 1px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line); opacity: 0; transform: translateY(-3px); pointer-events: none; }
-.chat-main .chat-msg.user:is(:hover, :has(:focus-visible)) .ct-user-acts { opacity: 1; transform: none; pointer-events: auto; }
-@media (hover:none) { .chat-main .chat-msg.user .ct-user-acts { position: static; padding: 0; background: none; box-shadow: none; opacity: .6; transform: none; pointer-events: auto; } }
+.chat-main .chat-msg.user .ct-user-acts { position: absolute; top: 100%; right: 0; z-index: 3; margin: 2px 0 0; padding: 1px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line); opacity: var(--ct-seen, 0); transform: var(--ct-move, translateY(-3px)); pointer-events: var(--ct-press, none); }
+.chat-main .chat-msg.user:hover .ct-user-acts { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover:none) { .chat-main .chat-msg.user .ct-user-acts { position: static; padding: 0; background: none; box-shadow: none; opacity: var(--ct-seen, .6); transform: none; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .chat-main .ct-acts { transition: none; } }
 /* Shared ghost icon buttons (ds-btn icon ghost), sized down to sit quietly under text. */
 .ds-btn.icon.ct-act { width: 26px; height: 26px; border-radius: 10px; color: var(--ink-3); }
@@ -54,8 +56,8 @@
 .chat-shell span { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
 .chat-shell small { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-3); }
 .chat-status .chat-shell span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chat-status:has(.chat-shells) > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.chat-status:has(.chat-shells) > .memo-spacer { display: none; }
+.chat-status:has(.chat-shells) > .chat-shimmer { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-status:has(.chat-shells) > .chat-status-gap { display: none; }
 /* Background commands that outlive their reply (chat-apps.js) */
 .chat-apps { display: grid; gap: 4px; }
 .chat-apps:not(:empty) { margin-bottom: 8px; }
