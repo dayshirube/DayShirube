@@ -1190,6 +1190,9 @@ def serve(port: int = 8765) -> None:
                     event_at = float(query["event"][0]) if "event" in query else None
                     if event_at is not None and not 0 < event_at < float("inf"):
                         raise ValueError("Invalid event time")
+                    if "apps" in query and self.command == "GET":   # one sample at a time, as the reader moves over the graph
+                        self._json(200, monitor.apps(float(query["apps"][0])))
+                        return True
                     if self.command == "POST":
                         size = int(self.headers.get("Content-Length") or 0)
                         if not 0 < size <= 1024:

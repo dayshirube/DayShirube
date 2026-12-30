@@ -26,6 +26,7 @@
 | `pc_health_mac.py` | macOS の CPU・メモリ（プレッシャー・圧縮・スワップ）・熱・ディスク・起動してからの日数・プロセス・電源を読み、電源設定やアクティビティモニタを開く |
 | `pc_ai.py` | PC の状態の「AI・Bridge が使っている分」。Claude Code・Codex・serve とその子孫のプロセスを ps で集める（macOS・WSL 共通） |
 | `pc_watch.py` | PC の状態の「見張る」。数十秒のあいだ CPU を数秒おきに測り、推移と重かったプロセスを返す |
+| `pc_apps_mac.py` | 負荷の推移のアプリ別（macOS）。処理ごとに持ち主のアプリを macOS に聞き、メモリ・CPU と内訳をまとめる |
 | `pc_monitor_wsl.py` | WSL から測る Windows と WSL の負荷（負荷の推移）。監視中だけ PowerShell を1つ開いておき、30秒ごとに値を聞く |
 | `pc_disk.py` | PC の「ディスク」。大きいフォルダを `du` の並列で測り、種類と片付け方の目安を付ける（読むだけ。`/api/pc/disk`） |
 | `pc_disk_history.py` | ドライブごとに直近30日分の空き容量を保持し、空きが50 GB未満になった時に通知の要否を判定する |
