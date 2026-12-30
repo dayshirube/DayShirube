@@ -116,6 +116,7 @@ function render(animate = true, opts = {}) {
     y: window.scrollY,
     sc: $$(SCROLLERS, view).map((el) => [el.className + "|" + (el.dataset.pane || ""), el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 120]),
     open: $$("details[open]:not(.doc-dir)", view).map(detailKey),
+    chatFolds: chatFolds.keep(view),   // also what is open inside a closed one
     budget: r === "settings" ? $(".usage-budget details[open] input[name=quota]:enabled", view) : null,
     modelMenu: r === "settings" ? settingsChatModelMenuState(view) : null,
     act: document.activeElement,
@@ -141,7 +142,13 @@ function render(animate = true, opts = {}) {
       view.classList.add("quiet"); requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove("quiet")));
       afterPaint(true);
       // Expanded history contributes to the scroll range, so restore it first.
-      $$("details:not(.doc-dir)", view).forEach((d) => { if (keep.open.includes(detailKey(d))) d.open = true; });
+      const reopen = (el) => $$("details:not(.doc-dir)", el).forEach((d) => {
+        if (!keep.open.includes(detailKey(d))) return;
+        d.open = true;
+        if (chatFolds.fill(d)) reopen(d);   // its rows are only made now (chat-folds.js)
+      });
+      reopen(view);
+      keep.chatFolds();
       $$(SCROLLERS, view).forEach((el) => { const k = keep.sc.find((x) => x[0] === el.className + "|" + (el.dataset.pane || "")); if (el.classList.contains("support-log")) { el.scrollTop = !k || k[2] ? el.scrollHeight : k[1]; return; } if (k) el.scrollTop = el.classList.contains("chat-log") && chatPinned(el.dataset.pane) ? el.scrollHeight : k[1]; });
       window.scrollTo(0, keep.y);
       const a = keep.act;

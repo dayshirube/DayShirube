@@ -1162,8 +1162,10 @@ function chatTypeTick() {
 // ログの表示単位: 連続するツールの行は「ツール n回」の1つにまとめる（開くと一覧）
 // 返事ごとに（次の自分の発言まで）、AI が作った・直したファイルをカードにまとめて、返事の最後に出す。押すと資料のビューアで開く
 const CHAT_DOC_RE = /\.(md|markdown|html?|pdf|pptx|docx|drawio(?:\.svg)?|svg|png|jpe?g|gif|webp|tf|hcl|tftpl|tfvars|tfstate|sh|bash|ps1|bicep|py|ya?ml|json|[mc]?js|jsx|tsx?|s?css|go|java|kt|rb|rs|sql|xml|toml|ini|cfg|txt|vue|svelte|cs|c|h|cpp|php|csv)$/i;
-function chatFilesHtml(files, key) {
-  if (!files.size) return "";
+const chatFilesOf = new WeakMap();   // msgs → turn → its changed files, as of the last paint
+function chatFileRows(msgs, turn) {
+  const files = chatFilesOf.get(msgs)?.get(turn);
+  if (!files) return null;
   const rows = [...files.values()].map((f) => {
     const name = f.path.split("/").pop(), dir = f.path.replace(/\/[^/]*$/, "").replace(/^\/home\/[^/]+\/(projects\/)?/, "");
     const ext = (name.match(/\.([^.]+)$/) || [])[1] || "";
@@ -1171,12 +1173,27 @@ function chatFilesHtml(files, key) {
     return `<div class="chat-file-row"><button type="button" class="chat-file${open ? "" : " na"}" ${open ? `data-doc="${esc(f.path)}"` : `data-copy="${esc(winPath(fileUrl(f.path)))}" data-copy-msg="${tr("パスをコピーしました")}"`} title="${esc(f.path)}${open ? "" : tr("（ここでは開けない形式。押すとパスをコピー）")}">
       <span class="chat-file-ic">${esc(ext.slice(0, 4).toUpperCase() || "FILE")}</span><span class="chat-file-t"><b>${esc(name)}</b><small>${esc(dir)}</small></span><span class="chat-file-k ${f.made ? "made" : ""}">${f.made ? tr("作成") : tr("編集")}</span>${open ? `<span class="chat-file-go">${I.expand}${tr("開く")}</span>` : ""}</button><button type="button" class="chat-file-diff" data-chat-diff="${esc(f.path)}" title="${tr("この会話で直す前 → 今の差分（1回ごとにも切り替えられる）")}">±<span>${tr("差分")}</span></button></div>`;
   });
-  return `<details class="chat-files" data-detail-key="${esc(key)}"><summary class="chat-files-h">${I.file}<b>${tr("変更ファイル")}</b><span class="count">${files.size}</span><span class="chat-files-chevron">${I.right}</span></summary><div class="chat-files-list">${rows.join("")}</div></details>`;
+  return `<div class="chat-files-list">${rows.join("")}</div>`;
+}
+const chatFilesHtml = (files, key, turn) => `<details class="chat-files" data-detail-key="${esc(key)}" data-chat-rows="files:${turn}"><summary class="chat-files-h">${I.file}<b>${tr("変更ファイル")}</b><span class="count">${files.size}</span><span class="chat-files-chevron">${I.right}</span></summary></details>`;
+const chatToolGroup = (msgs, first) => { let k = first; while (msgs[k]?.role === "tool" && !isChatBrowserTool(msgs[k])) k++; return msgs.slice(first, k); };
+// The rows of the tool calls that start at message `first`. While they run (cur), the last one is marked.
+function chatToolRows(msgs, first, cur = false) {
+  const grp = chatToolGroup(msgs, first);
+  return grp.map((m, i) => {
+    const now = cur && i === grp.length - 1 ? " cur" : "", sub = m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : "";
+    if (m.say) return toolSayHtml(m, `chat-tool${now}`, sub);
+    // ファイルを直したツールは「+増えた行 −減った行」を出し、押すとその場で小さな差分（chat-doc.js の chatMiniDiff）
+    if (m.hunks?.length) return `<details class="chat-tool chat-edit" data-chat-rows="diff:${first + i}"><summary>${sub}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span>${chatLnHtml(m.add, m.del)}</summary></details>`;
+    return `<div class="chat-tool${now}">${sub}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`;
+  }).join("");
 }
 function chatItems(msgs, cwd, agent, sid) {
   const out = [], put = (html, k = -1, more) => out.push({ html, k, mark: marks[k], ...more });   // rows, folded at the end (chat-progress.js)
   const marks = chatProgress.marks(msgs, !!chatRunOfMsgs(msgs), (m) => chatSteps.strip(m.text || "", m.live).replace(WL_RE, ""));
   let files = new Map(), turn = 0;
+  const changed = new Map();
+  chatFilesOf.set(msgs, changed);
   const choices = new Set();
   let owner = -1, slot = -1, plan;
   const finishPlan = (running, end = msgs.length) => {
@@ -1184,7 +1201,7 @@ function chatItems(msgs, cwd, agent, sid) {
     plan = null;
   };
   const tail = chatRunOfMsgs(msgs) ? msgs.length - (msgs[msgs.length - 1]?.live && !msgs[msgs.length - 1].text ? 1 : 0) : -1;  // 応答中なら、末尾のツールのまとまりは開いて、最後の1件を「実行中」に
-  const flush = () => { if (files.size) put(chatFilesHtml(files, `files:${sid || ""}:${turn}`)); files = new Map(); };
+  const flush = () => { if (files.size) { changed.set(turn, files); put(chatFilesHtml(files, `files:${sid || ""}:${turn}`, turn)); } files = new Map(); };
   for (let k = 0; k < msgs.length; k++) {
     if (msgs[k].role === "user" || msgs[k].role === "handoff") { flush(); choices.clear(); turn = k + 1; }
     if (msgs[k].role === "user") {
@@ -1210,8 +1227,8 @@ function chatItems(msgs, cwd, agent, sid) {
       if (html) put(html, k, { note: msgs[k].role === "assistant" });   // 空の所要時間など、DOM に出ない項目は数えない
       continue;
     }
-    const grp = [], first = k;
-    while (msgs[k]?.role === "tool" && !isChatBrowserTool(msgs[k])) grp.push(msgs[k++]);
+    const first = k, grp = chatToolGroup(msgs, first);
+    k += grp.length;
     const cur = k === tail; k--;
     for (const m of grp) {
       const p = m.path;
@@ -1220,13 +1237,9 @@ function chatItems(msgs, cwd, agent, sid) {
       const f = files.get(p) || { path: p, made: false }; f.made ||= m.name === "Write" && !files.has(p); files.set(p, f);
     }
     const cnt = {}; grp.forEach((m) => (cnt[m.name] = (cnt[m.name] || 0) + 1));
-    // ファイルを直したツールは「+増えた行 −減った行」を出し、押すとその場で小さな差分（chat-doc.js の chatMiniDiff）
+    // Only a running group is open from the start. The rows of the others are made when they open (chat-folds.js).
     const sumA = grp.reduce((x, m) => x + (m.add || 0), 0), sumD = grp.reduce((x, m) => x + (m.del || 0), 0);
-    put(`<details class="chat-tools${cur ? " live" : ""}"${cur ? " open" : ""}><summary>${I.target}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: grp.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("・"))}</small>${chatLnHtml(sumA, sumD)}</summary>${grp.map((m) => m.say
-      ? toolSayHtml(m, `chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}`, m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : "")
-      : m.hunks?.length
-      ? `<details class="chat-tool chat-edit"><summary>${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span>${chatLnHtml(m.add, m.del)}</summary>${chatMiniDiff(m.hunks)}</details>`
-      : `<div class="chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}">${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`, first, { n: grp.length });
+    put(`<details class="chat-tools${cur ? " live" : ""}"${cur ? " open" : ` data-chat-rows="tools:${first}"`}><summary>${I.target}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: grp.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("・"))}</small>${chatLnHtml(sumA, sumD)}</summary>${cur ? chatToolRows(msgs, first, true) : ""}</details>`, first, { n: grp.length });
   }
   flush();
   finishPlan(tail >= 0);
@@ -1280,12 +1293,11 @@ function chatPaintLog(i) {
     const reading = items.length < prev.length && chatReadingMessage(b);
     // ログ全体を描き直すときは、開いていた履歴を先に戻してからスクロール位置を戻す。
     const top = b.scrollTop;
-    const open = $$("details", b).map((d) => d.open && (!d.classList.contains("live") || d.matches(".chat-browser-activity")) ? detailKey(d) : null);
+    const kept = chatFolds.capture(b);
     chatPaintWithVideo(b, items.join(""));
-    $$("details", b).forEach((d, k) => {
-      const key = detailKey(d);
-      if (openFiles.has(key) || (open[k] != null && open[k] === key)) d.open = true;
-    });
+    $$(".chat-files, .chat-progress", b).forEach((d) => { if (openFiles.has(detailKey(d))) d.open = true; });
+    chatFolds.restore(b, kept);
+    chatFolds.fillOpen(b);
     b.scrollTop = top;
     if (reading) chatKeepReading(b, reading);
     if (live && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
@@ -1302,15 +1314,14 @@ function chatPaintLog(i) {
     else if (node.matches(".chat-browser-activity")) node.open = !!old?.matches(".chat-browser-activity[open]");
     else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.matches(".chat-files, .chat-progress"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
-    if (old?.matches(".chat-tools") && node.matches(".chat-tools")) {   // rows are only appended, so an opened one keeps its place
-      const rows = $$("details", old);
-      $$("details", node).forEach((d, i) => { if (rows[i]?.open && detailKey(rows[i]) === detailKey(d)) d.open = true; });
-    }
+    const kept = old?.matches(".chat-tools") && node.matches(".chat-tools") ? chatFolds.capture(old) : [];   // rows are only appended, so an opened one keeps its place
     const orb = old?.querySelector(".chat-typing .ai-orb");
     if (orb && !node.querySelector(".chat-typing")) chatOrbFlash(orb, b);   // the reply has arrived
     if (old) chatReplaceRow(old, node); else { b.appendChild(node); cpvRestore(node); if (live) chatEnter(node); }
+    if (node.matches("details")) chatFolds.restore(node, kept);
     if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
+  chatFolds.fillOpen(b);
   b._items = items;
   chatSteps.animate(b, steps);
 }
