@@ -37,7 +37,7 @@
 .org-reason { margin: 16px 0; line-height: 1.65; }
 .org-diff { display: grid; gap: 8px; }
 .org-diff > div { border-left: 3px solid var(--ink-3); padding: 9px 12px; background: var(--surface-2); border-radius: 2px 10px 10px 2px; }
-.org-diff > div + div { border-color: var(--good); }
+.org-diff > div:where(:not(:first-child)) { border-color: var(--good); }
 .org-diff pre { margin: 0; color: var(--ink); font: calc(13px * var(--fs, 1))/1.65 ui-monospace, monospace; }
 .org-evidence { margin-top: 18px; }
 .org-evidence ul { margin: 0; padding-left: 18px; }

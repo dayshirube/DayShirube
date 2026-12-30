@@ -1,4 +1,6 @@
-"""What follows :has() names a class, an id or an attribute (docs/development/frontend.md).
+"""Selectors that make every change of the page expensive (docs/development/frontend.md).
+
+What follows :has() names a class, an id or an attribute.
 
 With a tag or "> *" at the end, any change anywhere makes the browser look at every element of that kind again, and a
 sibling search (:has(~ …)) at every earlier row. With a long conversation open, that was most of the time of each frame."""
@@ -60,6 +62,12 @@ class HasTest(unittest.TestCase):
     def test_styles(self):
         found = [f"{p.relative_to(ROOT)}:{line} {s.strip()}" for p in FILES for line, sel in RULES[p] for s in split(sel) if heavy(s)]
         self.assertEqual(found, [], "End with a class, or hand the value down as a variable")
+
+    def test_neighbours_have_a_name(self):
+        """`* + *` and `div + div` are looked at whenever anything is added next to anything, on every screen."""
+        found = [f"{p.relative_to(ROOT)}:{line} {s.strip()}" for p in FILES for line, sel in rules(p.read_text(encoding="utf-8")) for s in split(sel)
+                 if re.search(r"(?:^|[\s>+~(])(?:\*|div)\s*[+~]\s*(?:\*|div)(?![\w.#\[:-])", s.strip())]
+        self.assertEqual(found, [], "Use > :where(:not(:first-child))")
 
     def test_rows_of_the_chat_do_not_look_ahead(self):
         found = [f"{p.name}:{line} {s.strip()}" for p in FILES for line, sel in RULES[p] for s in split(sel)

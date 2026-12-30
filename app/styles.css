@@ -1504,6 +1504,7 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-approve.done.ok svg { color: var(--good); }
 .chat-approve.done .chat-approve-text { font-size: calc(11px * var(--fs, 1)); background: none; padding: 0; max-width: 360px; }
 .chat-approve-state svg { width: 14px; height: 14px; }
+.chat-later { display: none; }   /* chat-later.js */
 .chat-msg.ai.answered .chat-choice {   /* chat-live-row.js */ opacity: .5; pointer-events: none; }
 .chat-quote { position: relative; margin-bottom: 12px; border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--surface-2); }
 .chat-quote > blockquote { margin: 0; border: 0; background: transparent; }
@@ -1981,7 +1982,7 @@ dialog.keys-dlg { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh 
 .wl-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: calc(12px * var(--fs, 1)); }
 
 /* 静かな描き直し（同じ画面の更新）: アニメーション・トランジションを止める */
-#view.quiet *, #view.quiet *::before, #view.quiet *::after { animation: none !important; transition: none !important; }
+#view.quiet *, #view.quiet *::before, #view.quiet *::after, #view .quiet-part *, #view .quiet-part *::before, #view .quiet-part *::after { animation: none !important; transition: none !important; }
 /* チャット: 連続するツールの行は1つにまとめる */
 .chat-tools { align-self: flex-start; max-width: 92%; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 /* 返事を流して出すときのカーソル（最後の段落の末尾で点滅） */
@@ -2143,7 +2144,7 @@ button.chat-attach { cursor: pointer; } button.chat-attach:hover { box-shadow: i
 
 /* Today: tasks are rows of their panel, not cards inside a card. The project colour stays on the dot and the check */
 .view[data-route="today"] .grid-2 .panel > .stack { gap: 0; }
-.view[data-route="today"] .grid-2 .panel > .stack > * + * { border-top: 1px solid var(--line); }
+.view[data-route="today"] .grid-2 .panel > .stack > :where(:not(:first-child)) { border-top: 1px solid var(--line); }
 .view[data-route="today"] .grid-2 .task { grid-template-columns: minmax(0, 1fr); margin-inline: -10px; padding: 14px 10px; border-radius: 0; background: none; box-shadow: none; }
 .view[data-route="today"] .grid-2 .task::before { content: none; }
 .view[data-route="today"] .grid-2 .task:is(:hover, :focus-visible) { transform: none; background: var(--surface-2); }

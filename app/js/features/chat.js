@@ -203,6 +203,7 @@ function chatPaintSoft() {
 // Both a session refresh and a workspace pull can see a new clock, draft or streamed text.
 // Compare only what requires a new layout. Leave the live rows and composer in place.
 const CHAT_SOFT_SIDE = [".chat-side-list", ".chat-side-foot", ".chat-side.rail"];
+const CHAT_SOFT_MAIN = [".chat-where", ".chat-ctl"];   // the heading and the pickers of each window, unless they are in use
 function chatPatchView(view, html, previous) {
   if (!$(".chat-layout", view)) return false;
   const parse = (h) => {
@@ -215,8 +216,17 @@ function chatPatchView(view, html, previous) {
   for (const input of next.querySelectorAll(".chat-input")) {
     if (chatTa(input.dataset.pane)?.value !== input.value) return false;
   }
+  const main = [];
+  for (const s of CHAT_SOFT_MAIN) {
+    const [now, was, is] = [view, old, next].map(root => $$(".chat-main " + s, root));
+    if (is.length !== now.length || is.length !== was.length) return false;
+    is.forEach((el, k) => {
+      if (el.innerHTML !== was[k].innerHTML) main.push({ el: now[k], html: el.innerHTML });
+    });
+  }
+  if (main.some(({ el }) => el.contains(document.activeElement) || el.querySelector(":popover-open, details[open]"))) return false;
   const layout = (root) => {
-    root.querySelectorAll([...CHAT_SOFT_SIDE, ".chat-log", ".chat-status", ".chat-apps", ".chat-input"].join(",")).forEach(el => el.replaceChildren());
+    root.querySelectorAll([...CHAT_SOFT_SIDE, ...CHAT_SOFT_MAIN, ".chat-log", ".chat-status", ".chat-apps", ".chat-input"].join(",")).forEach(el => el.replaceChildren());
     return root.innerHTML;
   };
   if (layout(next) !== layout(old)) return false;
@@ -227,9 +237,14 @@ function chatPatchView(view, html, previous) {
     el.innerHTML = parts[k];
     el.scrollTop = top;
   });
+  main.forEach(({ el, html }) => { el.innerHTML = html; });
   CH.panes.forEach((_, i) => chatPaintLog(i));
   chatStatusPaint();
   chatApps.paint();
+  if (main.length) {
+    if (typeof chatTools !== "undefined") chatTools.mount();
+    if (typeof chatAttention !== "undefined") chatAttention?.place();
+  }
   return true;
 }
 // After a reload, a running conversation returns only to the window that sent it.
@@ -378,7 +393,17 @@ async function chatOpen(sid, inNew = false, refreshHistory = false) {
   const P = CH.panes[CH.ap]; chatStash(P); aiAutoSwitch.reset(P); delete P.allowAllConfirmation; P.cur = sid; P.msgs = []; chatUnstash(P);
   if (sid) Object.assign(P, chatSetOf(sid));
   chatSavePanes();
-  const run = runOfSid(sid); if (run) { P.msgs = run.msgs; if (chatVisible()) { render(false); chatScroll(); } return; }
+  const run = runOfSid(sid); if (run) {
+    P.msgs = run.msgs;
+    if (chatVisible()) {
+      P.opening = true;
+      render(false);
+      chatPaintLog(CH.ap);
+      delete P.opening;
+      chatScroll();
+    }
+    return;
+  }
   const ss = sid && chatSess(sid); if (ss && ss.running) toast(tr("この会話はデスクトップアプリなどで開いたまま動いています（読むだけ。続きはそちらで）"), "warn");
   if (sid) await chatReadHistory(P, sid, true);
   else if (chatVisible()) { render(false); chatScroll(CH.ap); }
@@ -398,7 +423,7 @@ async function chatOpenNotice(sid) {
   if (route() !== "chat") return;
   await chatOpen(sid, false, true);
   if (route() !== "chat" || CH.cur !== sid) return;
-  const log = $(`.chat-log[data-pane="${CH.ap}"]`);
+  const log = chatLater.whole($(`.chat-log[data-pane="${CH.ap}"]`));
   if (!log) return;
   const items = [...log.children];
   const latest = items.slice(items.findLastIndex((el) => el.matches(".chat-msg.user")) + 1);
@@ -1189,7 +1214,7 @@ function chatToolRows(msgs, first, cur = false) {
     return `<div class="chat-tool${now}">${sub}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`;
   }).join("");
 }
-function chatItems(msgs, cwd, agent, sid) {
+function chatItems(msgs, cwd, agent, sid, before = 0) {   // before: older messages only get their place (chat-later.js)
   const out = [], put = (html, k = -1, more) => out.push({ html, k, mark: marks[k], ...more });   // rows, folded at the end (chat-progress.js)
   const marks = chatProgress.marks(msgs, !!chatRunOfMsgs(msgs), (m) => chatSteps.strip(m.text || "", m.live).replace(WL_RE, ""));
   let files = new Map(), turn = 0;
@@ -1224,7 +1249,7 @@ function chatItems(msgs, cwd, agent, sid) {
       continue;
     }
     if (msgs[k].role !== "tool") {
-      const html = chatMsgHtml(msgs[k], cwd, agent, k, owner < 0, choices, marks[k]);
+      const html = k < before && chatLater.words(msgs[k]) ? chatLater.EMPTY : chatMsgHtml(msgs[k], cwd, agent, k, owner < 0, choices, marks[k]);
       if (html) put(html, k, { note: msgs[k].role === "assistant" });   // 空の所要時間など、DOM に出ない項目は数えない
       continue;
     }
@@ -1246,9 +1271,10 @@ function chatItems(msgs, cwd, agent, sid) {
   finishPlan(tail >= 0);
   return chatProgress.fold(out, { key: sid || "", cls: "chat-tools", icon: I.target });
 }
-const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pane.cur)?.agent || pane.agent, pane.cur);
+const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pane.cur)?.agent || pane.agent, pane.cur, chatLater.held(pane));
 function chatLogHtml(pane) {
   if (typeof chpLoadVisual === "function") chpLoadVisual();
+  if (pane.opening) { pane.renderedItems = []; return chatLater.EMPTY; }   // chatPaintLog draws the rows, the last ones first
   // A new log element starts from renderedItems, so rows that did not change are not repainted.
   // This HTML may never be mounted (chatPaintSoft only compares it), so first pin what the current log really shows.
   const log = $(`.chat-log[data-pane="${CH.panes.indexOf(pane)}"]`);
@@ -1285,7 +1311,9 @@ function chatPaintLog(i) {
   }
   b._placeholder = null;
   const steps = chatSteps.capture(b);   // plan cards before this paint, to animate what changed
-  const items = chatPaneItems(pane), prev = b._items || pane.renderedItems || [];   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
+  const prev = b._items || pane.renderedItems || [];
+  if (!prev.length) chatLater.hold(pane);
+  const items = chatPaneItems(pane);   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
   const openFiles = new Set($$(".chat-files[open], .chat-progress[open]", b).map(detailKey));
   const live = !!chatRunOfMsgs(m);   // rise in only what a running reply appends, not history loads or session switches
   let entering = 0;
@@ -1295,20 +1323,22 @@ function chatPaintLog(i) {
     // ログ全体を描き直すときは、開いていた履歴を先に戻してからスクロール位置を戻す。
     const top = b.scrollTop;
     const kept = chatFolds.capture(b);
-    chatPaintWithVideo(b, items.join(""));
+    const later = prev.length ? 0 : chatLater.from(items);   // opening a conversation
+    chatPaintWithVideo(b, chatLater.html(items, later));
     $$(".chat-files, .chat-progress", b).forEach((d) => { if (openFiles.has(detailKey(d))) d.open = true; });
     chatFolds.restore(b, kept);
     chatFolds.fillOpen(b);
     b.scrollTop = top;
     if (reading) chatKeepReading(b, reading);
-    if (live && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
+    if (live && !pane.opening && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
     b._items = items;
+    chatLater.start(b, later);
     chatLiveRow.mark(b);
     chatSteps.animate(b, steps);
     return;
   }
   items.forEach((h, k) => {
-    if (h === prev[k]) return;
+    if (h === prev[k] || k < chatLater.left(b)) return;
     const tpl = document.createElement("template"); tpl.innerHTML = h; const node = tpl.content.firstElementChild;
     const old = b.children[k];
     if (!node) return;
@@ -1464,7 +1494,8 @@ function chatCodexFolder(key) {
         if (settings.models?.length) entry.retryAt = Date.now() + 5 * 60_000;
         if (settings.models?.length || settings.folder_error || settings.auth === "signed_out" ||
             settings.auth === "unavailable" || !entry.settings?.models?.length) entry.settings = settings;
-        if (chatVisible() || (route() === "settings" && setTab() === "ai")) render(false);
+        if (chatVisible()) chatPaintSoft();   // a new list of models must not draw the whole conversation again
+        else if (route() === "settings" && setTab() === "ai") render(false);
         if (route() === "bots") botPaintChatControls(botsCur());
       })
       .catch(() => {})

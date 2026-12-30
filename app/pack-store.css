@@ -409,7 +409,7 @@ button.developer-avatar { padding:0; cursor:zoom-in }
   border-block: 1px solid var(--line);
 }
 .pk-facts > div { flex: 1 0 auto; min-width: 84px; padding: 0 14px; text-align: center; }
-.pk-facts > div + div { border-inline-start: 1px solid var(--line); }
+.pk-facts > div:where(:not(:first-child)) { border-inline-start: 1px solid var(--line); }
 .pk-facts dt { color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); font-weight: 650; }
 .pk-facts dd { margin: 3px 0 0; font-size: calc(16px * var(--fs, 1)); font-weight: 750; }
 #drawer .pk-rows .pk-card.pk-row { padding-inline: 2px; }

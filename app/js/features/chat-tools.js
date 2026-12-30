@@ -94,7 +94,7 @@ const chatTools = (() => {
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
   function go(p, pos, heading = -1) {
-    const log = $(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`);
+    const log = chatLater.whole($(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`));
     const msg = log?.querySelector(`[data-ct-msg="${pos}"]`);
     if (!msg) return;
     close(p, false);
@@ -174,7 +174,7 @@ const chatTools = (() => {
   }
   function contents({ p, body }) {
     const entries = [], notes = stored("notes", p.cur) || [];
-    const log = $(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`);
+    const log = chatLater.whole($(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`));
     p.msgs.forEach((m, i) => {
       if (m.role === "user") entries.push([i, textOf(m) || tr("添付ファイル"), ""]);
       if (!reply(m)) return;
