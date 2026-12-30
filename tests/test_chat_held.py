@@ -67,6 +67,10 @@ class HeldProcess(unittest.TestCase):
         for name, value in dict(ROOT=self.root, DATA=self.root / "data", GEN=self.root / ".bridge", CHAT_JOBS={}).items():
             self.enterContext(patch.object(tasks, name, value))
         tasks.DATA.mkdir()
+        # The chat list, the usage limits and the logs are paths fixed when tasks.py loads: they would go to the real
+        # workspace, and the reply fails when it has no data folder yet (a fresh clone).
+        for name, file in dict(CHAT_SESSIONS="chat_sessions.json", CLAUDE_LIMITS="claude_limits.json", CHAT_LOGS="chat_logs").items():
+            self.enterContext(patch.object(tasks, name, tasks.DATA / file))
         (tasks.DATA / "profile.yaml").write_text("{}\n")
         for name, value in dict(_claude_bin=str(cli), refresh_outputs=None, backup=None, notify_chat_completed=None,
                                 _chat_claim_title=None, chat_history=[{}, {}]).items():
