@@ -14,9 +14,9 @@
   background: var(--pc); color: white; pointer-events: none;
 }
 .project-color-choice svg { width: 16px; height: 16px; opacity: 0; filter: drop-shadow(0 1px 1px #0008); }
-.project-color-choice input:checked + span { outline: 2px solid var(--ink-2); outline-offset: 2px; }
-.project-color-choice input:checked + span svg { opacity: 1; }
-.project-color-choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.project-color-choice input:where([type]):checked + span { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.project-color-choice input:where([type]):checked + span svg { opacity: 1; }
+.project-color-choice input:where([type]):focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
 .project-edit-error { color: var(--critical); }
 #filters .chat-pick-opt[data-proj]:not([data-proj=""])::before {
   content: ""; width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--pc);

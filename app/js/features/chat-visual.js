@@ -673,5 +673,5 @@ const chatVisual = (() => {
     return tab?.fields ?? inputs.get(node);
   }
 
-  return { sent, finished, show, mapReady, sourceMessage, remember, saved, label, openSaved };
+  return { enhance, sent, finished, show, mapReady, sourceMessage, remember, saved, label, openSaved };
 })();

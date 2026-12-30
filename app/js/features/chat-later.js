@@ -1,14 +1,14 @@
 /* Chat: open a long conversation without a pause (PC).
  * It opens at its end, so only the last rows are written and drawn at first. Then, between frames, the Markdown of the
- * older messages is made in short turns (warm), and the rows above are put in a few steps (fill), while what is on the
- * screen stays where it is. Until then each older row is an empty place, so rows and b._items (chat.js) always match.
+ * older messages is made in short turns (warm), and the rows above are put in step by step (fill), while what is on the
+ * screen stays where it is. What only the first message of all needs is done after the page has loaded (ready). Until then each older row is an empty place, so rows and b._items (chat.js) always match.
  * Code that looks for a row in the log calls whole() first. */
 "use strict";
 
 const chatLater = (() => {
   const EMPTY = `<div class="chat-later"></div>`;   // not the hidden attribute: styles look for it, and all rows would be restyled
   const FIRST = 12_000, TEXT = 6_000, SMALL = 40_000;   // characters: HTML and text for a tall window; HTML that needs no steps
-  const STEPS = 5;   // each one also costs a look at the rows that are there, so more and smaller ones take longer in all
+  const STEP_MS = 24, STEPS = 10;   // a step takes about this long, as judged by the last one, but a busy computer gets no more than about ten
   const TURN_MS = 8;
   const waiting = new WeakMap();   // log → how many rows from the top are still empty
   const left = (b) => waiting.get(b) || 0;
@@ -36,7 +36,7 @@ const chatLater = (() => {
   function start(b, count) {
     if (!count) { waiting.delete(b); return; }
     waiting.set(b, count);
-    let size = 0;
+    let size = 0, least;
     const step = () => {
       if (!b.isConnected || !left(b)) return;
       const i = +b.dataset.pane, pane = CH.panes[i];
@@ -45,8 +45,12 @@ const chatLater = (() => {
         setTimeout(step);   // a click, a key or a frame goes first
         return;
       }
-      size ||= Math.max(FIRST, b._items.slice(0, left(b)).reduce((sum, h) => sum + h.length, 0) / STEPS);
-      if (!chatPointer) fill(b, size);   // not while the scroll bar or a selection is dragged
+      size ||= least = Math.max(FIRST, b._items.slice(0, left(b)).reduce((sum, h) => sum + h.length, 0) / STEPS);
+      if (!chatPointer) {   // not while the scroll bar or a selection is dragged
+        const at = performance.now(), done = fill(b, size), took = Math.max(1, performance.now() - at);
+        // One long row says little about the next ones, so the size changes by no more than half or double.
+        size = Math.max(least, size / 2, Math.min(size * 2, done * STEP_MS / took));
+      }
       setTimeout(() => requestAnimationFrame(step));
     };
     requestAnimationFrame(() => requestAnimationFrame(step));   // the last rows are on the screen by then
@@ -67,17 +71,22 @@ const chatLater = (() => {
 
   function fill(b, size) {
     const to = left(b), items = b._items;
-    let at = to;
-    while (at && size > 0) size -= items[--at].length;
+    let at = to, done = 0;
+    while (at && (at === to || done + items[at - 1].length <= size)) done += items[--at].length;
     const below = b.scrollHeight - b.scrollTop, next = b.children[to], rows = items.slice(at, to).join("");
     for (const row of [...b.children].slice(at, to)) row.remove();
     if (next) next.insertAdjacentHTML("beforebegin", rows); else b.insertAdjacentHTML("beforeend", rows);
     waiting.set(b, at);
-    if (typeof cpvRestore === "function") [...b.children].slice(at, to).forEach((row) => cpvRestore(row));
+    for (const row of [...b.children].slice(at, to)) {
+      if (typeof cpvRestore === "function") cpvRestore(row);
+      // Otherwise it follows by itself, after the rows were measured below, and all of them are laid out twice.
+      if (typeof chatVisual !== "undefined" && row.matches(".chat-msg.ai")) chatVisual.enhance(row);
+    }
     chatFolds.fillOpen(b);
     chatLiveRow.mark(b);
     b.scrollTop = b.scrollHeight - below;
     chatLogH.set(b, b.scrollHeight);   // already in place for chat-scroll.js
+    return done;
   }
 
   function whole(b) {
@@ -94,5 +103,22 @@ const chatLater = (() => {
     b._items ??= pane.renderedItems;
     start(b, b._items.findLastIndex((h) => h.includes(EMPTY)) + 1);
   }
+  // The browser compiles the patterns of the Markdown parser when they are first used, once for Latin text and once for
+  // other text, and again when they are used often. That took longer than all the rest of opening a conversation.
+  const SAMPLE = [["Text", "word"], ["文章", "言葉"]].map(([a, b]) => [
+    `# ${a}\n\n${a} **${b}** *${b}* \`${b}\` [${b}](https://example.com) ~~${b}~~\n${b}`, `- ${a}\n  - ${b}\n- [x] ${b}\n\n1. ${a}\n2. ${b}`,
+    `> ${a}\n> ${b}\n\n---\n\n${a}\n===`, `| ${a} | ${b} |\n|---|---|\n| ${a} | ${b} |`, `\`\`\`js\n${a}\n\`\`\`\n\n<b>${a}</b>`]).flat();
+  function ready() {
+    const todo = [...SAMPLE, ...SAMPLE];
+    const next = () => {
+      const text = todo.shift();
+      if (text) { chatReplyHtml(text, "", true); setTimeout(next, 30); return; }
+      const pen = document.createElement("canvas").getContext("2d");   // finding the font for the names in a diagram (diagram.js)
+      pen.font = "700 17px sans-serif";
+      pen.measureText("Text 文章");
+    };
+    setTimeout(next, 1500);
+  }
+  if (document.readyState === "complete") ready(); else addEventListener("load", ready, { once: true });
   return { EMPTY, held, words, hold, from, html, left, start, whole, resume };
 })();

@@ -749,7 +749,7 @@ dialog.ask .task-terms .ds-stepper:focus-within { box-shadow: inset 0 0 0 2px va
 .task-due > button.empty-date { color: var(--ink-2); font-weight: 400; }
 .task-due > button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .task-due > button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--accent); }
-.task-due > input:focus + button { opacity: 0; pointer-events: none; }
+.task-due > input:where([type]):focus + button { opacity: 0; pointer-events: none; }
 dialog.ask .err { margin: 0; color: var(--critical); font-size: calc(13px * var(--fs, 1)); }
 .ask-actions .btn svg { width: 14px; height: 14px; }
 .btn.danger { color: var(--critical); }
@@ -2207,7 +2207,7 @@ button.chat-attach { cursor: pointer; } button.chat-attach:hover { box-shadow: i
 .start-agent .copy-btn, .start-agent [data-copy] { flex: none; }
 .start-plans { list-style: none; margin: 0 0 10px; padding: 0; }
 .start-plans li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
-.start-plans li + li { border-top: 1px solid var(--line); }
+.start-plans li:where(:not(:first-child)) { border-top: 1px solid var(--line); }
 .start-plan-n { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; font-weight: 600; }
 .start-plan-n small { font-weight: 400; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
 .start-plan-p { flex: none; font-size: calc(16px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
@@ -2231,7 +2231,7 @@ button.chat-attach { cursor: pointer; } button.chat-attach:hover { box-shadow: i
 @media (max-width: 760px) {
   .start-cols { grid-template-columns: 1fr; }
   .start-form .setup-dl { grid-template-columns: 1fr; gap: 4px; }
-  .start-form .setup-dl dd + dt { margin-top: 8px; }
+  .start-form .setup-dl dt:where(:not(:first-child)) { margin-top: 8px; }
   .start-form .setup-dl input[name=name] { width: 100%; }
   .start-meet input[name=title] { flex-basis: 100%; min-width: 0; }
   .start-add { flex-wrap: wrap; }
@@ -3039,7 +3039,7 @@ button.chat-doc-crumb:hover { background: var(--surface-2); color: var(--accent)
 .notify-history-filters { flex-wrap:wrap; margin-top:8px; }
 .notify-history-filters button { min-height:32px; }
 .notify-history-list { list-style:none; margin:8px 0 0; padding:0; max-height:min(45dvh, 360px); overflow:auto; }
-.notify-history-list li + li { margin-top:4px; }
+.notify-history-list li:where(:not(:first-child)) { margin-top:4px; }
 .notify-history-group h4 { margin:12px 0 4px; color:var(--ink-2); font-size:calc(12px * var(--fs, 1)); font-weight:600; }
 .notify-history-group:first-child h4 { margin-top:0; }
 .notify-item { display:grid; grid-template-columns:28px minmax(0, 1fr); column-gap:10px; row-gap:3px; width:100%; padding:8px 10px; text-align:start; overflow-wrap:anywhere; border-radius:10px; }

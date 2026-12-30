@@ -52,6 +52,18 @@ def heavy(selector):
     return not re.search(r"[.#\[]", last)
 
 
+def unnamed(selector):
+    """Whether neither side of the last + or ~ has a class, an id or an attribute (a <br> is rare enough)."""
+    parts, depth = [""], 0
+    for c in re.sub(r"\s*([>+~])\s*", r"\1", selector.strip()):
+        depth += (c in "([") - (c in ")]")
+        if c in " >+~" and not depth:
+            parts += [c, ""]
+        else:
+            parts[-1] += c
+    return len(parts) > 2 and parts[-2] in "+~" and parts[-3] != "br" and not re.search(r"[.#\[]", parts[-3] + parts[-1])
+
+
 class HasTest(unittest.TestCase):
     def test_tells_heavy_from_light(self):
         for s in ("body:has(.x) > *", ".a:has(.b) > b", ".a:has(> .b) > .c > :not(h3)", ".a:has(.b) .c span:nth-child(1)"):
@@ -63,11 +75,16 @@ class HasTest(unittest.TestCase):
         found = [f"{p.relative_to(ROOT)}:{line} {s.strip()}" for p in FILES for line, sel in RULES[p] for s in split(sel) if heavy(s)]
         self.assertEqual(found, [], "End with a class, or hand the value down as a variable")
 
+    def test_tells_unnamed_neighbours(self):
+        for s in ("* + *", ".a > div + div", ".a li+li::before", ".a input:checked + span", ".a input:focus ~ b", ".a :is(th, td) + :is(th, td)", ".a h1:first-child + h2"):
+            self.assertTrue(unnamed(s), s)
+        for s in (".a + .b", ".a + span", "input + .b", ".a input:where([type]):checked + span", ".a br + em", ".a > li:where(:not(:first-child))"):
+            self.assertFalse(unnamed(s), s)
+
     def test_neighbours_have_a_name(self):
-        """`* + *` and `div + div` are looked at whenever anything is added next to anything, on every screen."""
-        found = [f"{p.relative_to(ROOT)}:{line} {s.strip()}" for p in FILES for line, sel in rules(p.read_text(encoding="utf-8")) for s in split(sel)
-                 if re.search(r"(?:^|[\s>+~(])(?:\*|div)\s*[+~]\s*(?:\*|div)(?![\w.#\[:-])", s.strip())]
-        self.assertEqual(found, [], "Use > :where(:not(:first-child))")
+        """With `li + li` or `input:checked + span` anywhere, one new row in the chat restyles half of the conversation."""
+        found = [f"{p.relative_to(ROOT)}:{line} {s.strip()}" for p in FILES for line, sel in rules(p.read_text(encoding="utf-8")) for s in split(sel) if unnamed(s)]
+        self.assertEqual(found, [], "Use li:where(:not(:first-child)), or input:where([type]):checked + span")
 
     def test_rows_of_the_chat_do_not_look_ahead(self):
         found = [f"{p.name}:{line} {s.strip()}" for p in FILES for line, sel in RULES[p] for s in split(sel)

@@ -69,7 +69,7 @@
 .start-hours-pair legend { min-height: 26px; }
 .start-phone small { word-break: auto-phrase; }
 .acct-carry > p { margin: 0; }
-.acct-carry > p + p { margin-top: 6px; }
+.acct-carry > p + .sub { margin-top: 6px; }
 .start-plan-kept { margin: 0; display: grid; }
 .start-plan-kept > div { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 11px 0; border-top: 1px solid var(--line); }
 .start-plan-kept > div:first-child { border-top: 0; }

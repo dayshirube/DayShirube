@@ -469,7 +469,7 @@ button.developer-avatar { padding:0; cursor:zoom-in }
 .pk-doc-band.is-plain .pk-doc-hero > .pk-icon { display: none; }   /* 右の大きい絵と重ねない */
 .pk-doc-art { position: absolute !important; top: 26px; inset-inline-end: 54px; width: 180px; height: 180px; display: grid; place-items: center; pointer-events: none; }
 .pk-doc-art i { position: absolute; inset: 0; border-radius: 50%; border: 1px solid #ffffff38; }
-.pk-doc-art i + i { inset: -34px; border-color: #ffffff20; }
+.pk-doc-art i:where(:not(:first-of-type)) { inset: -34px; border-color: #ffffff20; }
 .pk-doc-art .pk-icon {
   width: 116px; height: 116px; border-radius: 22px; transform: rotate(-8deg);
   background: linear-gradient(150deg, #ffffff55, #ffffff14); box-shadow: inset 0 0 0 1px #ffffff80, 0 26px 50px -18px #0a1030b0;
