@@ -1,4 +1,4 @@
-/* Keep the primary view and each embedded screen mounted when changing their visual order. */
+/* Keep the primary view and each embedded screen mounted when changing their visual order; unload a closed one. */
 "use strict";
 
 const COLUMN_FRAME = document.documentElement.hasAttribute("data-column-frame");
@@ -272,9 +272,10 @@ function syncColumnSelectors() {
           const screen = columnScreens().find((item) => item.group === group);
           if (!screen) return;
           const name = columnScreenTarget(screen);
-          if (frame) {
-            rememberColumnRoute(Number(frame.dataset.columnIndex), name);
-            columnNavigate(frame, name);
+          const shown = $(":scope > iframe", column);   // looked up again: columnRelease replaces the element
+          if (shown) {
+            rememberColumnRoute(Number(shown.dataset.columnIndex), name);
+            columnNavigate(shown, name);
           } else location.hash = "#/" + name;
         },
       });
@@ -330,6 +331,23 @@ function columnAdd(index) {
   columnNavigate($("iframe", column), target);
 }
 
+// Asked by the window around the columns: would unloading this screen lose or interrupt something?
+function columnFrameBusy() {
+  if (!dispatchEvent(new Event("beforeunload", { cancelable: true }))) return true;   // an unsaved note, a recording …
+  if (chatRuns().length || CH.panes.some((pane) => pane.imgs.length || pane.files.length) || packFrameHeld(document)) return true;
+  return $$("textarea, input:not([type]), input[type=text]").some((field) => field.value !== field.defaultValue);
+}
+
+// A hidden screen would keep its page, data and timers in memory until the app is reloaded
+function columnRelease(frame) {
+  if (!frame.hasAttribute("src")) return;
+  try { if (frame.contentWindow.columnFrameBusy?.()) return; }
+  catch (error) { console.error(error); return; }
+  const empty = frame.cloneNode();
+  empty.removeAttribute("src");
+  frame.replaceWith(empty);
+}
+
 async function setScreenColumns(count, { restore = false } = {}) {
   if (COLUMN_FRAME || !SERVED) return;
   const open = count > 1;
@@ -344,7 +362,12 @@ async function setScreenColumns(count, { restore = false } = {}) {
   else delete document.documentElement.dataset.screenColumns;
   $(".screen-column-main .screen-column-head", COLUMN_GRID).hidden = !open;
   for (let index = $$(".screen-column", COLUMN_GRID).length; index < count; index++) columnAdd(index);
-  $$(".screen-column", COLUMN_GRID).slice(1).forEach((column, index) => { column.hidden = index + 1 >= count; });
+  $$(".screen-column", COLUMN_GRID).slice(1).forEach((column, index) => {
+    column.hidden = index + 1 >= count;
+    const frame = $(":scope > iframe", column);
+    if (column.hidden) columnRelease(frame);
+    else if (!frame.hasAttribute("src")) columnNavigate(frame, frame.dataset.route);
+  });
   $$("[data-column-divider]", COLUMN_GRID).forEach((handle) => { handle.hidden = Number(handle.dataset.columnDivider) + 2 > count; });
   applyColumnOrder();
   $$("[data-screen-count]", COLUMN_BAR).forEach((button) => {
