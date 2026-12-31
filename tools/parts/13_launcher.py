@@ -4,7 +4,7 @@
 # 新しい機能は、合うファイルに足すか、番号を付けた新しいファイルを足す（docs/code-structure.md）。
 from __future__ import annotations
 
-from windows_host import CHROME, EXPLORER, POWERSHELL, windows_path
+from windows_host import POWERSHELL, windows_path
 
 # ---------- ランチャー（画面のボタンで Web サイト・アプリを開く） ----------
 LAUNCH_KINDS = {"url", "app", "open", "exe"}
@@ -154,26 +154,10 @@ def launch(item_id: str) -> str:
     import launcher_home
     if launcher_home.IS_MAC:   # Mac は open で開く（アプリは .app を名前で探す）
         argv = launcher_home.mac_argv(kind, target, item, str(item.get("profile") or ""))
-    elif kind == "url":
-        if not re.match(r"^https?://", target):
-            raise ValueError("url は http(s) のみ")
-        chrome = (doc.get("settings") or {}).get("chrome_path") or CHROME
-        if not Path(chrome).exists():
-            raise ValueError(f"Chrome が見つかりません: {chrome}")
-        argv = [chrome] + ([f"--profile-directory={item['profile']}"] if item.get("profile") else []) + [target]
-    elif kind == "app":
-        import launcher_apps
-        if not launcher_apps.APPID_RE.match(target):
-            raise ValueError("AppID が不正")
-        argv = [EXPLORER, "shell:AppsFolder\\" + target]
-    elif kind == "open":
-        if not Path(target).exists():
-            raise ValueError(f"パスが存在しません: {target}")
-        argv = [EXPLORER, windows_path(target)]
-    else:  # exe
-        if not Path(target).exists():
-            raise ValueError(f"exe が存在しません: {target}")
-        argv = [target] + [str(a) for a in item.get("args") or []]
+    else:
+        import open_target
+        argv = open_target.argv(kind, target, profile=str(item.get("profile") or ""), args=item.get("args"),
+                                chrome=str((doc.get("settings") or {}).get("chrome_path") or ""))
     subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return item.get("title") or item_id
 
@@ -260,7 +244,14 @@ def refresh_versions() -> dict:
     old = load_versions().get("items", {})
     items = [i for i in launcher_items() if not i.get("private")]
     import launcher_home
-    got = launcher_home.mac_versions(items) if launcher_home.IS_MAC else fetch_versions(items)
+    import wsl_env
+    if launcher_home.IS_MAC:
+        got = launcher_home.mac_versions(items)
+    elif wsl_env.native_linux():
+        import linux_apps
+        got = linux_apps.launcher_versions(items)
+    else:
+        got = fetch_versions(items)
     res = {}
     for iid, r in got.items():
         o = old.get(iid, {})

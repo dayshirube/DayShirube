@@ -16,6 +16,7 @@ WSL と Mac では、ワークスペースで次のコマンドを実行する�
 bash tools/autostart.sh install     # 自動起動に登録して今すぐ起動
 bash tools/autostart.sh status      # 状態の確認
 bash tools/autostart.sh uninstall   # 自動起動をやめる
+bash tools/autostart.sh disable     # 次のログインからの起動だけをやめる（Linux・WSL。動いているサーバーは止めない）
 ```
 
 画面の「はじめに」の完了画面 →「あとから設定」→「ログイン時に自動で起動する」でも同じ登録ができます（Mac・WSL）。
@@ -60,6 +61,16 @@ python3 tools/setup.py ~/projects/personal --link --remove-desktop-shortcut   # 
 - 別のワークスペースの Bridge が同じポートで動いていれば知らせます。
 - 中身は `%LOCALAPPDATA%\Bridge\OpenBridge.vbs`（UTF-16 で書くので、日本語・空白を含むパスでも動く）→ `tools/start.sh` です。
 - 以前の `tools/open-bridge.vbs`（デスクトップに手でコピーするもの）も使えますが、新しく置くときはこちらにします。
+
+### Linux のアプリの一覧から開く
+
+WSL 以外の Linux では、同じ `--desktop-shortcut` でアプリの一覧（メニュー）に DayShirube を加えます。開くと、止まっていればサーバーを裏で起動し、既定のブラウザで開きます。`--remove-desktop-shortcut` で消せます。
+
+```bash
+python3 tools/setup.py ~/DayShirube --link --desktop-shortcut
+```
+
+ログイン時の自動起動は `bash tools/autostart.sh install` です。systemd のユーザーサービスを使います。
 
 ### 開く
 

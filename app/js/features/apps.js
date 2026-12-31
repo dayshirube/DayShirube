@@ -24,7 +24,7 @@ const appsNew = () => (APPS.data?.items || []).filter((x) => x.new_at);
 function viewApps() {
   if (SERVED) loadApps();
   const d = APPS.data;
-  const mac = d?.platform === "macos";
+  const mac = d?.platform === "macos", linux = d?.platform === "linux";
   const head = pcPageHead("apps", DSUI.refresh(tr("アプリの一覧を読み直す（数秒）"), { data: { appsRefresh: "" }, busy: APPS.loading || APPS.busy, disabled: !SERVED }));
   if (!SERVED) return head + `<div class="readonly-note reveal">${I.alert}<span><code>python3 tools/tasks.py serve</code> ${tr("経由（http://localhost:8765）で使えます。")}</span></div>`;
   if (!d) return head + loadingShape("rows");
@@ -41,11 +41,11 @@ function viewApps() {
   const row = (x) => `<div class="app-row ${x.prev && x.ack !== x.version ? "upd" : ""}">
       <div class="app-n"><b title="${esc(x.name)}">${esc(x.name)}</b><small>${esc(x.publisher || "")}</small></div>
       <div class="app-v">${x.prev && x.ack !== x.version ? `<s>${esc(x.prev)}</s> → ` : ""}<code>${esc(x.version || "—")}</code></div>
-      <div class="app-d" title="${mac ? tr("アプリの情報ファイルの更新日") : x.source === "store" ? tr("フォルダの更新日") : tr("インストール・更新の日（アプリが書いたもの）")}">${x.date ? esc(x.date.replace(/-/g, "/")) : "—"}</div>
-      <span class="badge">${mac ? "macOS" : x.source === "store" ? tr("ストア") : tr("デスクトップ")}</span>
+      <div class="app-d" title="${mac || linux ? tr("アプリの情報ファイルの更新日") : x.source === "store" ? tr("フォルダの更新日") : tr("インストール・更新の日（アプリが書いたもの）")}">${x.date ? esc(x.date.replace(/-/g, "/")) : "—"}</div>
+      <span class="badge">${mac ? "macOS" : linux ? "Linux" : x.source === "store" ? tr("ストア") : tr("デスクトップ")}</span>
       <div class="app-a">${x.prev && x.ack !== x.version ? `<button class="btn sm" data-apps-ack="${esc(x.key)}" title="${tr("{0}に見つけた更新。作業を終えたら確認済みに", { 0: esc(agoText(x.changed_at)) })}">${tr("確認済み")}</button>` : x.new_at ? `<small class="sub">${tr("{0}に入った", { 0: esc(agoText(x.new_at)) })}</small>` : ""}</div></div>`;
   const stats = [
-    { l: tr("アプリ"), v: d.items.length, sub: mac ? tr("アプリケーションフォルダ") : tr("デスクトップ {0}・ストア {1}", { 0: d.items.filter((x) => x.source === "win").length, 1: d.items.filter((x) => x.source === "store").length }) },
+    { l: tr("アプリ"), v: d.items.length, sub: mac ? tr("アプリケーションフォルダ") : linux ? tr("アプリの一覧に出るもの") : tr("デスクトップ {0}・ストア {1}", { 0: d.items.filter((x) => x.source === "win").length, 1: d.items.filter((x) => x.source === "store").length }) },
     { l: tr("更新あり"), v: ch.length, sub: tr("前回から版が変わった（未確認）") },
     { l: tr("新しく入った"), v: nw.length, sub: tr("初回の取得の後に見つけたもの") },
     { l: tr("消えた"), v: rm.length, sub: tr("60日分") },
@@ -56,7 +56,7 @@ function viewApps() {
       ${APPS.mode === "updated" && ch.length > 1 ? `<button class="btn sm" data-apps-ack="">${tr("全部を確認済みに")}</button>` : ""}</div>
     <section class="panel reveal apps-list" style="--i:4">${list.length ? list.map(row).join("") : `<div class="ds-empty-line">${APPS.mode === "updated" ? tr("前回から更新されたアプリはありません") : APPS.mode === "new" ? tr("新しく入ったアプリはありません") : tr("該当なし")}</div>`}
       ${APPS.mode === "new" && rm.length ? `<h4 class="apps-h">${tr("消えたアプリ")}</h4>${rm.map((r) => `<div class="app-row gone"><div class="app-n"><b>${esc(r.name)}</b></div><div class="app-v"><code>${esc(r.version || "—")}</code></div><div class="app-d">${esc(agoText(r.removed_at))}</div><span class="badge">${tr("消えた")}</span><div></div></div>`).join("")}` : ""}</section>
-    <p class="ask-hint">${mac ? tr("本体・ユーザー・システムのアプリケーションフォルダを読みます。「古い順」はアプリの情報ファイルの更新日順です。") : tr("版はアプリがレジストリ・パッケージに書いたものです。「古い順」はインストール・更新の日の古い順（日付の無いアプリは最後）。ランチャーのタイルの版表示（ランチャーの画面）とは別に、PC 全体を見ます。")}</p>`;
+    <p class="ask-hint">${mac ? tr("本体・ユーザー・システムのアプリケーションフォルダを読みます。「古い順」はアプリの情報ファイルの更新日順です。") : linux ? tr("アプリの一覧（メニュー）に出るものを読みます。版は deb パッケージのアプリだけ出ます。") : tr("版はアプリがレジストリ・パッケージに書いたものです。「古い順」はインストール・更新の日の古い順（日付の無いアプリは最後）。ランチャーのタイルの版表示（ランチャーの画面）とは別に、PC 全体を見ます。")}</p>`;
 }
 document.addEventListener("click", (e) => {
   const el = e.target; if (!(el instanceof Element)) return;

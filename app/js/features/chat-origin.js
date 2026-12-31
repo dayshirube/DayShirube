@@ -7,7 +7,7 @@ function chatOrigin(x) {
 // 会話の操作を共通メニューにまとめる。
 function chatSessMenu(ss) {
   const items = [];
-  const windows = !!D.bridge?.native_windows;
+  const windows = !!D.bridge?.native_windows, linux = !!D.bridge?.native_linux;
   if (SERVED && ss && (!ss.agent || ss.agent === "claude")) {
     const sid = ss.active_session || ss.id;
     if (ss.edited) items.push({
@@ -21,10 +21,10 @@ function chatSessMenu(ss) {
       attrs: `data-copy="${esc(resume)}" data-copy-msg="${esc(tr("再開コマンドをコピーしました"))}"`,
     });
   }
-  if (ss && chatAppOk() && (windows || /^Mac/i.test(navigator.platform))
+  if (ss && chatAppOk() && (windows || linux || /^Mac/i.test(navigator.platform))
       && (ss.agent === "codex" || CH.agents?.some(a => a.id === ss.agent && a.account_provider === "codex"))) {
     items.push({
-      name: windows ? tr("PowerShell で続けるコマンドをコピー") : tr("Mac のターミナルで続けるコマンドをコピー"),
+      name: windows ? tr("PowerShell で続けるコマンドをコピー") : linux ? tr("ターミナルで続けるコマンドをコピー") : tr("Mac のターミナルで続けるコマンドをコピー"),
       attrs: `data-codex-resume="${esc(ss.id)}" ${chatLocked() ? "disabled" : ""}`,
     });
   }

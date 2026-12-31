@@ -7,9 +7,12 @@ from __future__ import annotations
 import base64
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import linux_session
 
 OPEN_EXT = {".pptx", ".pptm", ".ppt", ".key", ".docx", ".docm", ".doc", ".pages",
             ".xlsx", ".xlsm", ".xls", ".numbers", ".odp", ".odt", ".ods", ".vsdx"}
@@ -44,6 +47,7 @@ def open_with_app(path: Path) -> str:
     elif Path(EXPLORER).exists():
         _start([EXPLORER, _windows_path(path)])
     else:
+        linux_session.ensure()
         _start(["xdg-open", str(path)])
     return path.name
 
@@ -55,6 +59,7 @@ def reveal(path: Path) -> str:
     elif os.name == "nt" or Path(EXPLORER).exists():
         _start(["explorer.exe" if os.name == "nt" else EXPLORER, "/select,", _windows_path(path)])
     else:
+        linux_session.ensure()
         _start(["xdg-open", str(path.parent)])
     return path.name
 
@@ -66,6 +71,20 @@ def powershell_copy(path: str) -> list[str]:
     return ["-NoProfile", "-NonInteractive", "-EncodedCommand", base64.b64encode(script.encode("utf-16-le")).decode()]
 
 
+def _linux_copy(path: Path) -> str:
+    """File managers and browsers paste a text/uri-list. The tool stays in the background to hand it over, so its output is not read."""
+    linux_session.ensure()
+    wayland = os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-copy")
+    argv = [wayland, "--type", "text/uri-list"] if wayland else [shutil.which("xclip"), "-selection", "clipboard", "-t", "text/uri-list"]
+    if not argv[0]:
+        raise OSError("ファイルのコピーには wl-clipboard（Wayland）か xclip が必要です。入れるまではフォルダで表示してください")
+    try:
+        subprocess.run(argv, input=path.resolve().as_uri().encode() + b"\r\n", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15, check=True)
+    except (OSError, subprocess.SubprocessError) as ex:
+        raise OSError("クリップボードに入れられませんでした") from ex
+    return path.name
+
+
 def copy_file(path: Path, board: str = "") -> str:
     """Copy the file itself, ready to paste into a post, a mail or a folder. `board` names another pasteboard (tests). Returns the file name."""
     if sys.platform == "darwin":
@@ -73,7 +92,7 @@ def copy_file(path: Path, board: str = "") -> str:
     elif os.name == "nt" or Path(POWERSHELL).exists():
         argv = ["powershell.exe" if os.name == "nt" else POWERSHELL, *powershell_copy(_windows_path(path))]
     else:
-        raise OSError("この OS ではファイルのコピーを使えません。フォルダで表示してください")
+        return _linux_copy(path)
     try:
         subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=15, check=True)
     except (OSError, subprocess.SubprocessError) as ex:

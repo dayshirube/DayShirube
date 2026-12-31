@@ -8,6 +8,7 @@
   - ログイン項目（システム設定の「ログイン時に開く」）: System Events に聞くので、初回に「Bridge（ターミナルなど）が System Events を
     操作する」許可を求められる。そのため画面のボタンを押したときだけ読む（login_items=True）。
 - Windows: スタートアップのアプリ（Win32_StartupCommand。レジストリの Run とスタートアップのフォルダ）。管理者の権限は要らない。
+- Desktop Linux: the autostart entries and the enabled user services (pc_health_linux.py).
 - 何も変えない・何も保存しない。止めたいときは設定画面へ（open_settings）。
 """
 from __future__ import annotations
@@ -19,6 +20,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+import wsl_env
 
 AGENT_DIRS = ((Path.home() / "Library/LaunchAgents", "自分"), (Path("/Library/LaunchAgents"), "全員"))
 
@@ -125,13 +128,16 @@ def startup(login_items: bool = False) -> dict:
             items += _mac_agents()
         except Exception as ex:
             errors.append(f"常駐プログラム: {ex}")
+    elif wsl_env.native_linux():
+        import pc_health_linux
+        items += pc_health_linux.startup()
     else:
         try:
             items += _win()
         except Exception as ex:
             errors.append(f"スタートアップ: {ex}")
     return {"at": dt.datetime.now().isoformat(timespec="seconds"), "items": items, "errors": errors,
-            "login_items": login_items, "platform": "macos" if sys.platform == "darwin" else "windows"}
+            "login_items": login_items, "platform": "macos" if sys.platform == "darwin" else "linux" if wsl_env.native_linux() else "windows"}
 
 
 def open_settings() -> None:

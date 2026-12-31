@@ -41,14 +41,21 @@ class OpenFileTest(unittest.TestCase):
             script = base64.b64decode(open_file.powershell_copy(f"C:\\a{quote}; calc; b.mp4")[-1]).decode("utf-16-le")
             self.assertTrue(script.endswith(f"-LiteralPath 'C:\\a{quote}{quote}; calc; b.mp4'"), script)
 
-    def test_linux_opens_the_folder_and_says_copy_is_missing(self):
+    def test_linux_opens_the_folder_and_copies_with_a_clipboard_tool(self):
         with mock.patch.object(open_file.sys, "platform", "linux"), mock.patch.object(open_file, "EXPLORER", "/none"), \
                 mock.patch.object(open_file, "POWERSHELL", "/none"), mock.patch.object(open_file.os, "name", "posix"), \
+                mock.patch.object(open_file.linux_session, "ensure"), \
                 mock.patch.object(open_file.subprocess, "Popen") as run:
             open_file.reveal(self.file)
             self.assertEqual(run.call_args.args[0], ["xdg-open", str(self.file.parent)])
-            with self.assertRaises(OSError):
+            with mock.patch.object(open_file.shutil, "which", return_value=None), self.assertRaisesRegex(OSError, "xclip"):
                 open_file.copy_file(self.file)
+            with mock.patch.object(open_file.shutil, "which", side_effect=lambda name: "/bin/" + name), \
+                    mock.patch.dict(open_file.os.environ, {"WAYLAND_DISPLAY": "wayland-0"}), \
+                    mock.patch.object(open_file.subprocess, "run") as copy:
+                self.assertEqual(open_file.copy_file(self.file), self.file.name)
+        self.assertEqual(copy.call_args.args[0], ["/bin/wl-copy", "--type", "text/uri-list"])
+        self.assertEqual(copy.call_args.kwargs["input"], self.file.resolve().as_uri().encode() + b"\r\n")
 
 
 if __name__ == "__main__":

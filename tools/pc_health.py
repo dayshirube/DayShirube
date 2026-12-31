@@ -2,7 +2,7 @@
 
   python3 tools/pc_health.py          今の状態を出す
 
-- macOS の読み取りと設定画面への移動は pc_health_mac.py。
+- macOS の読み取りと設定画面への移動は pc_health_mac.py。Desktop Linux (not WSL) is read by pc_health_linux.py.
 - 読む: Windows の PowerShell（Get-Counter・CIM・powrprof。数秒。C ドライブの空き・起動してからの日数も）と powercfg、WSL の /proc/meminfo と %USERPROFILE%\\.wslconfig。
 - 「AI・Bridge が使っている分」は pc_ai.py、「見張る」は pc_watch.py、「ログイン時に起動するもの」は pc_startup.py、Mac の「アプリ別」と終了は pc_running_mac.py。
 - 見立てのうち、ディスクの空きと起動してからの日数は Mac・Windows 共通（common_advice）。
@@ -292,11 +292,11 @@ def set_wslconfig(values: dict) -> dict:
 # ---------------- まとめ ----------------
 
 def common_advice(w: dict, os_name: str) -> list[dict]:
-    """Mac・Windows 共通の見立て: ディスクの空きと、起動してからの日数（os_name: "mac" / "win"）"""
+    """Mac・Windows 共通の見立て: ディスクの空きと、起動してからの日数（os_name: "mac" / "win" / "linux"）"""
     out = []
     total, free = w.get("disk_total"), w.get("disk_free")
     if total and free is not None:
-        drive = "ディスク" if os_name == "mac" else "C ドライブ"
+        drive = "C ドライブ" if os_name == "win" else "ディスク"
         if free < 10 or free / total < 0.1:
             out.append({"level": "warn", "text": f"{drive}の空きが少ない（{free:.0f}GB・{free / total * 100:.0f}%）。空きが少ないとスワップや更新ができず遅くなる。大きいファイル・ダウンロード・ゴミ箱を片づける"})
         elif free / total < 0.2:
@@ -352,6 +352,9 @@ def status() -> dict:
     if sys.platform == "darwin":
         import pc_health_mac
         return pc_health_mac.status()
+    if wsl_env.native_linux():
+        import pc_health_linux
+        return pc_health_linux.status()
 
     errors = []
     before = _cpu_ticks()
@@ -446,6 +449,8 @@ def action(req: dict) -> dict:
             raise ValueError("macOS で使える操作は、取り直し・アプリの終了・低電力モード・電源設定・アクティビティモニタです")
         return {"ok": True}
 
+    if wsl_env.native_linux() and a != "refresh":
+        raise ValueError("This action is not available on Linux")
     if a == "task_manager":
         if not TASKMGR.is_file():
             raise ValueError("Windows のタスク マネージャーが見つかりません")

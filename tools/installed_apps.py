@@ -23,6 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import wsl_env
 from windows_host import POWERSHELL
 
 PS_LIST = r"""
@@ -171,7 +172,13 @@ def refresh(f: Path) -> dict:
     old = load(f)
     prev = {x["key"]: x for x in old.get("items", [])}
     first = not old.get("fetched_at")
-    found = _mac_apps() if sys.platform == "darwin" else fetch(store_names())
+    if sys.platform == "darwin":
+        found = _mac_apps()
+    elif wsl_env.native_linux():
+        import linux_apps
+        found = linux_apps.inventory()
+    else:
+        found = fetch(store_names())
     items = []
     for x in found:
         o = prev.pop(x["key"], None) or {}
@@ -193,6 +200,8 @@ def refresh(f: Path) -> dict:
            "removed": removed + [r for r in keep if r["key"] not in {x["key"] for x in items}][:200]}
     if sys.platform == "darwin":
         doc["platform"] = "macos"
+    elif wsl_env.native_linux():
+        doc["platform"] = "linux"
     _save(f, doc)
     return doc
 

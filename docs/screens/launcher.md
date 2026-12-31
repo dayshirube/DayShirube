@@ -2,7 +2,7 @@
 
 ### ランチャー
 
-- Teams・Outlook・Jira・Confluence・OneNote・VS Code などを、ボタンで起動します（Web は Chrome、アプリは Windows 側。Mac では `open` で、アプリは名前の合う `.app` を開く。`tools/launcher_home.py`）。
+- Teams・Outlook・Jira・Confluence・OneNote・VS Code などを、ボタンで起動します（Web は Chrome、無ければ既定のブラウザ。Mac では `open` で、アプリは名前の合う `.app` を開く。`tools/launcher_home.py`。Windows・WSL・Linux の開き方は `tools/open_target.py`。Linux のアプリはメニューに出る `.desktop` から探す。`tools/linux_apps.py`）。
 - 表示は「ホーム」（既定）・「種類別」・「プロジェクト別」。ホームには以下の段があります（`app/js/features/launcher-home.js`）。
   - **アクション**: 入力と固定・最近使った手順を照合します。下の「アクションの実行」を参照してください。
   - **いま**: 会議の30分前〜終わりまでは会議のアプリ（名前に Teams・Zoom・Meet・Webex を含む項目）、いまの枠か進行中のタスクがあればその大枠の項目と `links`（最大4件。「まとめて開く」付き）、12時間以内に使った項目を並べます。
@@ -73,6 +73,7 @@ PC の状態と、ファンの静かさを見ます（`tools/pc_health.py`・`/a
 - **［稼働中］の実行中のアプリ**（macOS）: 動いているアプリごとに、ヘルパーなどのプロセスを足したメモリを出し、「終了」で閉じられます（Dock の「終了」と同じで強制終了ではない。保存していない内容があればアプリが確認を出す。許可は要らない）。Finder など macOS の仕組みの一部と、DayShirube を動かしているアプリ（ターミナルなど）は終了できません。概要のメモリ・CPU の注意には、終了できるアプリの上位（最大3つ）の「終了」ボタンも添えます（`tools/pc_running_mac.py`）。
 - **起動項目**: ［設定］を初めて開くと、ログインのたびに動き出すものを読みます（`tools/pc_startup.py`）。macOS は常駐プログラムと実行状態を表示し、［ログイン項目も読む］を押すとシステム設定の「ログイン時に開く」アプリも読みます。この追加操作では初回に macOS の許可が必要です。Windows はスタートアップのアプリを表示します。
 - **macOS** の電源には、低電力モードがオンか、バッテリーの最大容量（新品のときとの比）と充放電の回数も出します。
+- **Linux**（WSL 以外。`tools/pc_health_linux.py`）では、CPU・メモリ・ディスク・電源・上位プロセスと、失敗しているサービス・更新待ち・待ち受け中のポートを読みます。起動項目は自動起動の `.desktop` と有効なユーザーサービスです。負荷の推移は `/proc` から CPU・メモリ・スワップを30秒ごとに測り（`tools/pc_monitor_linux.py`）、CPU が85%以上、またはメモリが90%以上の状態が3回続くと記録して通知します。電源設定の変更はありません。
 - **Windows/WSL** では CPU の速度と WSL（vmmemWSL）も表示し、［設定］から次の設定を変更できます。
 
 | 設定 | 内容 |
@@ -82,4 +83,4 @@ PC の状態と、ファンの静かさを見ます（`tools/pc_health.py`・`/a
 | 電源プラン | 2つ以上あるときだけ |
 | WSL のメモリの上限 | `%USERPROFILE%\.wslconfig` の memory・processors・swap・autoMemoryReclaim。反映は `wsl --shutdown` を自分で |
 
-［アプリ］では右上の取り直す（↻）でアプリとバージョンを読み、前回からの更新・追加・削除を表示します。macOS では `/Applications`、`~/Applications`、`/System/Applications` にあるアプリを読みます。［稼働中］は実行中のアプリ・AI・DayShirube の使用量を確認する画面です。
+［アプリ］では右上の取り直す（↻）でアプリとバージョンを読み、前回からの更新・追加・削除を表示します。macOS では `/Applications`、`~/Applications`、`/System/Applications` にあるアプリを読みます。［稼働中］は実行中のアプリ・AI・DayShirube の使用量を確認する画面です。 Linux ではアプリの一覧（メニュー）に出るものを読み、版は deb・rpm・Flatpak・Snap のアプリで表示します。

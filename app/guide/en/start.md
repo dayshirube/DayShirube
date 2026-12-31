@@ -37,6 +37,8 @@ PC load monitoring and phone connections stay active when you close the window i
 
 To launch DayShirube when you sign in to Windows, select **Set up later** on the setup completion screen, then **Start at login**. The app opens minimized and is available from the taskbar. Use **Remove startup shortcut** on the same screen to turn this off.
 
+> **On Linux**, copy the command from **Copy command to add it to your app menu** under the optional settings on the setup completion screen and run it in a terminal. You can then open DayShirube from the app menu. **Start at login** in the same place starts it in the background when you sign in, and **Turn off start at login** cancels that.
+
 ### Let AI prepare drafts when tasks match your rules
 
 On your computer, open Today in work mode and turn on editing. From **…** beside the current block, choose **Prepare work ahead** and then **Add**. Select a project and tasks. For example, draft a polite follow-up when a reply is due, or turn recent accomplishments into a release note. Leave the request blank to use the suggested draft.

@@ -50,6 +50,8 @@
 
 ### [デスクトップから開く](commands/server.md#デスクトップから開く)
 
+### [Linux のアプリの一覧から開く](commands/server.md#linux-のアプリの一覧から開く)
+
 ### [開く](commands/server.md#開く)
 
 ### [tasks.py のコマンド](commands/checks.md#taskspy-のコマンド)

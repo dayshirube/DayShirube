@@ -206,7 +206,7 @@ When Claude has read web pages or mail in a chat, you get an approval card befor
 - **Outside text** at the top right of the chat shows what was read.
 - **Allow in this chat** stops asking about the same operation to the same destination. Undo it under **Remembered approvals** in [Settings → AI](#/settings?tab=ai), where you can also turn this check off.
 - Some operations can’t be detected, and the check works only with Claude.
-- Writing outside the work folder is also confirmed with a card. Only when a password has to be typed, open **…** and choose **Copy command to resume in PowerShell** on Windows or **Copy command to resume in Mac Terminal** on Mac.
+- Writing outside the work folder is also confirmed with a card. Only when a password has to be typed, open **…** and choose **Copy command to resume in PowerShell** on Windows, **Copy command to resume in Mac Terminal** on Mac, or **Copy command to resume in a terminal** on Linux.
 
 ## Check before asking people to review
 

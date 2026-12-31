@@ -122,15 +122,15 @@ async function doLaunch(btn) {
   setTimeout(() => btn.classList.remove("busy"), 800);
 }
 function launchDlg(item, group) {
-  const MAC = /Mac/.test(navigator.platform);
+  const MAC = /Mac/.test(navigator.platform), LINUX = /Linux/.test(navigator.platform);   // WSL is used from a browser on Windows
   const groups = [...new Set(((LAUNCH.data || D.launcher || {}).groups || []).map((g) => g.name))];
   return new Promise((resolve) => {
     const dlg = document.createElement("dialog"); dlg.className = "ask wide";
     dlg.innerHTML = `<form method="dialog">
       <h3>${tr("ランチャー: {0}", { 0: item ? tr("自分用の項目を編集") : tr("自分用の項目を追加") })}</h3>
       <label>${tr("名前")}<input name="title" value="${esc(item?.title || "")}" required placeholder="${tr("例: 社内ポータル")}"></label>
-      <label>${tr("種類")}<select name="kind"><option value="url">${tr("Web サイト（Chrome で開く）")}</option><option value="open">${MAC ? tr("フォルダ・ファイル（既定のアプリで開く）") : tr("フォルダ・ファイル（Windows の既定のアプリで開く）")}</option><option value="app">${MAC ? tr("Mac のアプリ") : tr("Windows のアプリ（AppID）")}</option></select></label>
-      <div id="ldAppRow" class="ld-app-row"><label>${MAC ? tr("アプリケーションから探す") : tr("スタートメニューから探す")}<input name="appq" placeholder="${tr("アプリの名前（例: Teams・Outlook・電卓）")}" autocomplete="off"></label><div class="ld-apps" id="ldApps" role="listbox"></div></div>
+      <label>${tr("種類")}<select name="kind"><option value="url">${tr("Web サイト（Chrome で開く）")}</option><option value="open">${MAC || LINUX ? tr("フォルダ・ファイル（既定のアプリで開く）") : tr("フォルダ・ファイル（Windows の既定のアプリで開く）")}</option><option value="app">${MAC ? tr("Mac のアプリ") : LINUX ? tr("Linux のアプリ") : tr("Windows のアプリ（AppID）")}</option></select></label>
+      <div id="ldAppRow" class="ld-app-row"><label>${MAC || LINUX ? tr("アプリケーションから探す") : tr("スタートメニューから探す")}<input name="appq" placeholder="${tr("アプリの名前（例: Teams・Outlook・電卓）")}" autocomplete="off"></label><div class="ld-apps" id="ldApps" role="listbox"></div></div>
       <label><span id="ldTargetLabel">URL</span><input name="target" value="${esc(item?.target || "")}" required placeholder="https://..."></label>
       <label>${tr("グループ")}<input name="group" list="ldGroups" value="${esc(group || "")}" placeholder="${tr("例: 業務ツール（新しい名前なら新しいグループ）")}"></label><datalist id="ldGroups">${groups.map((g) => `<option value="${esc(g)}">`).join("")}</datalist>
       <label>${tr("アイコン")}<select name="icon">${Object.entries(LAUNCH_ICONS).map(([k, v]) => `<option value="${k}">${tr(v)}</option>`).join("")}</select></label>
@@ -152,7 +152,7 @@ function launchDlg(item, group) {
       try { const r = await apiGet("/api/launcher/apps?q=" + encodeURIComponent(f.appq.value.trim())); if (seq !== appSeq) return;
         box.innerHTML = r.error ? `<small class="muted">${esc(r.error)}</small>` : r.apps.length ? r.apps.map((a) => `<button type="button" class="ld-app ${a.appid === f.target.value ? "on" : ""}" data-appid="${esc(a.appid)}" data-name="${esc(a.name)}" title="${esc(a.appid)}">${esc(a.name)}</button>`).join("") : `<small class="muted">${tr("見つかりません。別の名前で探すか、Web 版なら種類を「Web サイト」に")}</small>`;
       } catch (e) { box.innerHTML = `<small class="muted">${esc(e.message)}</small>`; } }, 200); };
-    const sync = () => { const k = f.kind.value; $("#ldTargetLabel", dlg).textContent = k === "url" ? "URL" : k === "open" ? (MAC ? tr("パス（例: /Users/you/projects）") : tr("パス（Linux 形式。例: /home/you/projects）")) : MAC ? tr("アプリ（上の検索で選ぶと入ります）") : tr("AppID（上の検索で選ぶと入ります）"); f.target.placeholder = k === "url" ? "https://..." : k === "open" ? (MAC ? "/Users/you/..." : "/home/you/...") : MAC ? "/Applications/Visual Studio Code.app" : "Microsoft.VisualStudioCode"; $("#ldProfileRow", dlg).hidden = k !== "url"; $("#ldAppRow", dlg).hidden = k !== "app"; if (!iconTouched) f.icon.value = KIND_ICON[k] || "link"; if (k === "app") appSearch(); };
+    const sync = () => { const k = f.kind.value; $("#ldTargetLabel", dlg).textContent = k === "url" ? "URL" : k === "open" ? (MAC ? tr("パス（例: /Users/you/projects）") : tr("パス（Linux 形式。例: /home/you/projects）")) : MAC || LINUX ? tr("アプリ（上の検索で選ぶと入ります）") : tr("AppID（上の検索で選ぶと入ります）"); f.target.placeholder = k === "url" ? "https://..." : k === "open" ? (MAC ? "/Users/you/..." : "/home/you/...") : MAC ? "/Applications/Visual Studio Code.app" : LINUX ? "org.gnome.Calculator.desktop" : "Microsoft.VisualStudioCode"; $("#ldProfileRow", dlg).hidden = k !== "url"; $("#ldAppRow", dlg).hidden = k !== "app"; if (!iconTouched) f.icon.value = KIND_ICON[k] || "link"; if (k === "app") appSearch(); };
     f.appq.addEventListener("input", appSearch);
     $("#ldApps", dlg).addEventListener("click", (e) => { const b = e.target.closest("[data-appid]"); if (!b) return;
       f.target.value = b.dataset.appid; if (!f.title.value.trim()) f.title.value = b.dataset.name;
