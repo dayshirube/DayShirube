@@ -646,7 +646,7 @@ async function openDocContent(path, { push = true, from = null, focus = true } =
   try { j = await apiGet("/api/md?path=" + encodeURIComponent(path)); }
   catch (e) {
     if (stillOpen()) {
-      const message = route() === "toolbox" && path.endsWith("/SKILL.md") && String(e.raw || e.message).includes("登録フォルダの外")
+      const message = route() === "toolbox" && path.endsWith("/SKILL.md") && /登録フォルダの外|隠しフォルダ/.test(String(e.raw || e.message))
         ? tr("この手順書を開けませんでした。更新前のサーバーが動いている場合は、進行中のチャットが終わってからもう一度開いてください。")
         : e.message;
       openDrawer(shell(`<div class="readonly-note">${I.alert}<span>${esc(message)}</span></div>`), true);

@@ -5,7 +5,6 @@
 for (const [key, [en, ...rest]] of Object.entries({
   "次にやる": ["Up next", "接下来做", "接下來做", "다음에 할 일", "Làm tiếp theo", "A continuación", "A seguir", "Als Nächstes", "À faire ensuite"],
   "{0}実績": ["{0}Achievements", "{0}成果", "{0}成果", "{0}성과", "{0}Thành quả", "{0}Logros", "{0}Conquistas", "{0}Erreichtes", "{0}Réalisations"],
-  "ほか": ["More", "其他", "其他", "그 외", "Khác", "Más", "Mais", "Weitere", "Autres"],
   "しばらく動いていない": ["No recent activity", "近期无进展", "近期無進展", "한동안 진행 없음", "Lâu chưa có tiến triển", "Sin actividad reciente", "Sem atividade recente", "Länger nicht bearbeitet", "Sans activité récente"],
   "登録なし": ["Unplanned", "计划外", "計畫外", "등록 없이", "Ngoài kế hoạch", "No planificado", "Não planejado", "Ungeplant", "Non planifié"],
   "タスクに登録せずにやった仕事": ["Work done without registering a task first", "未登记任务就完成的工作", "未登錄任務就完成的工作", "작업으로 등록하지 않고 한 일", "Việc đã làm mà không đăng ký trước", "Trabajo hecho sin registrar antes una tarea", "Trabalho feito sem registrar uma tarefa antes", "Arbeit, die vorher nicht als Aufgabe angelegt war", "Travail fait sans tâche enregistrée au préalable"],

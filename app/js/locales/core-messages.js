@@ -436,6 +436,9 @@ for (const [key, [en, ...rest]] of Object.entries({
   "表や試算をもう一度開く": ["Reopen tables and estimates", "重新打开表格和估算", "重新開啟表格和試算", "표와 계산 다시 열기", "Mở lại bảng và dự toán", "Volver a abrir tablas y cálculos", "Reabrir tabelas e estimativas", "Tabellen und Berechnungen öffnen", "Rouvrir les tableaux et les estimations"],
   "保存した表示を扱えませんでした。もう一度お試しください": ["Could not access saved views. Try again.", "无法访问已保存的视图，请重试。", "無法存取已儲存的檢視，請再試一次。", "저장한 보기에 접근할 수 없습니다. 다시 시도해 주세요.", "Không thể truy cập chế độ xem đã lưu. Hãy thử lại.", "No se pudo acceder a las vistas guardadas. Inténtalo de nuevo.", "Não foi possível acessar as visualizações salvas. Tente novamente.", "Zugriff auf gespeicherte Ansichten fehlgeschlagen. Bitte erneut versuchen.", "Impossible d’accéder aux vues enregistrées. Réessayez."],
 
+  // js/core/chat-progress.js: what an AI wrote and did before the reply itself
+  "途中経過": ["Progress", "过程", "過程", "진행 과정", "Quá trình", "Progreso", "Andamento", "Verlauf", "Déroulement"],
+
   // tools/parts/18_serve.py: an answer for a screen whose pack is off
   "パックは停止中です": ["This pack is turned off", "此包已停用", "此套件已停用", "이 팩은 중지되어 있습니다", "Gói này đang tắt", "Este paquete está desactivado", "Este pacote está desativado", "Dieses Paket ist deaktiviert", "Ce pack est désactivé"],
 })) {

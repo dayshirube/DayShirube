@@ -22,7 +22,7 @@
 .chat-dictation-meter[data-dictation-meter="recording"] .chat-dictation-label::before {
   content: ""; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--serious);
 }
-.chat-dictation-meter svg { width: min(128px, 45%); height: 24px; min-width: 0; color: var(--accent); }
+.chat-dictation-meter svg { width: var(--meter-w, min(128px, 45%)); height: 24px; min-width: 0; color: var(--accent); }
 .chat-dictation-meter path { stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
 .chat-dictation-clock { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .chat-dictation-meter:not([data-dictation-meter="recording"]) :is(svg, .chat-dictation-clock) { display: none; }
@@ -32,4 +32,4 @@
   min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; color: var(--ink-2);
   font-size: 1.1em; text-decoration: underline dotted var(--accent); text-underline-offset: 3px;
 }
-.chat-dictation-meter:has(.chat-dictation-preview:not(:empty)) svg { width: min(46px, 12%); }
+.chat-dictation-meter:has(.chat-dictation-preview:not(:empty)) { --meter-w: min(46px, 12%); }

@@ -58,7 +58,8 @@ const launch = require("./browser-launch.cjs");
           }
         }, trigger);
         if (trigger === "pull") {
-          await page.waitForFunction(w => D.daily?.revision === w && document.querySelector("#toast.show"), width);
+          await page.waitForFunction(w => D.daily?.revision === w, width);
+          assert.equal(await page.locator("#toast.show").count(), 0, width + " background refresh interrupted chat");
         } else {
           await page.locator(".chat-side .chat-new").first().waitFor();
         }

@@ -8,7 +8,7 @@ const mRecap = (() => {
   const made = new Map();   // chat ID -> { key, text }, so asking again costs nothing
   let strip = null, voice = null;
   const asked = () => M.msgs.filter((m) => m.role === "user").length;
-  const body = (m) => (m.text || "").replace(WL_RE, "").replace(/^自動コミット:.*$/gm, "").trim();
+  const body = (m) => chatReveal.textOf(m).replace(WL_RE, "").replace(/^自動コミット:.*$/gm, "").trim();
   const voices = () => {
     const lang = uiLocale().toLowerCase(), tag = (v) => v.lang.toLowerCase().replace("_", "-");
     return (synth?.getVoices() || []).filter((v) => v.localService && v.lang && tag(v).split("-")[0] === lang.split("-")[0])

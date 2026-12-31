@@ -39,6 +39,29 @@ class TestPcMonitor(unittest.TestCase):
             current = pc_monitor.sample()
         self.assertEqual(current["cpu"], 25.0)
         self.assertEqual(current["swap"], 1.5)
+        self.assertEqual(current["apps"]["rows"][0]["v"], 10)
+
+    def test_memory_and_cpu_are_kept_per_app_for_every_sample(self):
+        self.enable()
+        with self.monitor.connect() as db, db:   # a history file from before apps were recorded
+            db.execute("ALTER TABLE samples DROP COLUMN apps")
+        self.tick(100, cpu=10)
+        with self.monitor.connect() as db, db:
+            db.execute("ALTER TABLE samples DROP COLUMN apps")
+        with patch("pc_monitor.time.time", return_value=110):
+            self.assertIsNone(self.monitor.view(1)["apps"])
+        for at, size in ((130, 500), (160, 900)):
+            sample = {"at": at, "cpu": 10, "pressure": "normal", "swap": 0, "top_cpu": [], "top_mem": [],
+                      "apps": {"rows": [{"n": "Example", "v": size, "cpu": 1, "c": 1, "parts": []}]}}
+            with patch("pc_monitor.sample", return_value=sample):
+                self.monitor.tick()
+        with patch("pc_monitor.time.time", return_value=200):
+            history = self.monitor.view(1)
+        self.assertEqual(len(history["samples"][-1]), 4)
+        self.assertEqual(history["apps"]["rows"][0]["v"], 900)
+        self.assertEqual(self.monitor.apps(130)["apps"]["rows"][0]["v"], 500)
+        self.assertIsNone(self.monitor.apps(100)["apps"])
+        self.assertIsNone(self.monitor.apps(131)["apps"])
 
     def test_windows_history_and_processes_are_recorded_when_load_persists(self):
         with patch("pc_monitor.sys.platform", "win32"):

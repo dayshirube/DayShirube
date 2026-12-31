@@ -55,8 +55,10 @@ const launchChromium = require('./browser-launch.cjs');
     const api = origin + '/api/ai-sessions';
     const reservations = [];
     runs[1].can_follow = true;
-    const prompts = {ja:{secretary:'完了後に指示を考えます。',prepare:'次の仕事を一つ選び、下書きを準備してください。', check:'抜けを点検してください。'},
-                     en:{secretary:'Choose the next step.',prepare:'Prepare the next step.', check:'Check for gaps.'}};
+    // Use the server's actual confirmation text, but intercept every reservation.
+    const prompts = await page.evaluate(async () => (await api('/api/ai-sessions?review=first&brief=1')).brief.prompts);
+    const codes = await page.evaluate(() => Object.keys(UI_LANGUAGES));
+    assert.deepEqual(Object.keys(prompts).sort(), [...codes].sort());
     await page.route('**/api/ai-sessions/follow', route => {
       const data = route.request().postDataJSON();
       reservations.push(data);
@@ -98,18 +100,32 @@ const launchChromium = require('./browser-launch.cjs');
     const prepare = page.locator('[data-sf="prepare"]');
     await prepare.waitFor();
     assert.equal(await prepare.count(), 1);
-    if (process.env.SESSION_FOLLOW_SHOTS) {
-      for (const lang of ['en','ja']) {
-        await page.evaluate(l => setUiLanguage(l), lang);
-        await page.locator('[data-sb-filter="focus"]').click();
-        await allBrief.click();
-        assert.equal(await prepare.innerText(), lang === 'en' ? 'Prepare the next step' : '次の仕事を準備');
-        await prepare.locator('xpath=ancestor::li[1]').screenshot({path:process.env.SESSION_FOLLOW_SHOTS + '/' + lang + '-follow.png'});
+    const labels = new Set();
+    for (const lang of [...codes.filter(code => code !== 'ja'), 'ja']) {
+      // renderChrome also reapplies the saved workspace language during background updates.
+      await page.evaluate(language => {
+        D.ui = {...D.ui, language};
+        renderChrome();
+      }, lang);
+      await page.locator('[data-sb-filter="focus"]').click();
+      await allBrief.click();
+      const label = await prepare.innerText();
+      labels.add(label);
+      if (lang === 'en' || lang === 'ja') {
+        assert.equal(label, lang === 'en' ? 'Prepare the next step' : '次の仕事を準備');
+        if (process.env.SESSION_FOLLOW_SHOTS) {
+          await prepare.locator('xpath=ancestor::li[1]').screenshot({path:process.env.SESSION_FOLLOW_SHOTS + '/' + lang + '-follow.png'});
+        }
       }
+      await prepare.click();
+      const dialog = page.locator('dialog.ask-ok[open]');
+      await dialog.waitFor();
+      assert.equal(await page.locator('html').getAttribute('lang'), lang);
+      assert.ok((await dialog.innerText()).includes(prompts[lang].prepare), lang);
+      assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), lang);
+      await dialog.locator('button[value="cancel"]').click();
     }
-    await prepare.click();
-    await page.locator('dialog.ask-ok').getByText(prompts.ja.prepare, {exact:false}).first().waitFor();
-    await page.locator('dialog.ask-ok button[value="cancel"]').click();
+    assert.equal(labels.size, codes.length);
     assert.deepEqual(reservations, []);
     await prepare.click();
     await page.locator('dialog.ask-ok button[value="ok"]').click();

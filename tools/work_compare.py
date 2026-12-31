@@ -3,6 +3,9 @@
 The person states a goal and picks the records. The first request looks for a mismatch and must quote
 both records, the second tries to disprove it against the same records and the registered tasks.
 Quotes are checked here, so an invented one never reaches the person. Nothing is registered or edited.
+
+One project can be compared with the person's own AI, by the prompts below. Further projects run on DayShirube AI: the gateway
+holds those prompts, checks the plan and takes the cost from its allowance (operation watch_step).
 """
 from __future__ import annotations
 
@@ -11,13 +14,18 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import time
 import unicodedata
+import uuid
 
 import autonomy as core
 import work_ideas as ideas
 import work_office as office
+from work_folders import is_path
 
 KIND = "compare"
+OWN = ("codex", "claude")
+CLOUD = "bridge-ai"
 DECISIONS = "@decisions"  # The ledger's decisions in force, never a file name.
 MAX_SOURCES = 5
 LIMIT = 16000
@@ -27,12 +35,14 @@ KNOWN_LIMIT = 20
 VOTES = ("handled", "unneeded", "wrong")
 VERDICTS = ("new", "existing", "ask", "none")
 OPEN = ("todo", "doing", "waiting")
+STATUSES = (*OPEN, "done", "dropped")
 SELECT = "目標を入力し、比べる記録を2件から5件まで選んでください。"
 UNREADABLE = "秘密の値を含まない16,000文字以内の資料を選んでください。"
 
 
 DUPLICATE = "この大枠ではすでに記録を比べています。設定を変えるには、今の設定を停止してください。"
 PLAN_REQUIRED = "複数の大枠を見回るには、AI付きプランと対応するCloudへの接続が必要です。"
+CLOUD_ONLY = "2つ目からの大枠は、DayShirube AI が見回ります。"
 
 
 def projects(rules):
@@ -48,12 +58,29 @@ def can_expand(view):
         return False
 
 
-def check_project(rules, project, view):
+def check_project(rules, project, view, agent=None):
     current = projects(rules)
     if project["id"] in current:
         raise ValueError(DUPLICATE)
-    if current and not can_expand(view):
+    if (current or agent == CLOUD) and not can_expand(view):
         raise ValueError(PLAN_REQUIRED)
+    if current and agent in OWN:
+        raise ValueError(CLOUD_ONLY)
+
+
+def agents(rules, view):
+    """Who may compare the next project."""
+    return [CLOUD] if projects(rules) else [*OWN, *([CLOUD] if can_expand(view) else [])]
+
+
+def blocked(rules, view):
+    """Grants that must wait: whatever needs the plan while it cannot be verified, and extra projects on the person's own AI."""
+    own = [g for g, r in rules.items() if r["kind"] == KIND]
+    needs = [g for g in own if g != own[0] or rules[g]["agent"] == CLOUD]
+    if not needs:
+        return []
+    ready = can_expand(view)
+    return [g for g in needs if not ready or rules[g]["agent"] != CLOUD]
 
 
 def check_scope(brief, sources):
@@ -76,8 +103,8 @@ def ledger(view, project):
     return "\n".join(lines)
 
 
-def raw(docs, path):
-    p = docs.target("edit", path)
+def raw(view, name):
+    p = view["work_folders"].target(name) if is_path(name) else view["documents"].target("edit", name)
     with p.open("rb") as stream:
         body = stream.read(office.MAX_BYTES + 1)
     if len(body) > office.MAX_BYTES:
@@ -97,11 +124,13 @@ def read(view, project, name):
     from secrets_vault import redact
     if name == DECISIONS:
         text = ledger(view, project)
+    elif is_path(name) and Path(name).suffix.lower() in office.FORMATS:
+        text = plain(office.process(raw(view, name), Path(name).suffix.lower()))
     elif Path(name).suffix.lower() in office.FORMATS:
         text = view["documents"].preview("edit", name)["original"]
     else:
         try:
-            text = plain(raw(view["documents"], name).decode("utf-8"))
+            text = plain(raw(view, name).decode("utf-8"))
         except UnicodeError:
             raise ValueError(UNREADABLE) from None
     if (not text.strip() or len(text) > LIMIT or redact(text) != text or "[REDACTED]" in text
@@ -116,15 +145,21 @@ def rows(rule, view):
     for name in rule["sources"]:
         try:
             version = (core.stamp(ledger(view, rule["project"]["id"])) if name == DECISIONS
-                       else hashlib.sha256(raw(view["documents"], name)).hexdigest())
+                       else hashlib.sha256(raw(view, name)).hexdigest())
         except (ValueError, OSError, RuntimeError):
             return []
         result.append(dict(path=name, version=version))
     return result
 
 
+def label(view, name):
+    return view["work_folders"].label(name) if is_path(name) else name
+
+
 def texts(rule, view):
-    return [dict(path=name, text=read(view, rule["project"]["id"], name)) for name in rule["sources"]]
+    """label is what the AI and the person see for a document of a work folder."""
+    return [dict(path=name, text=read(view, rule["project"]["id"], name), **({"label": label(view, name)} if is_path(name) else {}))
+            for name in rule["sources"]]
 
 
 def readable(rule, view):
@@ -237,7 +272,7 @@ records or tasks, or these labels. No links, no tools. Language of reason: """
 
 def payload(job):
     data = dict(day=job.day, goal=job.rule["brief"],
-                records=[dict(number=i, name=("Decisions in force" if s["path"] == DECISIONS else s["path"]),
+                records=[dict(number=i, name=("Decisions in force" if s["path"] == DECISIONS else s.get("label") or s["path"]),
                               text=s["text"]) for i, s in enumerate(job.source["sources"], 1)])
     finding = job.source.get("finding")
     if finding:
@@ -256,6 +291,33 @@ def generate(job):
     prompt = CHECK if job.source.get("finding") else FIND
     limit = (MAX_SOURCES * LIMIT + TASK_LIMIT * 260 + 12000) * 2  # Room for JSON escapes.
     return core.generate(job.rule["agent"], payload(job), prompt + job.source["language"], max_chars=limit)
+
+
+def over_cloud(job, send):
+    """The same material for DayShirube AI. Both requests of one day share a turn, so the gateway can limit their cost."""
+    import cloud_link
+    from secrets_vault import redact
+    data = payload(job)
+    given = dict(day=data["day"], goal=data["goal"], language=job.source["language"],
+                 records=[dict(name=r["name"], text=r["text"]) for r in data["records"]])
+    if "finding" in data:
+        stage = "check"
+        given.update(finding=data["finding"], tasks=[
+            dict(title=t["title"], status=t["status"] if t["status"] in STATUSES else "todo") for t in data["tasks"]])
+    else:
+        stage = "find"
+        given["known"] = data["known"]
+    text = json.dumps(given, ensure_ascii=False)
+    if redact(text) != text:
+        return None
+    turn = str(uuid.uuid5(uuid.NAMESPACE_OID, job.rule["grant"] + job.key))
+    for wait in (3, None):
+        try:
+            return json.dumps(send(stage, given, turn)["answer"], ensure_ascii=False)
+        except cloud_link.Unavailable:
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def decode(reply):
@@ -353,7 +415,14 @@ def added(entry, view):
 
 
 def shown(entry, view):
-    return dict(added=added(entry, view), folder=str(view["documents"].root))
+    labels = {}
+    for side in pair(entry["compare"]):
+        if is_path(side["path"]):
+            try:
+                labels[side["path"]] = label(view, side["path"])
+            except (ValueError, OSError, RuntimeError):
+                labels[side["path"]] = Path(side["path"]).name
+    return dict(added=added(entry, view), folder=str(view["documents"].root), labels=labels)
 
 
 def valid(entry, view):

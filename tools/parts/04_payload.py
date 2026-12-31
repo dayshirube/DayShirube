@@ -231,6 +231,9 @@ def build_app() -> Path:
     import personal_schedule
 
     profile, projects = load_profile(), load_projects()
+    folders = load_folders()
+    for project in projects:
+        project["links"] = project_links(project, folders)
     try:
         schedule, schedule_error = personal_schedule.load(DATA), None
     except (ValueError, OSError, yaml.YAMLError):
@@ -287,7 +290,7 @@ def build_app() -> Path:
         "wsl_distro": os.environ.get("WSL_DISTRO_NAME") or None,   # 画面がパスをコピーするとき、WSL なら \\wsl.localhost\<名前>\… にする
         "bridge": _core_info(),
         "developer_profile": _profile(),   # サイドバーの下の名前とアイコン（"profile" はワークスペースの profile.yaml。上書きしない）
-        "folders": [{"path": f["path"], "project": f.get("project"), "role": f.get("role") or "作業", "name": f.get("name") or Path(f["path"]).name} for f in load_folders()],
+        "folders": [{"path": f["path"], "project": f.get("project"), "role": f.get("role") or "作業", "name": f.get("name") or Path(f["path"]).name} for f in folders],
     }
     import json
     import threading

@@ -9,9 +9,19 @@ const chatSteps = (() => {
   const ROW_START = /^\s*(?:[-*](?: (?:\[(?:[xX >]\]?\s*)?)?)?)?$/;   // a row cut off before its label
   // Separate checklists written as text from the words around them. While a message is still arriving,
   // a checklist at its end may be unfinished, so it is held back (rows stay null) until more text follows.
+  const parsed = new Map();   // finished text → what parse found: every message is asked for on each paint
   function parse(text, live = false) {
     text ||= "";
     if (!text.includes(live ? MARK[0] : MARK)) return { rows: null, rest: text };
+    if (live) return separate(text, true);
+    let found = parsed.get(text);
+    if (!found) {
+      if (parsed.size >= 400) parsed.clear();
+      parsed.set(text, found = separate(text, false));
+    }
+    return found;
+  }
+  function separate(text, live) {
     const lines = text.split(/\r?\n/), kept = [];
     let rows = null, fence = "";
     for (let i = 0; i < lines.length; i++) {

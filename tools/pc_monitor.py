@@ -24,7 +24,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), enabled_at REAL);
 CREATE TABLE IF NOT EXISTS samples (
     at REAL PRIMARY KEY, cpu REAL NOT NULL, pressure TEXT, swap REAL,
-    active INTEGER NOT NULL, event TEXT, memory_pct REAL, wsl_pct REAL
+    active INTEGER NOT NULL, event TEXT, memory_pct REAL, wsl_pct REAL, apps TEXT
 );
 """
 
@@ -39,15 +39,17 @@ def sample() -> dict:
     if wsl_env.native_linux():
         import pc_monitor_linux
         return pc_monitor_linux.sample()
+    import pc_apps_mac
     import pc_health_mac
 
     memory = pc_health_mac._memory()
     pressure = memory.get("pressure")
-    cpu = pc_health_mac._cpu(os.cpu_count() or 1, 99999 if pressure in ELEVATED else 20)
+    cpu = pc_health_mac._cpu(os.cpu_count() or 1)
     return {
         "at": time.time(), "cpu": cpu["cpu"], "pressure": pressure,
         "swap": memory.get("swap_used"), "top_cpu": cpu["top_cpu"][:5],
         "top_mem": cpu["top_mem"][:5] if pressure in ELEVATED else [],
+        "apps": pc_apps_mac.by_app(cpu["_rows"], rough="_note" in cpu),
     }
 
 
@@ -82,6 +84,22 @@ class Monitor:
         row = db.execute("SELECT enabled_at FROM settings WHERE id = 1").fetchone()
         return row["enabled_at"] if row else None
 
+    @staticmethod
+    def has_apps(db) -> bool:
+        """A history file from before apps were recorded has no such column until the next sample."""
+        return any(row["name"] == "apps" for row in db.execute("PRAGMA table_info(samples)"))
+
+    def read_apps(self, db, at: float) -> dict | None:
+        row = db.execute("SELECT apps FROM samples WHERE at = ?", (at,)).fetchone() if self.has_apps(db) else None
+        return json.loads(row["apps"]) if row and row["apps"] else None
+
+    def apps(self, at: float) -> dict:
+        """Memory and CPU per app at the time of one sample (None: not recorded)."""
+        if not self.path.is_file():
+            return {"at": at, "apps": None}
+        with self.lock, self.connect() as db:
+            return {"at": at, "apps": self.read_apps(db, at)}
+
     def view(self, hours: int, event_at: float | None = None) -> dict:
         if hours not in HOURS:
             raise ValueError("Unsupported history range")
@@ -101,7 +119,10 @@ class Monitor:
             ).fetchone():
                 out["start"] = start = max(oldest, min(start, event_at - span / 2))
                 out["end"] = end = start + span
-            for row in db.execute("SELECT * FROM samples WHERE at BETWEEN ? AND ? ORDER BY at", (start, end)):
+            else:
+                event_at = None
+            columns = "at, cpu, pressure, swap, event" + ", memory_pct" * bool(self.platform) + ", wsl_pct" * self.wsl   # not apps: too much for a day
+            for row in db.execute(f"SELECT {columns} FROM samples WHERE at BETWEEN ? AND ? ORDER BY at", (start, end)):
                 values = [row["at"], row["cpu"], row["pressure"], row["swap"]]
                 if self.platform:
                     values.append(row["memory_pct"])
@@ -110,12 +131,14 @@ class Monitor:
                 out["samples"].append(values)
                 if row["event"]:
                     out["events"].append({"at": row["at"], **json.loads(row["event"])})
+            if not self.platform and out["samples"]:   # of the sample that the screen shows first
+                out["apps"] = self.read_apps(db, event_at or out["samples"][-1][0])
         return out
 
     def record(self, db, current, enabled_at):
         at = current["at"]
         recent = db.execute(
-            "SELECT * FROM samples WHERE at >= ? AND at < ? ORDER BY at DESC LIMIT 2",
+            "SELECT at, cpu, pressure, active FROM samples WHERE at >= ? AND at < ? ORDER BY at DESC LIMIT 2",
             (max(enabled_at, at - 2 * MAX_GAP), at),
         ).fetchall()
         active = bool(recent and at - recent[0]["at"] <= MAX_GAP and recent[0]["active"])
@@ -141,10 +164,14 @@ class Monitor:
                     event["wsl_pct"] = current["wsl_pct"]
                     event["inside"] = pc_monitor_wsl.is_inside(event)
         with db:
+            if not self.has_apps(db):
+                db.execute("ALTER TABLE samples ADD COLUMN apps TEXT")
             db.execute("INSERT INTO samples (at, cpu, pressure, swap, active, event) VALUES (?, ?, ?, ?, ?, ?)",
                        (at, current["cpu"], current["pressure"], current["swap"], active, json.dumps(event) if event else None))
             if self.platform:
                 db.execute("UPDATE samples SET memory_pct = ? WHERE at = ?", (current["memory_pct"], at))
+            if current.get("apps"):
+                db.execute("UPDATE samples SET apps = ? WHERE at = ?", (json.dumps(current["apps"], ensure_ascii=False), at))
             if self.wsl:
                 db.execute("UPDATE samples SET wsl_pct = ? WHERE at = ?", (current["wsl_pct"], at))
             db.execute("DELETE FROM samples WHERE at < ?", (at - max(HOURS) * 3600,))

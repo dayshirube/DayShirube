@@ -53,6 +53,18 @@ PATTERNS: list[tuple[str, str, bool]] = [
     ("card-number", r"(?<![\w.-])(?P<v>(?:4\d{3}|5[1-5]\d{2}|2[2-7]\d{2}|35\d{2}|6011)([ -]?)\d{4}\2\d{4}\2\d{4}|3[47]\d{2}([ -]?)\d{6}\3\d{5})(?![\w-])", False),
 ]
 _COMPILED = [(k, re.compile(p, re.I if ci else 0)) for k, p, ci in PATTERNS]
+# What a text must hold (after casefold) for a shape to be possible at all, in the order of PATTERNS: a conversation is
+# millions of characters and almost none of them are near a secret. No word here has an "i", because a regular expression
+# that ignores case also takes "ı" for it. None: always look.
+_NEEDS: list[tuple[str, ...] | None] = [
+    ("k_live_", "k_test_", "whsec_"), ("private key-----",), ("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"),
+    ("glpat-",), ("npm_",), ("akia", "asia"), ("xox",), ("sk-",), ("aiza",), ("atatt",), ("eyj",), ("://",),
+    ("passw", "pwd", "secret", "token", "key"), ("key=", "password=", "pwd="), ("sig=",), ("bearer",),
+    ("pw", "passw", "パスワ", "暗証番号"), ("pw", "passw", "パスワード", "暗証番号"), ("暗証番号",), ("token", "secret", "key"), None,
+]
+_ANY = re.compile("|".join(sorted({re.escape(w) for needs in _NEEDS if needs for w in needs})))
+_CARD = re.compile(r"\d{4}[ -]?\d{4}")
+_SHORTEST = 7   # "pw:abcd"
 
 
 def _card(text: str) -> bool:
@@ -64,10 +76,18 @@ def _card(text: str) -> bool:
 
 def find_raw(text: str) -> list[dict]:
     """本文の中の生の秘密: [{kind, start, end}]（値の位置）。参照・重なりは除く"""
+    if len(text) < _SHORTEST:
+        return []
+    low = text.casefold()
+    named, card = _ANY.search(low), _CARD.search(text)
+    if not named and not card:
+        return []
     hits, taken = [], []
     for m in REF_RE.finditer(text):
         taken.append((m.start(), m.end()))
-    for kind, rx in _COMPILED:
+    for (kind, rx), needs in zip(_COMPILED, _NEEDS):
+        if not card if needs is None else not named or not any(w in low for w in needs):
+            continue
         for m in rx.finditer(text):
             g = "v" if "v" in rx.groupindex and m.group("v") else 0
             a, b = m.start(g), m.end(g)

@@ -80,7 +80,6 @@ Object.assign(UI_MESSAGES_EN, {
   "比較するページを2件以上選んでください": "Select two or more pages to compare",
   "ページを1〜8件選んでください": "Select 1–8 pages",
   "メモに追記しました。タスクを選んで仕事セットを保存できます。": "Added to the note. Choose a task to save a work set.",
-  "対象": "Subject",
   "根拠": "Evidence",
   "横軸は観測順に等間隔": "Points are evenly spaced in order of observation",
   "次に確認すること": "Check next",

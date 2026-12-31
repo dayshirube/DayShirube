@@ -9,7 +9,7 @@
 
 Terraform・HCL・Bicep・Shell・PowerShell・Python・YAML・JSON に加えて、JavaScript / JSX・TypeScript / TSX・Java・Kotlin・Go・Rust・Ruby・PHP・C / C++ / C#・CSS / SCSS・SQL・TOML・XML・Vue・Svelte に対応する。
 
-「変更」「履歴」で Git の差分を、「構造」「AI の編集」でアウトラインや会話ごとの編集を見られる。「編集」は登録済みの作業フォルダ内で使える。資料庫と `.tfstate` は読み取り専用。
+「変更」「履歴」で Git の差分を、「構造」「AI の編集」でアウトラインや会話ごとの編集を見られる。「編集」は登録済みの作業フォルダ内で使える。登録していないフォルダのファイルは、この PC の画面で見るだけ。資料庫と `.tfstate` は読み取り専用。
 
 対象は許可された資料のルート内。隠しファイルや `.env` は開かない。一覧では依存フォルダ・生成物・ロックファイルと、ワークスペースの `data/` のコードを除く。コードの読み込み上限は 2MB。秘密が入りうる形式は差分の表示や AI の説明作成の対象外。
 

@@ -134,7 +134,7 @@
 .bm-fat > p, .bm-fat-values, .bm-method { margin: 5px 19px 0; }
 .bm-fat-values { display: flex; gap: 0; margin-top: 6px; }
 .bm-fat-values > div { display: grid; gap: 2px; padding-right: 22px; }
-.bm-fat-values > div + div { border-left: 1px solid var(--line); padding-left: 22px; }
+.bm-fat-values > div:where(:not(:first-child)) { border-left: 1px solid var(--line); padding-left: 22px; }
 .bm-fat-values > div > small { color: var(--ink-2); font-size: calc(10px * var(--fs, 1)); }
 .bm-fat-values strong { font-size: calc(28px * var(--fs, 1)); letter-spacing: -.04em; font-weight: 550; line-height: 1.1; }
 .bm-fat-values strong small, .bm-fat-values em { margin: 0 2px; font-size: calc(12px * var(--fs, 1)); font-style: normal; font-weight: 500; }

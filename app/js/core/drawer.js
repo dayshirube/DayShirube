@@ -165,7 +165,7 @@ function openTask(id, keep = false) {
     ${(t.people || []).length ? `<div class="d-sec"><h4>${I.users}${tr("一緒に作業する人")}</h4><div class="people">${t.people.map((n) => { const x = personOf(n); return `<button class="person" data-person="${esc(pkey(n))}">${avatar(n)}<span>${esc(n)}${x?.role ? `<small>${esc(x.role)}</small>` : ""}</span></button>`; }).join("")}</div></div>` : ""}
     ${(t.project.report_to || []).length ? `<div class="d-sec"><h4>${I.send}${tr("報告先")}</h4><div class="people">${t.project.report_to.map((n) => { const x = personOf(n); return `<button class="person" data-person="${esc(pkey(n))}">${avatar(n)}<span>${esc(n)}${x?.role ? `<small>${esc(x.role)}</small>` : ""}</span></button>`; }).join("")}</div></div>` : ""}
     ${(t.links || []).length ? `<div class="d-sec"><h4>${I.link}${tr("作業リンク")}</h4><div class="links">${t.links.map(linkChip).join("")}</div></div>` : ""}
-    ${(t.project.links || []).length ? `<div class="d-sec"><h4>${I.folder}${tr("カテゴリのリンク")}</h4><div class="links">${t.project.links.map(linkChip).join("")}</div></div>` : ""}
+    ${(t.project.links || []).length ? `<div class="d-sec"><h4>${I.folder}${tr("カテゴリのリンク")}</h4><div class="links">${projectLinkChips(t.project)}</div></div>` : ""}
     ${clTaskSec(t)}
     ${(t.log || []).length ? `<div class="d-sec"><h4>${I.log}${tr("進捗ログ")}</h4><ol class="log" style="--pc:${t.project.color}">${[...t.log].reverse().map((l) => `<li><time>${esc(l.date)}</time>${md(l.note)}</li>`).join("")}</ol></div>` : ""}
     <div class="d-sec sub" style="font-size:calc(12px * var(--fs, 1))">${tr("{0}は Claude に「{1} を〜して」と伝えてください", { 0: EDIT ? tr("要求・関係者・リンク・親子などの変更") : tr("変更"), 1: esc(t.id) })}</div>

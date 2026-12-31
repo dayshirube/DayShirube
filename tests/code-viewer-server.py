@@ -133,8 +133,10 @@ if '--skill-history' in sys.argv:
         proposal = skill_grow.make(workspace, [], key, "workspace",
                                    ask=lambda _: json.dumps({"summary":summary,"skill":new}))
         if automatic:
-            if not skill_grow._try_auto_adopt(workspace, [], proposal):
-                raise RuntimeError("Test proposal was not automatically applied")
+            from unittest.mock import patch
+            with patch("skill_trials.compare", return_value={"passed": True}):
+                if not skill_grow._try_auto_adopt(workspace, [], proposal):
+                    raise RuntimeError("Test proposal was not automatically applied")
         else:
             skill_grow.decide(workspace, [], key, "workspace", proposal["id"], adopt=True)
 if '--skill-effects' in sys.argv:

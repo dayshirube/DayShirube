@@ -192,7 +192,7 @@ const launchChromium = require('./browser-launch.cjs');
     assert.equal(await separators.count(), 1);
     near((await widths())[0], resizedTwo[0]);
     await page.getByRole('button', { name: '3列', exact: true }).click();
-    await right.getByText('資料を仕上げる', { exact: true }).waitFor();
+    await right.locator('#view[data-route="board"] .board').waitFor();   // loaded again, from the saved data
     near((await widths())[1], draggedThree[1]);
     await page.getByRole('button', { name: '1列', exact: true }).click();
     assert.equal(await frames.count(), 0);

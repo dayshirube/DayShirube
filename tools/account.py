@@ -58,7 +58,17 @@ def clear() -> None:
 
 
 def work_jobs(ws: Path) -> bool:
-    """Whether this account may hand work over (tools/work_job_desk.py). Asked whenever a task opens, so the answer is kept for a while."""
+    """Whether this account may hand work over (tools/work_job_desk.py)."""
+    return _may(ws, "work_jobs")
+
+
+def watch_projects(ws: Path) -> bool:
+    """Whether DayShirube AI may watch the records of several projects (tools/work_compare.py)."""
+    return _may(ws, "watch_projects")
+
+
+def _may(ws: Path, name: str) -> bool:
+    """What the gateway offers this account. Asked whenever a task opens, so the answer is kept for a while."""
     import cloud_link
     conf = cloud_link.load(ws)
     if not conf:
@@ -67,10 +77,10 @@ def work_jobs(ws: Path) -> bool:
 
     def ask() -> bool:
         try:
-            return _cached("me", ident, ME_TTL, lambda: cloud_link.me(conf)).get("work_jobs") is True
+            return _cached("me", ident, ME_TTL, lambda: cloud_link.me(conf)).get(name) is True
         except (OSError, ValueError):   # includes a refused key and no connection
             return False
-    return _cached("work_jobs", ident, WORK_JOBS_TTL, ask)
+    return _cached(name, ident, WORK_JOBS_TTL, ask)
 
 
 def _plans(url: str) -> dict:

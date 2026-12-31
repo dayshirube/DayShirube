@@ -29,8 +29,8 @@
 .wj-kind input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .wj-kind span { display: grid; gap: 2px; height: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .wj-kind small { color: var(--ink-2); }
-.wj-kind input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
-.wj-kind input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wj-kind input:where([type]):checked + span { border-color: var(--accent); background: var(--accent-soft); }
+.wj-kind input:where([type]):focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wj-field { display: grid; gap: 6px; }
 .wj-field textarea { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: max(16px, 1em); line-height: 1.6; resize: vertical; }
 .wj-dialog .wj-first { gap: 10px; padding: 14px; border-radius: var(--r-sm); background: var(--surface-2); }

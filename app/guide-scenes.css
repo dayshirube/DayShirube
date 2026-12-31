@@ -39,7 +39,7 @@
 .gs-say.me { align-self: flex-end; color: #fff; background: var(--accent); border-end-end-radius: 6px; }
 .md-body .gs-card { align-self: flex-start; width: min(100%, 400px); margin: 0; padding: 6px 16px; border-radius: 16px; list-style: none; background: var(--surface); box-shadow: var(--shadow); }
 .md-body .gs-card li { margin: 0; padding: 7px 0; color: var(--ink); font-size: calc(14px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
-.gs-card li + li { border-top: 1px solid var(--line); }
+.gs-card li:where(:not(:first-child)) { border-top: 1px solid var(--line); }
 
 /* Folded sections */
 .guide-all { display: flex; margin: 18px 0 8px auto; }

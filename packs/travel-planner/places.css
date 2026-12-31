@@ -8,7 +8,7 @@
 .tr-place-note,.tr-place-facts dd{white-space:pre-line;font-size:calc(14px * var(--fs, 1));line-height:1.6}
 .tr-place-facts{margin:1em 0 0;border-block:1px solid var(--tr-line)}
 .tr-place-facts>div{display:grid;grid-template-columns:minmax(78px,26%) 1fr;gap:8px;padding:.65em 0}
-.tr-place-facts>div+div{border-top:1px solid var(--tr-line)}
+.tr-place-facts>div:where(:not(:first-child)){border-top:1px solid var(--tr-line)}
 .tr-place-facts dt{align-self:start;font-size:calc(12px * var(--fs, 1));font-weight:650;color:var(--tr-green)}
 .tr-place-facts dd{margin:0}
 .tr-place-missing{color:var(--tr-muted)}

@@ -22,7 +22,7 @@
 .cc-services td.cc-num { white-space:nowrap; }
 .cc-services .ds-track { margin-top:4px; width:100%; }
 .cc-services .ds-track i { background:var(--accent); }
-main > * + *, #body > * + * { margin-top: 14px; }
+main > :where(:not(:first-child)), #body > :where(:not(:first-child)) { margin-top: 14px; }
 .cc-num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .cc-note { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); margin: 8px 0 0; }
 
