@@ -24,5 +24,5 @@
   .code-number { flex-basis: 48px; width: 48px; padding: 0 8px; }
   .code-reader { max-height: max(180px, calc(100dvh - 470px)); }
   .mdoc:has([data-code-viewer]) .mdoc-bar [data-doc]:not([data-doc-back]) { display: none; }
-  .mdoc:has([data-code-viewer]) .mdoc-bar button { white-space: nowrap; }
+  .mdoc:has([data-code-viewer]) .mdoc-bar :is(.btn, .icon-btn, .chat-pick-btn) { white-space: nowrap; }
 }

@@ -50,21 +50,27 @@ function launchTile(x, VI) {
 }
 // ボタン1つ（大枠の links。作業フォルダ・資料・Teams・OneNote など）
 function linkTile(p, l, idx) {
-  const [ic, kind] = linkType(l.url); const isMd = isMdUrl(l.url);
+  const [ic, kind] = l.work_folder ? ["folder", tr("フォルダ")] : linkType(l.url);
+  const isMd = !l.work_folder && isMdUrl(l.url);
+  const folderAttr = l.work_folder ? ` data-work-folder="${esc(l.work_folder)}"` : "";
   const inner = `<span class="launch-ic">${I[ic] || I.link}</span><span class="launch-t"><b>${esc(l.title || kind)}</b><small>${esc(isMd ? tr("Markdown（アプリ内）") : kind)}</small></span>`;
   if (isMd) return `<div class="launch-wrap"><button class="launch" data-doc="${esc(linuxPath(l.url))}" title="${tr("アプリ内で開く")}">${inner}</button></div>`;
-  if (SERVED) return `<div class="launch-wrap"><button class="launch" data-launch-link="${esc(p.id)}" data-idx="${idx}" data-title="${esc(l.title || kind)}" title="${esc(l.url)}">${inner}</button></div>`;
+  if (SERVED) return `<div class="launch-wrap"><button class="launch" data-launch-link="${esc(p.id)}" data-idx="${idx}"${folderAttr} data-title="${esc(l.title || kind)}" title="${esc(l.url)}">${inner}</button></div>`;
   return /^https?:/.test(l.url) ? `<div class="launch-wrap"><a class="launch" href="${esc(l.url)}" target="_blank" rel="noopener">${inner}</a></div>` : `<div class="launch-wrap"><span class="launch off" title="${tr("serve 経由で使えます")}">${inner}</span></div>`;
 }
 // 「まとめて開く」: パネルの中の起動ボタンを、少し間をあけて順に押す（アプリ内で開く Markdown・この PC に無いアプリは除く）
 const launchAllBtn = (n) => SERVED && n >= 2 ? `<button class="btn sm launch-all" data-launch-all title="${tr("このまとまりの {0} 件を全部開く", { 0: n })}">${tr("{0}まとめて開く", { 0: I.play || "" })}</button>` : "";
+function launchRequest(button) {
+  const { launchLink, idx, workFolder, launch } = button.dataset;
+  return launchLink ? { project: launchLink, link: Number(idx), folder: workFolder } : { id: launch };
+}
 async function launchAll(btn) {
   const sec = btn.closest("section"); if (!sec || btn.disabled) return;
   const bs = [...sec.querySelectorAll(".launch[data-launch], .launch[data-launch-link]")].filter((b) => !b.classList.contains("missing"));
   if (!bs.length) return; btn.disabled = true; const ng = [];
   for (const b of bs) {
     b.classList.add("busy");
-    try { await api("/api/launch", b.dataset.launchLink ? { project: b.dataset.launchLink, link: +b.dataset.idx } : { id: b.dataset.launch }); }
+    try { await api("/api/launch", launchRequest(b)); }
     catch (e) { ng.push(`${b.dataset.title}（${e.message}）`); }
     b.classList.remove("busy"); await new Promise((r) => setTimeout(r, 400));   // 一度に開くと Windows 側で取りこぼすことがある
   }
@@ -110,7 +116,7 @@ function viewLauncher() {
 }
 async function doLaunch(btn) {
   if (btn.classList.contains("busy")) return; btn.classList.add("busy");
-  try { const r = await api("/api/launch", btn.dataset.launchLink ? { project: btn.dataset.launchLink, link: +btn.dataset.idx } : { id: btn.dataset.launch }); toast(tr("{0} を起動しました", { 0: r.launched || btn.dataset.title }));
+  try { const r = await api("/api/launch", launchRequest(btn)); toast(tr("{0} を起動しました", { 0: r.launched || btn.dataset.title }));
     const k = btn.dataset.launchLink ? `link:${btn.dataset.launchLink}:${btn.dataset.idx}` : btn.dataset.launch; LAUNCH.usage = { ...LAUNCH.usage, [k]: { n: launchUse(k).n + 1, last: new Date().toISOString() } }; }
   catch (e) { toast(tr("起動できませんでした: {error}", { error: e.message }), "err"); }
   setTimeout(() => btn.classList.remove("busy"), 800);

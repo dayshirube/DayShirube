@@ -33,7 +33,7 @@
 .rl-app .rl-ac-day { display: grid; grid-template-columns: minmax(60px, 94px) minmax(0, 1fr); align-items: start; gap: 10px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 12px; }
 .rl-app .rl-ac-day h4 { margin: 5px 0 0; font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--ink-2); }
 .rl-app .rl-ac-day ul { list-style: none; margin: 0; padding: 0; }
-.rl-app .rl-ac-day li + li { border-top: 1px solid var(--ring); }
+.rl-app .rl-ac-day li:where(:not(:first-child)) { border-top: 1px solid var(--ring); }
 .rl-app .rl-ac-entry { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; width: 100%; min-width: 0; text-align: left; font: inherit; padding: 6px 5px; border: 0; background: transparent; color: var(--ink); border-radius: 6px; cursor: pointer; }
 .rl-app .rl-ac-entry:hover { background: var(--surface-2); }
 .rl-app .rl-ac-entry:hover strong { text-decoration: underline; text-underline-offset: 3px; }

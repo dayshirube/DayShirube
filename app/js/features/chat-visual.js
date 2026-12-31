@@ -60,6 +60,7 @@ const chatVisual = (() => {
   }
   function findSource(tab) {
     if (!tab || tab.message === null || chpOwner !== chatPanelKey() || !CHP.tabs.includes(tab)) return null;
+    chatLater.whole(document.querySelector(`.chat-log[data-pane="${CH.ap}"]`));
     const msg = document.querySelector(`.chat-log[data-pane="${CH.ap}"] .chat-msg.ai:not(.live)[data-ct-msg="${tab.message}"]`);
     const button = msg?.querySelectorAll("[data-visual-open]")[tab.position];
     const info = button && blockInfo(button);
@@ -138,6 +139,7 @@ const chatVisual = (() => {
     tab.expected = { text: answer.text, user: user.text, index: run.msgs.indexOf(answer),
       suggestion: user.text.startsWith(draft.prefix) ? suggestedNote(answer.text) : undefined };
     const pane = paneOfMsgs(run.msgs);
+    chatLater.whole(document.querySelector(`.chat-log[data-pane="${pane}"]`));
     const msg = document.querySelector(`.chat-log[data-pane="${pane}"] .chat-msg.ai:not(.live)[data-ct-msg="${tab.expected.index}"]`);
     if (msg && !chatTyping(answer)) queueMicrotask(() => { if (msg.isConnected) enhance(msg); });
   }
@@ -671,5 +673,5 @@ const chatVisual = (() => {
     return tab?.fields ?? inputs.get(node);
   }
 
-  return { sent, finished, show, mapReady, sourceMessage, remember, saved, label, openSaved };
+  return { enhance, sent, finished, show, mapReady, sourceMessage, remember, saved, label, openSaved };
 })();

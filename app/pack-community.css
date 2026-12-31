@@ -85,7 +85,8 @@
   color:var(--ink); border:none; border-radius:10px; padding:10px; transition:background .16s var(--ease);
 }
 /* With the detail open beside the list, the highlight already says where a row leads. */
-.pc-split:has(.pc-detail) .pc-thread > svg:last-child { display:none; }
+.pc-split:has(.pc-detail) .pc-thread { --pc-thread-go:none; }
+.pc-thread > svg:last-child { display:var(--pc-thread-go,block); }
 .pc-thread > svg:first-child { align-self:flex-start; margin-top:3px; color:var(--ink-2); }
 .pc-thread span,.pc-idea span:not(.pc-medal),.pc-option span { flex:1; min-width:0; display:grid; gap:4px; }
 .pc-thread b,.pc-idea small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }

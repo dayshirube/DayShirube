@@ -22,7 +22,8 @@ in the comment at its top (docs/code-structure.md):
   // Args: {workspace}/data/trend-watch - --builtin    what follows the browser; {workspace}: your own, to read from
 
 Browser tests run without a port (tests/pipe-fixture.cjs), so parallel runs and other sessions do not collide and a
-command sandbox can run them. This does not replace tools/release.py prepush, which runs everything before a push.
+command sandbox can run them. All sessions together run only a few at a time (tests/browser_slot.py).
+This does not replace tools/release.py prepush, which runs everything before a push.
 Exit code: 0 all passed, 1 something failed, 2 something could not be checked (no such test, a missing tool,
 or a test that cannot run this way).
 """
@@ -47,6 +48,7 @@ HERE = Path(__file__).resolve().parent
 APP = HERE.parent
 sys.path[:0] = [str(APP / "tools"), str(HERE)]
 
+import browser_slot  # noqa: E402
 import prepush  # noqa: E402
 import verify_outside  # noqa: E402
 
@@ -237,7 +239,19 @@ def resolve(words: list[str]) -> tuple[list[Path], list[Path], list[str], list[s
     return list(dict.fromkeys(files)), [t for t in dict.fromkeys(tests) if t.name not in photos], notes, unknown
 
 
+@lru_cache(maxsize=None)
+def say_once(text: str) -> None:
+    print("· " + text, flush=True)
+
+
 def run(cmd: list[str], env: dict[str, str], timeout: int, log: Path, outside: bool = False) -> tuple[int, float]:
+    if not env:
+        return run_now(cmd, env, timeout, log, outside)
+    with browser_slot.slot(say_once):   # a browser test: waiting for other sessions does not count as its time
+        return run_now(cmd, {**env, browser_slot.HELD: "1"}, timeout, log, outside)
+
+
+def run_now(cmd: list[str], env: dict[str, str], timeout: int, log: Path, outside: bool) -> tuple[int, float]:
     start = time.monotonic()
     home = log.parent / "home"
     setup = declared(Path(cmd[1]), "Setup") if cmd[1].endswith(".cjs") and env else []

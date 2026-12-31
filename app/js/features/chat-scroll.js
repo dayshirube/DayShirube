@@ -31,6 +31,27 @@ function chatAnchorSave(b) {
   }
 }
 
+// Folding a finished reply's progress (chat-progress.js) moves many rows into one, so the row being read cannot be found by
+// its place. Remember the message at the top of the view, and open the fold again when that message went into it.
+function chatReadingMessage(b) {
+  if (chatPinned(b.dataset.pane)) return null;
+  const top = b.getBoundingClientRect().top;
+  for (const el of b.querySelectorAll("[data-ct-msg]")) {
+    if (el.closest("details:not([open])")) continue;   // Chrome still gives a hidden row a position
+    const r = el.getBoundingClientRect();
+    if (r.bottom > top) return { id: el.dataset.ctMsg, off: r.top - top };
+  }
+  return null;
+}
+function chatKeepReading(b, reading) {
+  const el = b.querySelector(`[data-ct-msg="${reading.id}"]`);
+  if (!el) return;
+  const fold = el.closest(".chat-progress");
+  if (fold) fold.open = true;
+  b.scrollTop += el.getBoundingClientRect().top - b.getBoundingClientRect().top - reading.off;
+  chatAnchorSave(b);
+}
+
 // 本人の操作の直後のスクロールだけを、本人のスクロールとみなす（描き直しで位置が詰められたときの scroll は数えない）
 const chatUserMark = () => { chatUserAt = Date.now(); };
 document.addEventListener("wheel", (e) => { if (e.target.closest?.(".chat-log")) chatUserMark(); }, { capture: true, passive: true });

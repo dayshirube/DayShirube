@@ -135,7 +135,9 @@ class ChatNotification(unittest.TestCase):
             folder = Path(folder)
             notification_history.record(folder, [("due", "due", "Quote", "MISC-1")])
             notification_history.record(folder, [(f"c{n}", "chat", "Chat", f"s{n}") for n in range(150)])
-            items = notification_history.status(folder)["items"]
+            status = notification_history.status(folder)
+            items = status["items"]
+            self.assertEqual(status["unread"], 151)
             self.assertEqual(len(items), notification_history.HISTORY_LIMIT + 1)
             self.assertEqual(items[-1]["id"], "due")
 

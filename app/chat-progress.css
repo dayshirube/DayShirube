@@ -1,0 +1,8 @@
+/* Words written while working, and the row they fold into once the reply ends (js/core/chat-progress.js). PC and phone. */
+.chat-msg.ai.note .chat-md, .m-msg.ai.note { font-size: calc(13px * var(--fs, 1)); color: color-mix(in srgb, var(--ink-2) 65%, var(--ink-3)); }
+.chat-msg.ai.note .chat-md :is(b, strong, code), .m-msg.ai.note :is(b, strong, code) { color: inherit; }
+.chat-progress[open] { width: 100%; max-width: 100%; }
+/* No late margin: opening the fold must not move the line being read (chatKeepReading) */
+:is(.chat-tools, .m-tools).chat-progress[open] > summary { margin-bottom: 0; }
+.chat-progress-body { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 4px 6px; padding-left: 12px; border-left: 2px solid var(--line); }
+.chat-progress-body > * { min-width: 0; }

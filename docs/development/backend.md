@@ -26,6 +26,7 @@
 | `pc_health_mac.py` | macOS の CPU・メモリ（プレッシャー・圧縮・スワップ）・熱・ディスク・起動してからの日数・プロセス・電源を読み、電源設定やアクティビティモニタを開く |
 | `pc_ai.py` | PC の状態の「AI・Bridge が使っている分」。Claude Code・Codex・serve とその子孫のプロセスを ps で集める（macOS・WSL 共通） |
 | `pc_watch.py` | PC の状態の「見張る」。数十秒のあいだ CPU を数秒おきに測り、推移と重かったプロセスを返す |
+| `pc_apps_mac.py` | 負荷の推移のアプリ別（macOS）。処理ごとに持ち主のアプリを macOS に聞き、メモリ・CPU と内訳をまとめる |
 | `pc_monitor_wsl.py` | WSL から測る Windows と WSL の負荷（負荷の推移）。監視中だけ PowerShell を1つ開いておき、30秒ごとに値を聞く |
 | `pc_disk.py` | PC の「ディスク」。大きいフォルダを `du` の並列で測り、種類と片付け方の目安を付ける（読むだけ。`/api/pc/disk`） |
 | `pc_disk_history.py` | ドライブごとに直近30日分の空き容量を保持し、空きが50 GB未満になった時に通知の要否を判定する |
@@ -77,6 +78,7 @@
 | `spare_queue.py` | 空いたらやる（余りそうな週の枠で、読むだけの仕事を動かす。`docs/spare.md`） |
 | `look_ahead.py` | 調べ物を先に進める（タスクの選び方、AI への依頼文、返事の検査。`docs/spare.md`） |
 | `loose_ends.py` | 途中の話を拾う（会話の選び方、AI への依頼文、返事の検査、本人の答えの控え。`docs/loose-ends.md`） |
+| `chat_transcripts.py` | 会話の記録（追記だけのファイル）を、前に読んだ所の続きから読む。伏せたあとの内容を最近の8会話ぶんメモリに持つ |
 | `chat_requests.py` | AI 間の依頼と結果をローカルの SQLite に保存する |
 | `pcsync.py` | PC 間の同期（ワークスペースの Git の取り込み・送り出し・競合の検出・状態）と、PC ごとのパスの読み替え（`local_path`。`data/local.yaml`） |
 | `task_sync.py`・`task_sync_file.py`・`task_sync_gate.py` | 選んだ大枠のタスクだけを Cloud の入口で PC 間にそろえる（試作）。1回分の同期・YAML の書き換え・入口とのやり取り。[しくみ](../commands/task-sync.md) |

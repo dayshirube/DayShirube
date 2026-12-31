@@ -23,9 +23,12 @@ async function check(origin, mobile) {
       localStorage.setItem('m-tab', 'chat');
       localStorage.setItem('m-chat', JSON.stringify({ sid: 'live', agent: 'claude' }));
     });
+    const summary = '部品の確認が終わりました。';
+    const verdict = '告知の判定: [{"n":1,"verdict":"none","reason":"The example is not included in the app."}]';
+    const reviewed = summary + '\n\n' + verdict;
     await page.route(url => url.pathname === '/api/chat', route => route.fulfill({
       json: new URL(route.request().url()).searchParams.has('session')
-        ? { history: [{ role: 'user', text: 'Draw it' }, { role: 'assistant', text: 'Earlier reply' }, { role: 'user', text: 'Again' }] }
+        ? { history: [{ role: 'user', text: 'Draw it' }, { role: 'assistant', text: reviewed }, { role: 'user', text: 'Again' }] }
         : { sessions: [session], running: [], cli: true },
     }));
     const data = { ui: { language: 'ja' }, projects: [] };
@@ -35,15 +38,16 @@ async function check(origin, mobile) {
     }
     await page.goto(origin + (mobile ? '/m.html' : '/#/chat'), { waitUntil: 'domcontentloaded' });
     const log = page.locator(mobile ? '#m-chat-log' : '.chat-log').first();
-    await log.getByText('Earlier reply').waitFor();
+    await log.getByText(summary, { exact: false }).waitFor();
     if (mobile) await page.waitForFunction(() => M.freshD && M.histSid === 'live' && !M.loadingSid);
 
     // Paint and look at once: a preview must not wait for a pause in the stream.
     const show = (text, live = true) => page.evaluate(({ text, live, mobile }) => {
       const msgs = mobile ? M.msgs : CH.panes[0].msgs;
       let m = msgs.at(-1);
-      if (m.role !== 'assistant') {
-        msgs.push(m = { role: 'assistant', live: true, text: '' });
+      if (m.role === 'user') msgs.push(m = { role: mobile ? 'ai' : 'assistant' });
+      if (live && !m.live) {
+        m.live = true;
         if (!mobile) CH.runs.job = { job: 'job', sid: 'live', msgs, started: Date.now(), phase: 'write', noStream: true };
       }
       m.text = text;
@@ -61,6 +65,21 @@ async function check(origin, mobile) {
     }, { text, live, mobile });
 
     const reply = log.locator(mobile ? '.m-msg.ai' : '.chat-msg.ai').last();
+    assert.equal((await reply.textContent()).trim(), summary, 'history hides the recording line');
+    const examples = [verdict + '\nNext line', '告知の判定: [1]', '告知の判定: 確認済み', '~~~text\n' + verdict, fence('text', verdict)];
+    assert.deepEqual(await page.evaluate(({ examples, verdict }) => [
+      ...examples.map(text => chatReveal.textOf({ role: 'assistant', text })),
+      chatReveal.textOf({ role: 'user', text: verdict }),
+    ], { examples, verdict }), [...examples, verdict]);
+    for (const tail of ['告知', '告知の判定: ', verdict.slice(0, 27), verdict]) {
+      await show(summary + '\n\n' + tail);
+      assert.equal((await reply.textContent()).trim(), summary, 'no partial verdict during streaming');
+    }
+    await show(reviewed, false);
+    assert.equal((await reply.textContent()).trim(), summary);
+    assert.equal(await page.evaluate(mobile => (mobile ? M.msgs : CH.panes[0].msgs).at(-1).text, mobile), reviewed);
+    if (!mobile) assert.equal(await page.evaluate(() => chatTools.textOf(CH.panes[0].msgs.at(-1))), summary);
+    if (process.env.ADVISORY_SHOTS) await page.screenshot({ path: process.env.ADVISORY_SHOTS + (mobile ? '/phone.png' : '/pc.png') });
     const header = '集計結果です。\n\n| 項目 | 件数 | 内容 |', divider = '\n| --- | ---: | --- |';
     const one = header + divider + '\n| 受信 | 12 | 確認済み |\n';
     for (const tail of ['', '\n', '\n| --- | --']) {

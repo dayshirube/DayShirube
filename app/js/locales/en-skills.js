@@ -2,6 +2,14 @@
 "use strict";
 
 Object.assign(UI_MESSAGES_EN, {
+  "反映済みの候補": "Possibly covered",
+  "反映済みにする": "Mark as covered",
+  "気づき {n}件": "Notes: {n}",
+  "気づき {n}件 · 論点 {g}件": "Notes: {n} · Topics: {g}",
+  "この案に未反映の気づき {n}件": "Notes outside this draft: {n}",
+  "各3問 · なし {x} / 現行 {y} / 改善案 {z}": "Out of 3 · No skill {x} / Current {y} / Proposed {z}",
+  "比較は Claude Code で架空の依頼を3問試します。1案につき最大4回呼び出します。": "Claude Code tests 3 simulated requests with up to 4 calls per proposal.",
+  "小さな直しも比較試験に合格した場合だけ自動で採用します。": "Only small changes that pass comparison tests are applied automatically.",
   "気づき1件から案を作り、権限・承認・送信・公開・削除に関する表現を検出すると確認待ちにします":
     "Draft improvements from a single note. Even a one-line change waits for review if we detect wording about permissions, approval, sending, publishing or deletion.",
   "合うスキルが無かった依頼から、新しいスキルの案を作る": "Draft new skills from requests no skill matched",

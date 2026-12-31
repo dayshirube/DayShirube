@@ -61,7 +61,7 @@ class Follow(unittest.TestCase):
         self.assertEqual(child["reply_mode"], "reply")
         self.assertFalse(self.start.call_args.kwargs["ask"])
         self.assertIn("資料の案内文", child["user_request"])
-        self.assertIn(session_follow.LIMIT[0], child["user_request"])
+        self.assertIn("この会話の情報だけで回答し、変更や送信、承認は行わないでください。", child["user_request"])
         self.assertNotIn(child["follow_reason"], child["user_request"])
         child.update(done=True,events=[dict(k="text",text="下書きです。"),dict(k="done",ok=True)])
         tasks._session_review_record("child",child)
@@ -134,6 +134,34 @@ class Follow(unittest.TestCase):
             session_instruction.choose("codex",dict(row,request="[REDACTED]"),"en")
         generate.assert_not_called()
 
+    def test_display_languages_and_consent(self):
+        self.job.update(started="2026-01-01T09:00:00")
+        prompts = tasks.ai_sessions_overview({"brief": ["1"], "review": ["first"]})["brief"]["prompts"]
+        self.assertEqual(set(prompts), set(session_follow.LANGUAGES))
+        for kind in ("prepare", "check", "secretary"):
+            self.assertEqual(len({row[kind] for row in prompts.values()}), 10)
+        for code, row in prompts.items():
+            with self.subTest(language=code):
+                for kind, text in row.items():
+                    req = dict(self.req, kind=kind, language=code, message=text)
+                    with self.assertRaises(ValueError):
+                        tasks.ai_sessions_follow(dict(req, message=text + "!"))
+                    tasks.ai_sessions_follow(req)
+                    grant = self.job.pop("follow_grant")
+                    self.assertEqual((grant.language, grant.message), (code, text))
+        with self.assertRaises(ValueError):
+            tasks.ai_sessions_follow(dict(self.req, language="unknown"))
+
+    def test_localized_secretary_keeps_reply_only_limit(self):
+        generate = self.secretary(subject="Plan de vente", evidence="de vente", reason="Le plan reste à rédiger.")
+        self.req.update(language="fr", message=session_follow.prompt("secretary", "fr"))
+        self.finish("Le plan de vente est à préparer.")
+        self.dispatch()
+        self.assertIn("Language: French.", generate.call_args.args[2])
+        message = self.start.call_args.args[0]
+        self.assertIn("Plan de vente", message)
+        self.assertTrue(message.endswith("Ne modifie rien, n’envoie rien et n’approuve aucune action."))
+
     def test_english_codex_plans(self):
         generate = self.secretary()
         self.req.update(language="en",agent="codex",message=session_follow.prompt("secretary","en"))
@@ -143,7 +171,7 @@ class Follow(unittest.TestCase):
         self.dispatch()
         self.assertEqual(generate.call_args.args[0], "codex")
         self.assertIn("Compare", self.start.call_args.args[0])
-        self.assertIn(session_follow.LIMIT[1], self.start.call_args.args[0])
+        self.assertIn("Use only this conversation. Do not make changes, send anything or approve actions.", self.start.call_args.args[0])
 
     def test_secretary_rechecks_seen_during_generation(self):
         generate = self.secretary()

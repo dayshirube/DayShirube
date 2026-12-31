@@ -113,9 +113,10 @@ body.side-resizing iframe { pointer-events: none; }
   }
   .sidebar-dock > .side-resizer { position: absolute; }
   .edge-bar > * { opacity: 0; pointer-events: none; transition: opacity .16s var(--ease); }
-  .edge-bar:is(:hover:not(.dismissed), :has(:focus-visible), .key-at) > *,
-  body.side-resizing .sidebar-dock > * { opacity: 1; pointer-events: auto; }
-  .edge-bar:has(:focus-visible) > * { transition: none; }
+  /* The children are named: with "> *" after :has(), every change anywhere on the page restyles all of it (docs/development/frontend.md) */
+  .edge-bar:is(:hover:not(.dismissed), :has(:focus-visible), .key-at) > :where(.sidebar, .side-resizer, .topbar),
+  body.side-resizing .sidebar-dock > :where(.sidebar, .side-resizer) { opacity: 1; pointer-events: auto; }
+  .edge-bar:has(:focus-visible) > :where(.sidebar, .side-resizer, .topbar) { transition: none; }
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px; font-weight: 700; font-size: calc(18px * var(--fs, 1)); letter-spacing: -.02em; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: #fff;
@@ -748,7 +749,7 @@ dialog.ask .task-terms .ds-stepper:focus-within { box-shadow: inset 0 0 0 2px va
 .task-due > button.empty-date { color: var(--ink-2); font-weight: 400; }
 .task-due > button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .task-due > button:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 2px var(--accent); }
-.task-due > input:focus + button { opacity: 0; pointer-events: none; }
+.task-due > input:where([type]):focus + button { opacity: 0; pointer-events: none; }
 dialog.ask .err { margin: 0; color: var(--critical); font-size: calc(13px * var(--fs, 1)); }
 .ask-actions .btn svg { width: 14px; height: 14px; }
 .btn.danger { color: var(--critical); }
@@ -1503,7 +1504,8 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-approve.done.ok svg { color: var(--good); }
 .chat-approve.done .chat-approve-text { font-size: calc(11px * var(--fs, 1)); background: none; padding: 0; max-width: 360px; }
 .chat-approve-state svg { width: 14px; height: 14px; }
-.chat-msg.ai:has(~ .chat-msg.user) .chat-choice { opacity: .5; pointer-events: none; }
+.chat-later { display: none; }   /* chat-later.js */
+.chat-msg.ai.answered .chat-choice {   /* chat-live-row.js */ opacity: .5; pointer-events: none; }
 .chat-quote { position: relative; margin-bottom: 12px; border-left: 4px solid var(--accent); border-radius: 0 10px 10px 0; background: var(--surface-2); }
 .chat-quote > blockquote { margin: 0; border: 0; background: transparent; }
 /* Sits on the corner: it only overlaps the quote's own padding, so the text keeps the full width. */
@@ -1530,6 +1532,7 @@ button.sec-ref:hover { background: color-mix(in srgb, var(--warning) 24%, transp
 .chat-md img, .chat-tool-images img { display: block; max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 10px; }
 .chat-file-pick { display: inline-flex; gap: 2px; margin-inline: .35em; vertical-align: middle; }
 .chat-img-zoom.chat-inline-image { display: inline-block; max-width: 100%; border: 0; background: transparent; vertical-align: middle; }
+.chat-md br + .chat-inline-image { margin-block: 6px; }
 /* A picture from the web, with its source underneath (chatImageFigure). */
 .chat-md .chat-fig { display: inline-flex; flex-direction: column; gap: 4px; max-width: 100%; margin: 4px 0; vertical-align: top; }
 .chat-md .chat-fig .chat-img-zoom img { display: block; max-width: min(100%, 560px); max-height: 360px; border-radius: 10px; }
@@ -1979,7 +1982,7 @@ dialog.keys-dlg { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh 
 .wl-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: calc(12px * var(--fs, 1)); }
 
 /* 静かな描き直し（同じ画面の更新）: アニメーション・トランジションを止める */
-#view.quiet *, #view.quiet *::before, #view.quiet *::after { animation: none !important; transition: none !important; }
+#view.quiet *, #view.quiet *::before, #view.quiet *::after, #view .quiet-part *, #view .quiet-part *::before, #view .quiet-part *::after { animation: none !important; transition: none !important; }
 /* チャット: 連続するツールの行は1つにまとめる */
 .chat-tools { align-self: flex-start; max-width: 92%; font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 /* 返事を流して出すときのカーソル（最後の段落の末尾で点滅） */
@@ -2141,7 +2144,7 @@ button.chat-attach { cursor: pointer; } button.chat-attach:hover { box-shadow: i
 
 /* Today: tasks are rows of their panel, not cards inside a card. The project colour stays on the dot and the check */
 .view[data-route="today"] .grid-2 .panel > .stack { gap: 0; }
-.view[data-route="today"] .grid-2 .panel > .stack > * + * { border-top: 1px solid var(--line); }
+.view[data-route="today"] .grid-2 .panel > .stack > :where(:not(:first-child)) { border-top: 1px solid var(--line); }
 .view[data-route="today"] .grid-2 .task { grid-template-columns: minmax(0, 1fr); margin-inline: -10px; padding: 14px 10px; border-radius: 0; background: none; box-shadow: none; }
 .view[data-route="today"] .grid-2 .task::before { content: none; }
 .view[data-route="today"] .grid-2 .task:is(:hover, :focus-visible) { transform: none; background: var(--surface-2); }
@@ -2204,7 +2207,7 @@ button.chat-attach { cursor: pointer; } button.chat-attach:hover { box-shadow: i
 .start-agent .copy-btn, .start-agent [data-copy] { flex: none; }
 .start-plans { list-style: none; margin: 0 0 10px; padding: 0; }
 .start-plans li { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
-.start-plans li + li { border-top: 1px solid var(--line); }
+.start-plans li:where(:not(:first-child)) { border-top: 1px solid var(--line); }
 .start-plan-n { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; font-weight: 600; }
 .start-plan-n small { font-weight: 400; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); }
 .start-plan-p { flex: none; font-size: calc(16px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
@@ -2228,7 +2231,7 @@ button.chat-attach { cursor: pointer; } button.chat-attach:hover { box-shadow: i
 @media (max-width: 760px) {
   .start-cols { grid-template-columns: 1fr; }
   .start-form .setup-dl { grid-template-columns: 1fr; gap: 4px; }
-  .start-form .setup-dl dd + dt { margin-top: 8px; }
+  .start-form .setup-dl dt:where(:not(:first-child)) { margin-top: 8px; }
   .start-form .setup-dl input[name=name] { width: 100%; }
   .start-meet input[name=title] { flex-basis: 100%; min-width: 0; }
   .start-add { flex-wrap: wrap; }
@@ -2475,7 +2478,7 @@ dialog.ne-dlg { width: min(460px, calc(100vw - 32px)); }
 .cpv-bar.solo .cpv-btn { padding: 2px 8px; }
 .cpv-bar.solo .cpv-lang { font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); }
 .cpv-lang { font-size: calc(12px * var(--fs, 1)); font-weight: 700; color: var(--ink-2); letter-spacing: .02em; }
-.cpv-seg button { padding: 3px 10px; font-size: calc(12px * var(--fs, 1)); }
+.cpv-seg button { padding: 3px var(--cpv-seg-pad, 10px); font-size: calc(12px * var(--fs, 1)); }
 .cpv-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 0; border-radius: 10px; font: inherit; font-size: calc(12px * var(--fs, 1)); color: var(--ink-2); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; white-space: nowrap; }
 .cpv-btn[hidden] { display: none; }
 .cpv-btn:hover { color: var(--ink); } .cpv-btn svg { width: 13px; height: 13px; }
@@ -2660,6 +2663,13 @@ dialog.drawio-edit iframe { width: 100%; height: 100%; border: 0; display: block
 .pc-usage-missing { color: var(--ink-2); }
 .pc-usage-track { display: block; height: 3px; background: var(--line); margin-bottom: 3px; border-radius: 3px; }
 .pc-usage-track i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.pc-monitor-apps { margin-top: 16px; }
+.pc-monitor-apps .pc-section-head time { color: var(--ink-2); font-size: .8em; font-variant-numeric: tabular-nums; }
+.pc-monitor-apps .pc-usage-table { margin-top: 4px; }
+.pc-monitor-apps .pc-usage-table th:first-child { width: 62%; }
+.pc-monitor-apps tbody th { font-weight: 600; }
+.pc-monitor-apps th small { display: flex; flex-wrap: wrap; gap: 1px 12px; margin-top: 2px; color: var(--ink-2); font-weight: 400; }
+.pc-monitor-apps[aria-busy="true"] tbody { opacity: .6; }
 .pc-usage-value.memory i { background: color-mix(in srgb, var(--good) 76%, var(--ink)); }
 .pc-advice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 @container (max-width: 720px) {
@@ -2712,7 +2722,7 @@ dialog.drawio-edit iframe { width: 100%; height: 100%; border: 0; display: block
 /* コードのときはパネルの高さを決めて、エディタを残りいっぱいに広げる（パネル自体はスクロールさせない） */
 .drawer.center.doc:has(.mdoc.is-code) { height: var(--doc-h, min(88vh, 900px)); overflow: hidden; display: flex; flex-direction: column; padding-bottom: 18px; }
 .drawer.center.doc.doc-max:has(.mdoc.is-code) { height: calc(100vh - 32px); }
-.drawer.center.doc:has(.mdoc.is-code) > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }   /* パネルの中身の入れ物 */
+.drawer.center.doc:has(.mdoc.is-code) > :where(#drawerBody) { flex: 1; min-height: 0; display: flex; flex-direction: column; }   /* パネルの中身の入れ物 */
 .mdoc.is-code { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mdoc.is-code .mdoc-grid { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
 .mdoc.is-code .mdoc-tree { max-height: none; min-height: 0; }
@@ -3029,7 +3039,7 @@ button.chat-doc-crumb:hover { background: var(--surface-2); color: var(--accent)
 .notify-history-filters { flex-wrap:wrap; margin-top:8px; }
 .notify-history-filters button { min-height:32px; }
 .notify-history-list { list-style:none; margin:8px 0 0; padding:0; max-height:min(45dvh, 360px); overflow:auto; }
-.notify-history-list li + li { margin-top:4px; }
+.notify-history-list li:where(:not(:first-child)) { margin-top:4px; }
 .notify-history-group h4 { margin:12px 0 4px; color:var(--ink-2); font-size:calc(12px * var(--fs, 1)); font-weight:600; }
 .notify-history-group:first-child h4 { margin-top:0; }
 .notify-item { display:grid; grid-template-columns:28px minmax(0, 1fr); column-gap:10px; row-gap:3px; width:100%; padding:8px 10px; text-align:start; overflow-wrap:anywhere; border-radius:10px; }
@@ -3371,6 +3381,15 @@ button.set-about-link { width: 100%; border: 0; border-top: 1px dashed var(--lin
 .bot-bubble .md-body > :first-child { margin-top: 0; } .bot-bubble .md-body > :last-child { margin-bottom: 0; }
 
 /* AIの道具箱 › スキルを育てる */
+[data-sg-panel] { overflow-wrap: anywhere; }
+.sg-theme { border-top: 1px solid var(--line); padding: 10px 0; }
+.sg-theme summary, [data-sg-topic] summary { cursor: pointer; }
+[data-sg-topic] { padding: 12px 0 4px; }
+[data-sg-topic] + [data-sg-topic] { margin-top: 8px; border-top: 1px solid var(--line); }
+[data-sg-topic] .memo-actions, .sg-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+[data-sg-topic] .memo-actions { margin-top: 10px; }
+[data-sg-topic] blockquote { margin: 8px 0; padding: 8px 12px; background: var(--surface-2); white-space: pre-wrap; }
+.sg-meta { font-size: .9em; color: var(--muted); }
 .sg-summary { white-space: pre-wrap; }
 .sg-diff { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: 10px; padding: 12px; }
 .sg-add { color: var(--good); }

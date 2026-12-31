@@ -155,7 +155,7 @@ ds-diagram .dg-canvas svg > text, ds-diagram g[role=button] path { filter: var(-
 ds-diagram .dg-canvas .dg-single { fill: var(--dg-secondary); filter: none; }
 ds-diagram .dg-canvas .dg-group { fill: var(--dg-accent); filter: none; }
 ds-diagram g[role=button] text { fill: var(--dg-ink); }
-ds-diagram g[role=button] text + text { fill: var(--dg-secondary); }
+ds-diagram g[role=button] text:where(:not(:first-of-type)) { fill: var(--dg-secondary); }
 ds-diagram g[role=button]:focus { outline: none; }
 ds-diagram g[role=button]:focus-visible .dg-card { stroke-dasharray: 5 3; }
 ds-diagram g:is(:hover,:focus-visible) .dg-card, ds-diagram .dg-selected { stroke: var(--dg-accent); stroke-width: 2; }

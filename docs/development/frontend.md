@@ -36,6 +36,12 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 
 4px 以下は細い棒や目盛りに使う。まわりの文字に合わせる `em` の指定はそのまま使ってよい。同梱パックも同じ段階を使う。パックだけは、時計・体重・表紙の題名のような1画面に1つの大きな表示に 44px 以上を使ってよい。旅のしおりや帳簿の書き出しなど、単独で開く書類の中は対象外。
 
+`:has()` のあとに続く相手は、クラス・ID・属性で終える（`tests/test_css_has.py` が調べる）。`.a:has(.b) > *` や `.a:has(.b) h3` のように書くと、画面のどこかが変わるたびに、そのタグの全要素の見た目を計算し直す。長い会話では、返事が1文字増えるごとに数千要素になり、カクつく。
+
+- タグしか無い相手には、親に変数を置いて渡す（`.a:has(.b) { --x: 1; }`・`.a h3 { grid-row: var(--x, auto); }`）か、クラスを付ける。
+- `li + li`・`* + *`・`input:checked + span` のように、名前の無い要素どうしの並びで書かない（同じ試験が調べる）。どこかに1つあるだけで、チャットに1行足すたびに会話の半分近くを計算し直す。`li:where(:not(:first-child))`、間に別のタグが挟まるなら `p:where(:not(:first-of-type))`、選択の状態なら `input:where([type]):checked + span` と書く。パックの CSS も同じ。
+- チャットの行では `:has(~ …)` や `:nth-last-child(1 of …)` で前後の行を探さない。後に返事がある行は `.older`、後に本人の発言がある行は `.answered` を使う（`js/features/chat-live-row.js` が描いたあとに付ける）。
+
 | フォルダ | ファイル | 役割 |
 |---|---|---|
 | `js/human/` | `model.js`・`viewer.js` | 採寸値に合わせた人体モデルと WebGL 描画。ボディメイクの画面を開くと読み込む。素材は `app/assets/human/`、生成手順は `tools/human_assets.py` |
@@ -66,7 +72,7 @@ CSS の色は変数（`--page`・`--ink`・`--accent` など）で書き、着�
 | `js/mobile/` | `mobile.js`・`chat.js`・`day.js`・`task.js`・`memo.js`・`doc.js`・`update.js`・`cache.js` | スマホの画面（`m.html`・`mobile.css`）。PC の画面の部品は使わず、これだけで完結。`mobile.js` は土台（API・知らせ・下から出るシート・描画）と今日タブ、`chat.js` はチャット、`day.js` は今日の予定の計算（固定会議・作業できる時間・今の時間帯）、`task.js` はタスクの行と詳細、`memo.js` はメモ、`doc.js` は資料タブ（一覧・検索）と資料を読むシート（チャット・タスクのリンクから）、`update.js` は本体の新しいコードへの切り替え待ちの知らせ、`cache.js` は端末に覚えておく控え（開いたらすぐ出し、裏で取り直す。いちばん先に読む）。`mobile.js` のあとに `update.js` を読む。例外として、生成 UI・注記・タスクの札は PC と共通の `js/features/chat-widgets.js`・`chat-inline.js`・`chat-widgets.css` を読み、スマホで違うところだけ `inline.js` が `CIN_HOST` で差し替える（スマホの入口で通すファイルは `tools/remote.py` の `ALLOW_GET`） |
 | | `nav.js`・`pack.js` | 下タブの選択・並べ替えと「その他」、利用中のパックの隔離枠とスマホ側の窓口 |
 | `js/views/` | `today.js` `today-actual.js` `today-worklog.js` `week.js` `calendar.js` `long.js` `board.js` `projects.js` `people.js` `retro.js` `timeline-edit.js` | タスク管理の画面 |
-| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `docs-word-math.js` `docs-word-finish.js` `sheet-view.js` `number-origin.js` `doc-proof.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `guide-scenes.js` `guide-search.js` `apps.js` `pc.js` `pc-disk.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
+| `js/features/` | `settings-integrations.js` `settings-remote.js` `chat.js` `chat-folds.js` `chat-live-row.js` `chat-later.js` `claude.js` `toolbox.js` `launcher.js` `docs.js` `docs-embed.js` `docs-export.js` `docs-word.js` `docs-word-math.js` `docs-word-finish.js` `sheet-view.js` `number-origin.js` `doc-proof.js` `doc-shot.js` `code-view.js` `ai-edits.js` `code-notes.js` `memo.js` `recorder.js` `minutes.js` `start.js` `guide.js` `guide-scenes.js` `guide-search.js` `apps.js` `pc.js` `pc-disk.js` `bots.js` `bots-home.js` `bots-approve.js` | 機能ごとのまとまり（`chat-folds.js` はチャットの閉じた折りたたみの中身を開いたときに作る係。中身を描かない折りたたみには `data-chat-rows` を付ける、`claude.js` は AI エージェントの利用状況、`agent-setup.js` は AI の接続の確認（引き出し）、`settings-ai.js` は設定 → AI、`start.js` は「はじめに」、`guide.js` は「使い方」（本文は `app/guide/ja/<章>.md`）、`apps.js` は PC に入っているアプリ、`pc.js` は PC の状態） |
 
 画面を足すとき（本体）:
 

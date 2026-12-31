@@ -184,15 +184,19 @@ def refresh_icons(force: bool = False) -> dict:
     return res
 
 
-def launch_project_link(pid: str, idx: int) -> str:
-    """大枠（data/projects/<id>.yaml）の links を開く。https は Chrome、file:// は Windows のエクスプローラー（既定のアプリ）、onenote: は OneNote"""
+def launch_project_link(pid: str, idx: int, folder: str | None = None) -> str:
+    """Resolve the same saved and registered links as the project screen."""
     import subprocess
     from urllib.parse import unquote
     pr = next((x for x in load_projects() if x["id"] == pid), None)
-    links = (pr or {}).get("links") or []
+    links = project_links(pr, load_folders()) if pr else []
     if not pr or not (0 <= idx < len(links)):
         raise ValueError("リンクが見つかりません")
     l = links[idx]
+    if folder is not None and folder != l.get("work_folder"):
+        raise ValueError("作業フォルダの登録が変わりました。画面を更新してください")
+    if l.get("work_folder") and not Path(l["work_folder"]).is_dir():
+        raise ValueError("作業フォルダが見つかりません")
     url = str(l.get("url") or "")
     import launcher_home
     if launcher_home.IS_MAC:   # Mac は open で開く

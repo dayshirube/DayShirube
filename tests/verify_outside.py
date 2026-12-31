@@ -150,7 +150,7 @@ def run(cmd: list[str], env: dict[str, str], timeout: int, log: Path, prepare: C
     try:
         (root / "home").mkdir()
         prepare(root / "ws")
-        mine = outside_env(root, root / "ws") | {k: v for k, v in env.items() if k.startswith("VERIFY_")}
+        mine = outside_env(root, root / "ws") | {k: v for k, v in env.items() if k.startswith(("VERIFY_", "DAYSHIRUBE_TEST_SLOT"))}
         with log.open("wb") as out:
             if spec:
                 port = free_port()

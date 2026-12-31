@@ -62,6 +62,22 @@ const launch = require("./browser-launch.cjs");
     assert.equal(await page.evaluate(id => D.folders.find(f => f.project === id)?.role, project.id), "作業");
     assert.equal(fs.existsSync(path.join(work, "README.md")), false);
 
+    await page.goto(origin + "/#/projects");
+    const card = page.locator(".pcard").filter({ hasText: "新版 #1" });
+    const open = card.locator("[data-launch-link]");
+    assert.equal(await open.getAttribute("data-work-folder"), work);
+    await page.route("**/api/launch", route => route.fulfill({ json: { launched: work } }));
+    const request = page.waitForRequest(r => r.url().endsWith("/api/launch"));
+    await open.click();
+    assert.deepEqual((await request).postDataJSON(), { project: project.id, link: 0, folder: work });
+    await card.locator("[data-open-proj]").click();
+    await page.locator("#drawer [data-project-chat]").click();
+    await page.waitForFunction(path => location.hash === "#/chat" && CH.place === path, work);
+    assert.equal(await page.evaluate(() => CH.proj), project.id);
+    await page.goto(origin + "/#/settings?tab=projects");
+    await row.waitFor();
+    if (!await row.locator("details").evaluate(el => el.open)) await row.locator("summary").click();
+
     const picker = page.locator("#filters [data-chat-pick]");
     await picker.press("Enter");
     const option = page.locator(`#filters [data-proj="${project.id}"]`);
@@ -75,6 +91,7 @@ const launch = require("./browser-launch.cjs");
     await row.getByText("作業フォルダ（0件）").waitFor();
     assert.ok(fs.existsSync(notes));
     assert.equal(await page.evaluate(id => D.folders.some(f => f.project === id), project.id), false);
+    assert.equal(await page.evaluate(id => D.projects.find(p => p.id === id).links.length, project.id), 0);
     assert.deepEqual(errors, []);
     console.log("Project creation, validation, rename, color and work-folder registration passed");
   } finally {

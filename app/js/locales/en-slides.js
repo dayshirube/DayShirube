@@ -210,7 +210,6 @@ Object.assign(UI_MESSAGES_EN, {
   "同じ所が外でも直されたため、新しいほうを表示しています。「元に戻す」で自分の変更に戻せます。": "The same part was also changed elsewhere, so the newer version is shown. Undo brings your change back.",
   "AI の直しを反映しました。「元に戻す」で前の内容に戻せます。": "The change from outside this editor is now shown. Undo brings back the previous version.",
   "更新されたページをここでは編集できないため、編集を閉じました。": "The updated page cannot be edited here, so the editor was closed.",
-  " ほか{0}件": " and {0} more",
   "{0}ページ目": "Slide {0}",
   "選択中 {0}": "Selected: {0}",
   "［見ている場所: スライド「{0}」（ID {1}）の{2}ページ目（{3}）「{4}」{5}］": "[On screen: slide {2} ({3}) “{4}” of the deck “{0}” (ID {1}){5}]",

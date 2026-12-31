@@ -49,6 +49,27 @@ const launchChromium = require('./browser-launch.cjs');
     await paint({ ...row, copied: true, proposal: { ...row.proposal, stale: false } });
     assert.match(await grown.innerText(), /自分用のコピー/);
     assert.equal(await grown.locator('[data-sg-action="adopt"]').count(), 1);
+    // A topic only sends its own server-issued id. Failed trials cannot be accepted.
+    const item = { id: "first", notes: ["one"], theme: "Scope", summary: "<img>", kind: "review", diff: row.proposal.diff };
+    const grouped = { ...row, notes: [{ id: "one", text: "First" }, { id: "two", text: "Second" }],
+      topics: [item, { ...item, id: "second", notes: ["two"], held: true }],
+      proposal: { ...row.proposal, diff: "", notes: ["one","two"], stale: false } };
+    await paint(grouped);
+    assert.equal(await grown.locator("article img").count(), 0);
+    assert.equal(await grown.locator(".sg-theme").count(), 1);
+    assert.equal(await grown.locator('[data-sg-action="adopt"]').count(), 0);
+    assert.equal(await grown.locator('[data-sg-action="resume"]').count(), 1);
+    await grown.locator('[data-sg-action="verify"]').click();
+    await page.waitForFunction(() => !SKILL_GROW.busy);
+    assert.deepEqual(sent.at(-1), { action:"verify", name:"trend", scope:row.scope, id:"first" });
+    item.trial = { passed:false, baseline:0, before:2, after:2 };
+    await paint(grouped);
+    assert.equal(await grown.locator('[data-sg-action="adopt"]').count(), 0);
+    item.trial = { passed:true, baseline:0, before:2, after:3 };
+    await paint(grouped);
+    await grown.locator('[data-sg-action="adopt"]').click();
+    await page.waitForFunction(() => !SKILL_GROW.busy);
+    assert.deepEqual(sent.at(-1), { action:"adopt", name:"trend", scope:row.scope, id:"first" });
     assert.deepEqual(errors, []);
     console.log('skill-grow-seed: ok');
   } finally {

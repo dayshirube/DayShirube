@@ -46,7 +46,7 @@
 .tr-banner-content h1 { font:650 clamp(28px,4.4cqw,58px)/1.35 var(--tr-serif); letter-spacing:.035em; margin:5px 0 12px; }
 .tr-trip-meta { gap:10px; flex-wrap:wrap; font-size:calc(12px * var(--fs, 1)); font-weight:600; }
 .tr-trip-meta>span { display:inline-flex; gap:5px; align-items:center; }
-.tr-trip-meta>span+span { border-left:1px solid #ffffff66; padding-left:10px; }
+.tr-trip-meta>span:where(:not(:first-of-type)) { border-left:1px solid #ffffff66; padding-left:10px; }
 .tr-trip-meta .tr-icon { width:14px; height:14px; }
 .tr-banner-credit { position:absolute; right:8px; bottom:5px; max-width:45%; line-height:1.2; text-align:right; }
 .tr-banner-credit .tr-credit { padding:2px 6px; border-radius:4px; background:#14251fba; }

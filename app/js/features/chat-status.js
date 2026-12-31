@@ -89,7 +89,7 @@ function chatStatusHtml(i) {
   const step = current ? `<span class="chat-status-t cs-running">${esc(current.label)}</span>` : "";
   const time = chatElapsed(Date.now() - (r.started || Date.now()));
   const elapsed = r.shells?.size ? tr("依頼から {time}", { time }) : time;
-  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}${r.workModel ? `<small>${esc(r.workModel)}</small>` : ""}<span class="memo-spacer"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>${chatWatch.button(r)}` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
+  return `<span class="chat-spin"></span><b class="chat-shimmer">${esc(label)}</b>${step}${r.workModel ? `<small>${esc(r.workModel)}</small>` : ""}<span class="memo-spacer chat-status-gap"></span><small>${esc(elapsed)}</small>${progress ? `<button type="button" class="btn sm" data-ct-open="progress">${tr("進捗")}</button>${chatWatch.button(r)}` : ""}${chatShellsHtml(r, progress)}${chatAgentsHtml(r)}`;
 }
 // Second line of a running conversation in the list: what it is doing and for how long (e.g. "Editing a file… · 1:20")
 function chatRunLine(r) {

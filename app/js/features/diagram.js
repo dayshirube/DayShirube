@@ -73,8 +73,50 @@
       throw Error(tr("{line}行目　{detail}", { line: n, detail: message }));
     }
     if (src.length > 32000) fail(tr("32,000文字以内にしてください"), 1);
-    const rows = src.split(/\r?\n/);
-    for (let row of rows) {
+    function addNode(id, name, role = "node", icon, detail) {
+      if (["scene", "type", "layout", "title", "group", "actor", "case"].includes(id))
+        fail(tr("予約語は ID に使えません"));
+      if (nodes.has(id)) fail(tr("指定が重複しています") + "　" + id);
+      if (nodes.size >= 40) fail(tr("部品は40個までです"));
+      if (icon && !Object.hasOwn(icons, icon) && !Object.hasOwn(lineIcons, icon))
+        warnings.push(tr("{line}行目　未登録のアイコン @{icon}", { line, icon }));
+      nodes.set(id, { id, name, role, icon, detail, line });
+    }
+    function addEdge(a, op, b, label) {
+      if (a === b) fail(tr("自分自身への接続は未対応です"));
+      const key = [a, op, b].join(" ");
+      if (!edges.has(key)) edges.set(key, { a, b, op, key, line, label });
+      return key;
+    }
+    // Some saved replies use a JSON flow instead of diagram lines. Keep labels
+    // as text, sharing the same limits, identity checks and reference validation.
+    let direction;
+    const jsonFlow = src.trimStart().startsWith("{");
+    if (jsonFlow) {
+      line = 1;
+      const invalid = () => fail(tr("部品または接続を確認してください。例　web -> api"));
+      const validId = (id) => typeof id === "string" && idOnly.test(id);
+      let data;
+      try {
+        data = JSON.parse(src);
+      } catch {
+        invalid();
+      }
+      if (data.type !== "flow" || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) invalid();
+      direction = data.direction ?? "LR";
+      if (!["TB", "LR"].includes(direction)) invalid();
+      layout = "flow";
+      if (typeof data.title === "string") title = data.title;
+      for (const n of data.nodes) {
+        if (!validId(n?.id) || typeof n.label !== "string" || !n.label.trim()) invalid();
+        addNode(n.id, n.label);
+      }
+      for (const e of data.edges) {
+        if (!validId(e?.from) || !validId(e.to) || (e.label != null && typeof e.label !== "string")) invalid();
+        addEdge(e.from, "->", e.to, e.label);
+      }
+    }
+    for (const row of jsonFlow ? [] : src.split(/\r?\n/)) {
       line++;
       if (!row.trim() || row.trimStart().startsWith("#")) continue;
       if (row.includes("\t")) fail(tr("scene の手順だけを半角空白2つで字下げします"));
@@ -133,13 +175,7 @@
         }
         if ((m = nodeRow.exec(s))) {
           let [, role = "node", id, name = m[2], icon, detail] = m;
-          if (["scene", "type", "layout", "title", "group", "actor", "case"].includes(id))
-            fail(tr("予約語は ID に使えません"));
-          if (nodes.has(id)) fail(tr("指定が重複しています") + "　" + id);
-          if (nodes.size >= 40) fail(tr("部品は40個までです"));
-          if (icon && !Object.hasOwn(icons, icon) && !Object.hasOwn(lineIcons, icon))
-            warnings.push(tr("{line}行目　未登録のアイコン @{icon}", { line, icon }));
-          nodes.set(id, { id, name, role, icon, detail, line });
+          addNode(id, name, role, icon, detail);
           continue;
         }
       }
@@ -161,10 +197,8 @@
       if (parts.length > 3 && indent) fail(tr("1手順に矢印を1つだけ書きます"));
       for (let i = 0; i < parts.length - 2; i += 2) {
         let [a, op, b] = parts.slice(i, i + 3);
-        if (a === b) fail(tr("自分自身への接続は未対応です"));
         if (op === "--" && indent) fail(tr("図の種類と部品の書き方を確認してください"));
-        let key = [a, op, b].join(" ");
-        if (!edges.has(key)) edges.set(key, { a, b, op, key, line });
+        const key = addEdge(a, op, b);
         if (scene) scene.steps.push({ key, note, bad, line });
       }
     }
@@ -198,6 +232,7 @@
       title: title || tr("構成図"),
       type,
       layout,
+      direction,
       warnings,
     };
   }
@@ -335,10 +370,13 @@
     const groupedFlow = !plan && !uc && !layers && groups.length > 0;
     const margin = uc ? 11 : groupedFlow ? 29 : 12;
     const count = Math.max(...rows.map((r) => r.ids.length)),
-      stacked = !plan && compact && !uc && !layers && rows.length > 1 && count <= 2,
+      stacked =
+        (layout === "flow" && model.direction === "TB") ||
+        (!plan && compact && !uc && !layers && rows.length > 1 && count <= 2),
       pitch = uc ? 148 : layers ? 164 : 174,
       column = uc ? 232 : 248,
-      W = plan?.width ?? (stacked ? 432 : (layers ? count : rows.length) * column + (layers ? 130 : 2 * margin)),
+      W = plan?.width ??
+        (stacked ? Math.max(432, count * 216) : (layers ? count : rows.length) * column + (layers ? 130 : 2 * margin)),
       H = plan?.height ?? (layers || stacked ? rows.length : count) * pitch + (groupedFlow ? 62 : 26);
     canvas.replaceChildren();
     const svg = elem(canvas, "svg", { viewBox: "0 0 " + W + " " + H, role: "group", "aria-label": model.title });
@@ -348,7 +386,8 @@
     svg.style.width = "100%";
     svg.style.display = "block";
     svg.setAttribute("font-family", "sans-serif");
-    svg.style.maxWidth = Math.round(W * 1.32) + "px";
+    const maxWidth = stacked && model.direction === "TB" ? Math.round(W * 0.85) : Math.round(W * 1.32);
+    svg.style.maxWidth = maxWidth + "px";
     svg.style.margin = "auto";
     let defs = elem(svg, "defs", {});
     const strokes = ["#0ba5a3", "#4885c9", "#8597ac", "#cb503b"];
@@ -462,10 +501,11 @@
         b = pos.get(e.b),
         color = ["->", "~>", "..>", "--"].indexOf(e.op);
       const vertical = a.x === b.x || ((layers || stacked) && a.y !== b.y);
+      const detour = model.direction && stacked && count === 1 && Math.abs(a.y - b.y) > pitch;
       const d =
         layout === "swimlane" && Math.abs(a.x - b.x) === 240
           ? connector(a, b, false, outgoing.get(e.a) > 1)
-          : plan
+          : plan || detour
             ? DiagramLayouts.link(a, b, iso, pos)
             : uc
               ? "M" + (a.x + 72) + " " + a.y + "L" + (b.x - 100) + " " + b.y
@@ -481,6 +521,24 @@
         "stroke-dasharray": ["7 5", "10 4 2 4", "2 5", "none"][color],
         "marker-end": uc ? "none" : "url(#" + marker + color + ")",
       });
+      if (e.label) {
+        elem(p, "title", {}, e.label);
+        if (stacked && count === 1) {
+          elem(
+            svg,
+            "text",
+            {
+              x: detour ? a.x - 110 : a.x + 12,
+              y: (a.y + b.y) / 2 + 5,
+              "text-anchor": detour ? "end" : "start",
+              "font-size": 16,
+              "font-weight": 700,
+              fill: "#07857d",
+            },
+            shortLabel(e.label, detour ? 100 : 190, 16),
+          );
+        }
+      }
       paths.set(e.key, p);
     }
     for (let [id, { x, y, c }] of pos) {
@@ -538,7 +596,7 @@
       const w = iso ? 142 : uc ? 132 : 160;
       const size = iso ? 15 : stacked ? 19 : 17;
       const small = stacked ? 14 : 12.5;
-      elem(
+      const label = elem(
         g,
         "text",
         {
@@ -551,6 +609,20 @@
         },
         shortLabel(n.name, w, size),
       );
+      if (model.direction && !iso && label.textContent !== n.name) {
+        const lines = [];
+        let rest = n.name;
+        while (lines.length < 2 && measure(rest, size) > w) {
+          const part = shortLabel(rest, w, size).slice(0, -1);
+          lines.push(part);
+          rest = rest.slice(part.length);
+        }
+        lines.push(shortLabel(rest, w, size));
+        label.replaceChildren();
+        lines.forEach((part, i) =>
+          elem(label, "tspan", { x: 0, y: 6 + (i - (lines.length - 1) / 2) * (size + 4) }, part),
+        );
+      }
       if (caption)
         elem(
           g,
@@ -595,7 +667,7 @@
         }
       };
     }
-    return { svg, paths, items, marker, width: W, stacked };
+    return { svg, paths, items, marker, width: W, maxWidth, stacked };
   }
   function add(parent, tag, cls, caption) {
     const el = document.createElement(tag);
@@ -689,7 +761,7 @@
         canvas.style.maxHeight = view.stacked && !expanded ? "none" : "";
         view.svg.style.maxHeight = expanded || view.stacked ? "none" : "65vh";
         view.svg.style.minWidth = expanded ? Math.max(640, view.width) + "px" : "0";
-        view.svg.style.maxWidth = expanded ? "none" : Math.round(view.width * 1.32) + "px";
+        view.svg.style.maxWidth = expanded ? "none" : view.maxWidth + "px";
         zoom.title = expanded ? tr("全体表示") : tr("拡大");
         zoom.setAttribute("aria-label", zoom.title);
         symbol.setAttribute(
@@ -727,7 +799,7 @@
             if (e.a === selected || e.b === selected)
               links.push(
                 (e.op === "--" ? "— " : e.a === selected ? "→ " : "← ") +
-                  model.nodes.get(e.a === selected ? e.b : e.a).name,
+                  model.nodes.get(e.a === selected ? e.b : e.a).name + (e.label ? " · " + e.label : ""),
               );
           }
           add(info, "strong", "", n.name);

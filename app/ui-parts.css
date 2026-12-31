@@ -437,7 +437,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .ds-field-menu .ds-date-days [aria-current] { color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .ds-field-menu .ds-date-days [aria-selected=true], .ds-field-menu .ds-date-days [aria-selected=true]:hover { background: var(--accent); color: #fff; font-weight: 700; }
 .ds-field-menu h4 { margin: 0; padding: 2px 8px 4px; font-size: calc(11px * var(--fs, 1)); font-weight: 600; color: var(--ink-3); text-transform: capitalize; }
-.ds-field-menu section + section { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ds-field-menu section:where(:not(:first-of-type)) { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .ds-time-grid [role=row] { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
 .ds-field-menu .ds-time-grid button { padding: 7px 0; margin: 1px 0; border-radius: 10px; font-variant-numeric: tabular-nums; transition: background .12s; }
 .ds-field-menu .ds-time-grid button:not([aria-disabled=true]):hover { background: var(--accent-soft); }
