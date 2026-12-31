@@ -1141,9 +1141,11 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices, mark) {
   if (m.role === "meta") return m.text ? `<div class="chat-meta">${esc(m.text)}</div>` : "";
   // A checklist is shown as the plan card, so only the words around it are left here.
   const typing = chatTyping(m), words = (text) => keepPlan ? text : chatSteps.strip(text, m.live || typing);
-  const full = words(m.text || "");
+  const visible = chatReveal.textOf(m);
+  if (!visible && m.text && !m.live) return "<div hidden></div>";
+  const full = words(visible);
   const wl = !m.live && !typing && full && full.match(WL_RE);
-  const body = m.live || typing ? chatReveal.source(typing ? words(m.text.slice(0, m.shown)) : full, m)
+  const body = m.live || typing ? chatReveal.source(typing ? words(visible.slice(0, m.shown)) : full, m)
     : wl ? full.replace(WL_RE, "").trim() : full;
   let html = "";
   if (body) {   // 出し終えた返事は、整えた HTML を覚えておく（流している返事の描き直しのたびに、全部を整え直さないように）
@@ -1216,7 +1218,7 @@ function chatToolRows(msgs, first, cur = false) {
 }
 function chatItems(msgs, cwd, agent, sid, before = 0) {   // before: older messages only get their place (chat-later.js)
   const out = [], put = (html, k = -1, more) => out.push({ html, k, mark: marks[k], ...more });   // rows, folded at the end (chat-progress.js)
-  const marks = chatProgress.marks(msgs, !!chatRunOfMsgs(msgs), (m) => chatSteps.strip(m.text || "", m.live).replace(WL_RE, ""));
+  const marks = chatProgress.marks(msgs, !!chatRunOfMsgs(msgs), (m) => chatSteps.strip(chatReveal.textOf(m), m.live).replace(WL_RE, ""));
   let files = new Map(), turn = 0;
   const changed = new Map();
   chatFilesOf.set(msgs, changed);

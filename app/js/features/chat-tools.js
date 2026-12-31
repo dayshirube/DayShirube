@@ -13,7 +13,7 @@ const chatTools = (() => {
     progress: "chart", changes: "refresh", note: "note", side: "corner", edit: "edit", back: "corner" };
   const buttons = (keys) => keys.map(k => `<button type="button" class="ds-btn sm ghost" data-ct-open="${k}">${I[icons[k]]}${tr(names[k])}</button>`).join("");
   const reply = m => m?.role === "assistant" && !m.live && m.text && !chatBrowserNotice(m);
-  const textOf = m => chatWithoutCommitMetadata(m?.text || "").trim();
+  const textOf = m => chatWithoutCommitMetadata(chatReveal.textOf(m)).trim();
   const prefix = () => "chat-tools:" + D.root + ":";
   function stored(group, id, value) {
     const key = prefix() + group;
@@ -318,7 +318,7 @@ document.addEventListener("click", async (e) => {
   const m = CH.panes[pane]?.msgs?.[row?.dataset.ctMsg];
   if (!m) return;
   e.preventDefault();
-  const text = m.role === "user" ? (m.text || "") : (m.text || "").replace(WL_RE, "").trim();
+  const text = m.role === "user" ? (m.text || "") : chatReveal.textOf(m).replace(WL_RE, "").trim();
   if (b.hasAttribute("data-ct-copy")) { copyText(text, m.role === "user" ? tr("コピーしました") : tr("返事をコピーしました")); return; }
   const before = chatTa(pane)?.value.trim() || "";
   if (before && before !== text.trim() && !(await askOk(tr("入力欄の文を置き換えますか？")))) return;

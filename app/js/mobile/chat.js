@@ -82,7 +82,9 @@ function msgHtml(m, choices, mark) {
   if (m.role === "meta") return `<div class="m-msg meta">${esc(m.text)}</div>`;
   if (m.role === "compaction") return `<div class="m-msg meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "skill_pick") return `<div class="m-msg meta"><b>${esc(m.name)}</b> <span>${esc(m.text)}</span></div>`;
-  const full = (m.text || "").replace(WL_RE, ""), flowing = typing(m);
+  const visible = chatReveal.textOf(m);
+  if (!visible && m.text && !m.live) return "<div hidden></div>";
+  const full = visible.replace(WL_RE, ""), flowing = typing(m);
   const body = m.live || flowing ? chatReveal.source(flowing ? full.slice(0, m.shown) : full, m) : full.trimEnd();
   if (!body) return `<div class="m-msg ai"><span class="m-dots" aria-label="${tr("考えています")}"><i></i><i></i><i></i></span></div>`;
   const done = !m.live && !flowing;
@@ -94,7 +96,7 @@ function msgHtml(m, choices, mark) {
 // 連続するツールの行は「ツール n回」の1つにまとめる（応答中の最後のまとまりは開いておく）
 // 返事ごとに（次の自分の発言まで）、作った・直したファイルをカードにまとめて返事の最後に出す（doc.js の mdocFilesHtml）
 function items() {
-  const xs = M.msgs, marks = chatProgress.marks(xs, !!M.run, (m) => (m.text || "").replace(WL_RE, "")), out = [];
+  const xs = M.msgs, marks = chatProgress.marks(xs, !!M.run, (m) => chatReveal.textOf(m).replace(WL_RE, "")), out = [];
   const put = (html, k = -1, more) => out.push({ html, k, mark: marks[k], ...more });   // rows, folded at the end (chat-progress.js)
   let files = new Map(), turn = 0;
   const choices = new Set();
@@ -130,7 +132,7 @@ function items() {
   return chatProgress.fold(out, { key: M.chat.sid || "", cls: "m-tools", icon: IC.tool });
 }
 // Quiet reply tools, only under the latest finished reply (touch screens have no hover to reveal them elsewhere).
-const lastReply = () => { const m = M.msgs.at(-1); return !M.run && ["ai", "assistant"].includes(m?.role) && !m.live && !typing(m) && !chatBrowserNotice(m) && (m.text || "").replace(WL_RE, "").trim() ? m : null; };
+const lastReply = () => { const m = M.msgs.at(-1); return !M.run && ["ai", "assistant"].includes(m?.role) && !m.live && !typing(m) && !chatBrowserNotice(m) && chatReveal.textOf(m).replace(WL_RE, "").trim() ? m : null; };
 function replyActsHtml() {
   if (!lastReply()) return "";
   // Shared parts (DSUI): ghost icon buttons and chips.
@@ -140,7 +142,7 @@ function replyActsHtml() {
 }
 async function saveReplyNote(m) {
   const sid = M.chat.sid, title = (M.sessions || []).find((s) => s.id === sid)?.title || tr("会話");
-  const text = tr("あとで検討") + "\n\n" + (m.text || "").replace(WL_RE, "").trim().split("\n").map((x) => "> " + x).join("\n")
+  const text = tr("あとで検討") + "\n\n" + chatReveal.textOf(m).replace(WL_RE, "").trim().split("\n").map((x) => "> " + x).join("\n")
     + (sid ? "\n\n[" + tr("元の会話") + "](#/chat?session=" + encodeURIComponent(sid) + ")" : "");
   try { await api("/api/memo", { action: "save", title: (tr("付箋") + " · " + title).slice(0, 80), text }); toast(tr("メモ帳に保存しました")); }
   catch (err) { toast(err.message, { err: true }); }
