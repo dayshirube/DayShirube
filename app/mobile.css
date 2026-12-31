@@ -261,12 +261,21 @@ body.m-chat-down .m-chat-head { transform: translateY(calc(-100% - 12px - env(sa
 .m-review { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px 0 7px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: calc(12px * var(--fs, 1)); font-weight: 700; white-space: nowrap; }
 .m-review[hidden] { display: none; }
 .m-review svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
+/* 上の段をしまっている間も、どの AI・どのパソコンかだけは小さく残す */
+.m-chat-where { position: fixed; z-index: 17; top: calc(6px + env(safe-area-inset-top)); left: 50%; max-width: 70vw; padding: 3px 10px; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: calc(11px * var(--fs, 1)); font-weight: 600; line-height: 1.4; color: var(--ink-2); background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1px var(--ring);
+  transform: translate(-50%, -8px); opacity: 0; pointer-events: none; transition: transform .3s var(--ease), opacity .3s; }
+.m-chat-where[hidden] { display: none; }
+body.m-chat-down .m-chat-where { transform: translate(-50%, 0); opacity: 1; }
 body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 0; pointer-events: none; }
 .m-agent { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 10px; border-radius: 16px;
   background: var(--surface); box-shadow: inset 0 0 0 1px var(--ring); font-size: calc(14px * var(--fs, 1)); font-weight: 600; max-width: 70%; }
 .m-agent .m-agent-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 10px; color: #fff; background: linear-gradient(135deg, var(--c1), var(--c7)); }
 .m-agent .m-agent-mark svg { width: 15px; height: 15px; }
-.m-agent span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-agent-name { display: grid; min-width: 0; line-height: 1.2; }
+.m-agent-name b, .m-agent-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-agent-name b { font-weight: 600; }
+.m-agent-name small { font-size: calc(11px * var(--fs, 1)); font-weight: 500; color: var(--ink-2); }
 .m-agent > svg { width: 14px; height: 14px; color: var(--ink-3); stroke-width: 2.2; }
 .m-chat-meta { padding: 0 8px; font-size: calc(11px * var(--fs, 1)); color: var(--ink-3); text-align: right; }
 .m-agent select { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: calc(16px * var(--fs, 1)); }
@@ -455,7 +464,11 @@ body.m-chat-up .m-chat-bar { transform: translateY(calc(100% + 16px)); opacity: 
 .m-rename .m-btn { min-height: 42px; padding: 0 14px; }
 .m-rename .m-icon { flex: none; width: 42px; height: 42px; }
 .m-rename .m-icon-ok { background: var(--accent); color: #fff; }
-.m-chat-head .m-agent { max-width: 50%; }
+/* 名前とパソコンが切れないよう、飾りの印は出さず、間を詰める */
+.m-chat-head { gap: 4px; }
+.m-chat-head .m-agent { flex: 0 1 auto; max-width: none; min-width: 0; padding: 0 8px 0 12px; gap: 4px; }
+.m-chat-head .m-agent-mark { display: none; }
+.m-chat-head .m-agent > svg { flex: none; }
 .m-pick { position: relative; flex: none; }
 .m-pick.on { color: var(--accent); background: var(--accent-soft); }
 .m-pick select { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: calc(16px * var(--fs, 1)); }

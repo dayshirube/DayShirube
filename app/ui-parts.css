@@ -506,7 +506,9 @@ input::-webkit-calendar-picker-indicator:hover { opacity: 1; }
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23807e78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important;
     background-position: right 10px center !important; background-size: 16px !important; cursor: pointer; }
   [dir=rtl] select:not([multiple], [size]) { background-position: left 10px center !important; }
-  select:not([multiple], [size]):disabled { cursor: default; opacity: .6; }
+  select:not([multiple], [size]):disabled { cursor: default; }
+  /* No specificity: a see-through select laid over its own label (.m-agent in mobile.css) must stay invisible while disabled. */
+  :where(select:not([multiple], [size]):disabled) { opacity: .6; }
   /* Sliders: a soft track and an accent knob with a white rim */
   input[type=range] { -webkit-appearance: none; appearance: none; height: 22px; background: transparent; }
   input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--ink-3) 28%, transparent); }

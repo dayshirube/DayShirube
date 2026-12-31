@@ -143,6 +143,42 @@ class CloudLinkTest(unittest.TestCase):
                     link.run_once()
                 self.assertEqual(link.key_rejected, rejected)
 
+    def test_retry_transient_errors_but_stop_on_rejected_key(self):
+        link = cloud_link.CloudLink(self.conf, 8000, log=lambda *_: None)
+        failures = [TimeoutError(), relay_link.HandshakeError("HTTP/1.1 503 Service Unavailable"),
+                    relay_link.HandshakeError("HTTP/1.1 401 Unauthorized"),
+                    AssertionError("Retried a rejected PC key")]
+        with patch.object(relay_link, "WS", side_effect=failures), patch.object(link.stop, "wait") as wait:
+            link.run()
+        self.assertEqual([call.args[0] for call in wait.call_args_list], [2, 4])
+        self.assertTrue(link.key_rejected)
+        self.assertFalse(link.connected)
+        self.assertIn("401", link.error)
+
+    def test_rejected_link_stays_idle_until_key_changes(self):
+        import remote
+
+        link = cloud_link.CloudLink(self.conf, 8000, log=lambda *_: None)
+        rejected = relay_link.HandshakeError("HTTP/1.1 401 Unauthorized")
+        with patch.object(relay_link, "WS", side_effect=rejected), \
+                patch.object(link.stop, "wait", side_effect=AssertionError("Unexpected retry")):
+            link.run()
+
+        prefs = {"remote": True, "remote_cloud": True}
+        updated = {**self.conf, "token": "new-test-token"}
+        with patch.dict(remote._BG, httpd=object(), cloud=link, pairing=None), \
+                patch.object(remote, "_prefs", return_value=prefs), \
+                patch.object(cloud_link, "load", return_value=self.conf) as load, \
+                patch.object(cloud_link, "start", return_value=cloud_link.CloudLink(updated, 8000)) as start:
+            remote.ensure(self.workspace, 8001)
+            start.assert_not_called()
+            self.assertTrue(remote._cloud_status(self.workspace)["cloud_key_rejected"])
+            load.return_value = updated
+            remote.ensure(self.workspace, 8001)
+            remote.ensure(self.workspace, 8001)
+            start.assert_called_once()
+            self.assertTrue(link.stop.is_set())
+            self.assertFalse(remote._cloud_status(self.workspace)["cloud_key_rejected"])
 
     def test_drain_reconnects_at_once_and_answers_on_the_old_link(self):
         import queue
