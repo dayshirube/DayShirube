@@ -14,6 +14,7 @@ import chat_approve
 import linuxnotify
 import notification_history
 import tasks
+import webpush
 import wintoast
 
 
@@ -45,7 +46,10 @@ class ChatNotification(unittest.TestCase):
             ({"notify_chat": True}, True),
             ({"notify_chat": True, "notify_sound": False}, False),
         ]
+        # No phone: a finished chat also goes to phone_waiting, which would read the push subscriptions of the real
+        # workspace (and make its .bridge/remote folder) and could push a real notification to a subscribed phone.
         with TemporaryDirectory() as folder, patch.object(tasks, "GEN", Path(folder)), \
+             patch.object(webpush, "any_subscribed", return_value=False), \
              patch.object(wintoast, "available", return_value=False), \
              patch.object(macnotify, "available", return_value=True), patch.object(macnotify, "show") as show:
             for jid, (preferences, sound) in enumerate(cases):
@@ -63,6 +67,7 @@ class ChatNotification(unittest.TestCase):
 
     def test_failed_turns_are_in_the_bell_and_stopped_turns_are_not_failures(self):
         with TemporaryDirectory() as folder, patch.object(tasks, "GEN", Path(folder)), \
+             patch.object(webpush, "any_subscribed", return_value=False), \
              patch.object(tasks, "load_profile", return_value={"preferences": {"notify_chat": True}}), \
              patch.object(tasks, "_notifier") as notifier:
             for jid, (session, stopped) in enumerate((("chat-session", False), (None, False), ("chat-session", True))):
