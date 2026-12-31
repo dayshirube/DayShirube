@@ -88,7 +88,7 @@
 .ai-details-head { margin:10px 0 16px; }
 .ai-details-head h2 { margin:0; font-size:1.1em; }
 .ai-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-radius:10px; background:var(--surface-2); padding:12px 0; text-align:center; }
-.ai-metrics > div + div { border-inline-start:1px solid var(--line); }
+.ai-metrics > div:where(:not(:first-child)) { border-inline-start:1px solid var(--line); }
 .ai-metrics strong { display:block; font-size:1.45em; font-variant-numeric:tabular-nums; }
 .ai-performance { padding:4px 0 12px; border-bottom:1px solid var(--line); }
 .ai-performance progress, .quota-card progress { appearance:none; display:block; background:var(--surface-2); border:none; height:7px; width:100%; margin-bottom:8px; border-radius:10px; overflow:hidden; }

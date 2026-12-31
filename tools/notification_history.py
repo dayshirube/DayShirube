@@ -11,11 +11,12 @@ HISTORY_LIMIT = 100
 HISTORY_SECONDS = 30 * 24 * 60 * 60
 ALLOWANCE_SECONDS = 180 * 24 * 60 * 60
 # One row per conversation and one deadline row per task: a newer event replaces the older ones in the list.
-LATEST = """seq IN (SELECT MAX(seq) FROM notifications GROUP BY CASE
+GROUP_KEY = """CASE
     WHEN link = '' THEN id
     WHEN kind IN ('chat', 'chat-failed') THEN 'chat:' || link
     WHEN kind IN ('due-soon', 'due', 'overdue') THEN 'due:' || link
-    ELSE id END)"""
+    ELSE id END"""
+LATEST = f"seq IN (SELECT MAX(seq) FROM notifications GROUP BY {GROUP_KEY})"
 
 
 def _connect(folder: Path):
@@ -27,6 +28,8 @@ def _connect(folder: Path):
         kind TEXT NOT NULL, title TEXT NOT NULL, link TEXT NOT NULL,
         created REAL NOT NULL, seen INTEGER NOT NULL DEFAULT 0
     )""")
+    db.execute("CREATE INDEX IF NOT EXISTS notifications_created ON notifications(created)")
+    db.execute(f"CREATE INDEX IF NOT EXISTS notifications_group ON notifications({GROUP_KEY})")
     return db
 
 
@@ -181,15 +184,17 @@ def status(folder: Path, items=(), read_ids=(), read_through=None, *, approvals=
             db.execute("UPDATE notifications SET seen = 1 WHERE NOT seen AND seq <= ?", (read_through,))
         rows = [dict(row) for row in db.execute(
             # Replies have their own limit, so a busy day of chats never pushes deadlines out of the list.
-            f"""SELECT id, kind, title, link, created, seen, seq FROM (
-                    SELECT *, ROW_NUMBER() OVER (PARTITION BY kind = 'chat' ORDER BY {order}) AS place
+            f"""SELECT id, kind, title, link, created, seen, seq, unread FROM (
+                    SELECT *, ROW_NUMBER() OVER (PARTITION BY kind = 'chat' ORDER BY {order}) AS place,
+                           COUNT(CASE WHEN NOT seen THEN 1 END) OVER () AS unread
                     FROM notifications WHERE {visible})
                 WHERE place <= ? ORDER BY {order}""",
             (*approval_ids, HISTORY_LIMIT),
         )]
-        unread = db.execute(f"SELECT COUNT(*) FROM notifications WHERE NOT seen AND ({visible})", approval_ids).fetchone()[0]
+        unread = rows[0]["unread"] if rows else 0
         through = max((row["seq"] for row in rows), default=0)
     for row in rows:
+        del row["unread"]
         if row["kind"] == "due-soon":
             # 期限を変更したあとも、通知時の期限を表示する。
             row["due"] = json.loads(row["id"])[2]

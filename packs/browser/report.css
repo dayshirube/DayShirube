@@ -21,7 +21,7 @@ dialog.ask.wb-investigate.wr-wide { width:min(880px,calc(100vw - 32px)) }
 .wr-lead p { margin:2px 0 0;font-size:1.08em;font-weight:500;text-wrap:pretty }
 .wr-document ul { margin:0;padding-left:1.35em }
 .wr-document li::marker { color:var(--wr-teal) }
-.wr-document li+li { margin-top:5px }
+.wr-document li:where(:not(:first-child)) { margin-top:5px }
 .wr-document small { display:block;color:var(--ink-2) }
 .wr-document>small { padding-top:10px;border-top:1px solid var(--line) }
 .wr-scroll { overflow:auto;border:1px solid var(--line);border-radius:6px;margin-bottom:6px }

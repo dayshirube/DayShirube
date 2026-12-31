@@ -188,7 +188,7 @@ body:has(#view > :is(.start-intro, .start-wizard)) :is(.sidebar-dock, .topbar-do
 body:has(#view[data-route="start"]) .bg-orbs {
   background: var(--aurora-night), #101b2c;
 }
-body:has(#view[data-route="start"]) .bg-orbs span {
+body:has(#view[data-route="start"]) .bg-orbs :where(.bg-orb) {
   inset: auto;
   animation: none;
   width: 52vmax;
@@ -196,9 +196,9 @@ body:has(#view[data-route="start"]) .bg-orbs span {
   filter: blur(70px);
   opacity: .42;
 }
-body:has(#view[data-route="start"]) .bg-orbs span:nth-child(1) { left: -12%; top: -24%; background: #1d6f73; }
-body:has(#view[data-route="start"]) .bg-orbs span:nth-child(2) { right: -16%; bottom: -30%; background: #283f93; }
-body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top: 46%; width: 34vmax; height: 34vmax; background: #2f7f69; opacity: .26; }
+body:has(#view[data-route="start"]) .bg-orbs :where(.bg-orb):nth-child(1) { left: -12%; top: -24%; background: #1d6f73; }
+body:has(#view[data-route="start"]) .bg-orbs :where(.bg-orb):nth-child(2) { right: -16%; bottom: -30%; background: #283f93; }
+body:has(#view[data-route="start"]) .bg-orbs :where(.bg-orb):nth-child(3) { left: 34%; top: 46%; width: 34vmax; height: 34vmax; background: #2f7f69; opacity: .26; }
 .start-intro-sky i {
   position: absolute;
   left: var(--x);
@@ -290,9 +290,9 @@ body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top:
     0%, 100% { box-shadow: 0 6px 24px #09152480, 0 0 0 0 #bcfae955; }
     50% { box-shadow: 0 6px 24px #09152480, 0 0 0 10px #bcfae900; }
   }
-  body:has(#view[data-route="start"]) .bg-orbs span:nth-child(1) { animation: start-drift 24s ease-in-out infinite alternate; }
-  body:has(#view[data-route="start"]) .bg-orbs span:nth-child(2) { animation: start-drift 30s ease-in-out -9s infinite alternate-reverse; }
-  body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { animation: start-drift 19s ease-in-out -4s infinite alternate; }
+  body:has(#view[data-route="start"]) .bg-orbs :where(.bg-orb):nth-child(1) { animation: start-drift 24s ease-in-out infinite alternate; }
+  body:has(#view[data-route="start"]) .bg-orbs :where(.bg-orb):nth-child(2) { animation: start-drift 30s ease-in-out -9s infinite alternate-reverse; }
+  body:has(#view[data-route="start"]) .bg-orbs :where(.bg-orb):nth-child(3) { animation: start-drift 19s ease-in-out -4s infinite alternate; }
   @keyframes start-drift {
     from { transform: translate(0, 0) scale(1); }
     to { transform: translate(8vmax, 6vmax) scale(1.15); }
@@ -648,9 +648,9 @@ body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top:
   .start-sample section { background: var(--surface); }
 }
 :root:is([data-aurora], [data-tint]):has(#view .start-wizard:not([data-start-page="welcome"])) .bg-orbs { background: var(--skin-texture), var(--page); }
-:root:is([data-aurora], [data-tint]):has(#view .start-wizard:not([data-start-page="welcome"])) .bg-orbs span:nth-child(1) { background: var(--orb-1); }
-:root:is([data-aurora], [data-tint]):has(#view .start-wizard:not([data-start-page="welcome"])) .bg-orbs span:nth-child(2) { background: var(--orb-2); }
-:root:is([data-aurora], [data-tint]):has(#view .start-wizard:not([data-start-page="welcome"])) .bg-orbs span:nth-child(3) { background: var(--orb-3); }
+:root:is([data-aurora], [data-tint]):has(#view .start-wizard:not([data-start-page="welcome"])) .bg-orbs :where(.bg-orb):nth-child(1) { background: var(--orb-1); }
+:root:is([data-aurora], [data-tint]):has(#view .start-wizard:not([data-start-page="welcome"])) .bg-orbs :where(.bg-orb):nth-child(2) { background: var(--orb-2); }
+:root:is([data-aurora], [data-tint]):has(#view .start-wizard:not([data-start-page="welcome"])) .bg-orbs :where(.bg-orb):nth-child(3) { background: var(--orb-3); }
 .start-wizard [data-lunch][hidden] { display: none; }
 
 .start-wizard[data-start-page="welcome"] {
@@ -660,9 +660,9 @@ body:has(#view[data-route="start"]) .bg-orbs span:nth-child(3) { left: 34%; top:
 :root:has(#view .start-sample[data-theme="dark"]) .bg-orbs { color-scheme: dark; }
 :root:has(#view .start-sample[data-theme="light"]) .bg-orbs { color-scheme: light; }
 :root:has(#view .start-sample) .bg-orbs { background: var(--preview-sky, var(--aurora-night)), var(--preview-page, #101b2c); }
-:root:has(#view .start-sample) .bg-orbs span:nth-child(1) { background: var(--preview-orb-0, #1d6f73); }
-:root:has(#view .start-sample) .bg-orbs span:nth-child(2) { background: var(--preview-orb-1, #283f93); }
-:root:has(#view .start-sample) .bg-orbs span:nth-child(3) { background: var(--preview-orb-2, #2f7f69); }
+:root:has(#view .start-sample) .bg-orbs :where(.bg-orb):nth-child(1) { background: var(--preview-orb-0, #1d6f73); }
+:root:has(#view .start-sample) .bg-orbs :where(.bg-orb):nth-child(2) { background: var(--preview-orb-1, #283f93); }
+:root:has(#view .start-sample) .bg-orbs :where(.bg-orb):nth-child(3) { background: var(--preview-orb-2, #2f7f69); }
 @media screen and (not (prefers-reduced-transparency: reduce)) and (forced-colors: none) {
   .start-wizard[data-start-page="welcome"]:has(.start-skins [aria-pressed="true"] i) {
     background: linear-gradient(125deg, #ffffff0d, transparent 42%), color-mix(in srgb, var(--surface) 83%, transparent);

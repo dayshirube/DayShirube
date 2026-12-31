@@ -26,7 +26,13 @@ function loadHistory() {
     return [at, peak ? 94 + i % 4 : 24 + (i * 7) % 19, peak && at >= hot ? "warn" : "normal", at < hot ? 2.1 : 3.4];
   });
   return { enabled: true, sample_error: false, start, end, samples, events: [{ at: hot, reason: "both", peak_cpu: 97, pressure: "warn",
-    top_cpu: [{ n: "動画の書き出し", v: 61.2 }, { n: "ブラウザ", v: 12.4 }], top_mem: [{ n: "ブラウザ", v: 3400 }, { n: "動画の書き出し", v: 2600 }] }] };
+    top_cpu: [{ n: "動画の書き出し", v: 61.2 }, { n: "ブラウザ", v: 12.4 }], top_mem: [{ n: "ブラウザ", v: 3400 }, { n: "動画の書き出し", v: 2600 }] }],
+    apps: { rows: [
+      { n: "ブラウザ", v: 3400, cpu: 12.4, c: 24, parts: [{ n: "ブラウザ Helper (Renderer)", v: 2700, c: 19 }, { n: "ブラウザ", v: 700, c: 5 }] },
+      { n: "動画の書き出し", v: 2600, cpu: 61.2, c: 1, parts: [{ n: "動画の書き出し", v: 2600, c: 1 }] },
+      { n: "DayShirube", v: 1480, cpu: 6.3, c: 7, parts: [{ n: "WebKit.WebContent", v: 860, c: 2 }, { n: "Claude Code", v: 420, c: 2 }, { n: "Python", v: 200, c: 3 }] },
+      { n: "表計算", v: 640, cpu: 0.8, c: 2, parts: [{ n: "表計算", v: 640, c: 2 }] },
+    ], rest: { apps: 31, v: 1900, cpu: 9.6 } } };
 }
 
 const claude = { id: "claude", label: "Claude Code", ok: true, models: [["", "既定"], ["opus", "Opus"]], modes: [["safe", "編集だけ"]], efforts: [["", "既定"]], speeds: [["default", "標準"], ["fast", "高速"]], fast_models: ["opus"], chat_defaults: { model: "opus" } };
@@ -249,7 +255,7 @@ async function run() {
         const history = loadHistory();
         await page.route("**/api/pc", route => route.request().method() === "GET" ? route.fulfill({ json: L(pcSample()) }) : route.abort());
         await page.route("**/api/pc/monitor?**", route => route.fulfill({ json: L(history) }));
-        await page.setViewportSize({ width: 1380, height: 836 });
+        await page.setViewportSize({ width: 1380, height: 1080 });
         await page.goto(origin + "/#/pc?event=" + history.events[0].at); await page.reload();
         await page.locator("[data-pc-monitor-target]").waitFor();
         await page.evaluate(() => document.activeElement?.blur());

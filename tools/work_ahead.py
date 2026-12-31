@@ -80,7 +80,7 @@ def recipe(req, view):
     project = next((p for p in groups(view["projects"]) if p == req.get("project")), None)
     kind, agent, at, brief = (req.get(k) for k in ("kind", "agent", "at", "brief"))
     if (not project or not isinstance(kind, str) or (kind not in GOALS and kind not in (*AUTOMATIC, compare.KIND))
-            or (kind in AUTOMATIC and brief != "") or agent not in ("codex", "claude")
+            or (kind in AUTOMATIC and brief != "") or agent not in (*compare.OWN, *([compare.CLOUD] if kind == compare.KIND else []))
             or type(req.get("workdays")) is not bool or not isinstance(at, str)
             or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", at) or not isinstance(brief, str)
             or len(brief) > 400 or redact(brief) != brief):
@@ -126,7 +126,10 @@ def editor(path, req, view, now, paused):
                 raise ValueError(core.STALE)
             compare.check_project(rules, group, view)
             return dict(files=view["documents"].choices(), decisions=bool(compare.ledger(view, group["id"])),
-                        sourceLimit=compare.MAX_SOURCES)
+                        sourceLimit=compare.MAX_SOURCES, agents=compare.agents(rules, view),
+                        folders=view["work_folders"].folders(group["id"]))
+        if action == "compare_files":
+            return view["work_folders"].listing(req.get("folder"))
         if action in ("file_list", "file_preview", "review_file", "save_file", "find_sources", "check_sources", "source_results"):
             entry = history.get(req.get("id"))
             if not entry or not execution.accepted(entry) or entry["rule"]["project"] not in groups(view["projects"]):
@@ -162,7 +165,7 @@ def editor(path, req, view, now, paused):
             preview = core.stamp([rule, rows])
             comparing = rule["kind"] == compare.KIND
             if comparing:
-                compare.check_project(rules, rule["project"], view)
+                compare.check_project(rules, rule["project"], view, rule["agent"])
                 unreadable = [name for name in rule["sources"] if not compare.readable(dict(rule, sources=[name]), view)]
                 if unreadable and action == "preview":
                     return dict(unreadable=unreadable)
@@ -223,8 +226,7 @@ def editor(path, req, view, now, paused):
         core.save(path, data)
 
     jobs = []
-    extra = compare.projects(rules)[1:]
-    blocked = extra if extra and not compare.can_expand(view) else []
+    blocked = compare.blocked(rules, view)
     for rule in rules.values():
         attempt = attempts.get(slot(rule, day))
         state = "scheduled"
@@ -234,7 +236,7 @@ def editor(path, req, view, now, paused):
                 state = "reviewed"
             if state == "running" and now-datetime.fromisoformat(attempt["at"]) > timedelta(minutes=5):
                 state = "failed"
-        elif rule["kind"] == compare.KIND and rule["project"]["id"] in blocked:
+        elif rule["grant"] in blocked:
             state = "needsPlan"
         elif rule["project"] not in groups(view["projects"]):
             state = "changed"
@@ -315,9 +317,9 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
 
     def jobs(data, now):
         view = snapshot(now)
-        extra = compare.projects(data["rules"])[1:]
+        blocked = compare.blocked(data["rules"], view)
         for rule in available(data, now):
-            if rule["kind"] == compare.KIND and rule["project"]["id"] in extra and not compare.can_expand(view):
+            if rule["grant"] in blocked:
                 continue
             if rule["workdays"] and not view["workday"]:
                 continue
@@ -342,7 +344,8 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
 
     def ask(job):
         from secrets_vault import redact
-        reply = run(job)
+        reply = (compare.over_cloud(job, snapshot(clock())["watch"]) if job.rule["agent"] == compare.CLOUD
+                 else run(job))
         if not reply:
             return None
         if (not isinstance(reply, str) or not reply.strip() or len(reply) > 2000
@@ -355,8 +358,7 @@ def tick(path, lock, snapshot, ready, enabled, *, run=generate, clock=datetime.n
             def live():
                 rules = core.read(path)["rules"]
                 return (enabled() and job.rule in rules.values()
-                        and (job.rule["project"]["id"] not in compare.projects(rules)[1:]
-                             or compare.can_expand(snapshot(clock()))))
+                        and job.rule["grant"] not in compare.blocked(rules, snapshot(clock())))
             return compare.investigate(job, ask, live) if live() else None
         reply = ask(job)
         if not reply:

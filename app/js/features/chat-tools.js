@@ -13,7 +13,7 @@ const chatTools = (() => {
     progress: "chart", changes: "refresh", note: "note", side: "corner", edit: "edit", back: "corner" };
   const buttons = (keys) => keys.map(k => `<button type="button" class="ds-btn sm ghost" data-ct-open="${k}">${I[icons[k]]}${tr(names[k])}</button>`).join("");
   const reply = m => m?.role === "assistant" && !m.live && m.text && !chatBrowserNotice(m);
-  const textOf = m => chatWithoutCommitMetadata(m?.text || "").trim();
+  const textOf = m => chatWithoutCommitMetadata(chatReveal.textOf(m)).trim();
   const prefix = () => "chat-tools:" + D.root + ":";
   function stored(group, id, value) {
     const key = prefix() + group;
@@ -94,10 +94,12 @@ const chatTools = (() => {
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
   function go(p, pos, heading = -1) {
-    const log = $(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`);
+    const log = chatLater.whole($(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`));
     const msg = log?.querySelector(`[data-ct-msg="${pos}"]`);
     if (!msg) return;
     close(p, false);
+    const fold = msg.closest(".chat-progress");
+    if (fold) fold.open = true;
     const anchor = $$(".chat-md :is(h1,h2,h3,h4,h5,h6)", msg)[heading] || msg;
     chatScrollToMessage(log, anchor);
     anchor.tabIndex = -1;
@@ -172,7 +174,7 @@ const chatTools = (() => {
   }
   function contents({ p, body }) {
     const entries = [], notes = stored("notes", p.cur) || [];
-    const log = $(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`);
+    const log = chatLater.whole($(`.chat-log[data-pane="${CH.panes.indexOf(p)}"]`));
     p.msgs.forEach((m, i) => {
       if (m.role === "user") entries.push([i, textOf(m) || tr("添付ファイル"), ""]);
       if (!reply(m)) return;
@@ -316,7 +318,7 @@ document.addEventListener("click", async (e) => {
   const m = CH.panes[pane]?.msgs?.[row?.dataset.ctMsg];
   if (!m) return;
   e.preventDefault();
-  const text = m.role === "user" ? (m.text || "") : (m.text || "").replace(WL_RE, "").trim();
+  const text = m.role === "user" ? (m.text || "") : chatReveal.textOf(m).replace(WL_RE, "").trim();
   if (b.hasAttribute("data-ct-copy")) { copyText(text, m.role === "user" ? tr("コピーしました") : tr("返事をコピーしました")); return; }
   const before = chatTa(pane)?.value.trim() || "";
   if (before && before !== text.trim() && !(await askOk(tr("入力欄の文を置き換えますか？")))) return;

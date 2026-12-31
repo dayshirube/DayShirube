@@ -14,7 +14,7 @@
 .sf-app form button { justify-self: start; }
 .sf-note, .sf-groups span, .sf-history small { color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); }
 .sf-groups, .sf-history, .sf-moves { padding: 0; margin: 0; list-style: none; }
-.sf-groups li + li, .sf-history li + li, .sf-moves li + li { border-top: 1px solid var(--line); }
+.sf-groups li:where(:not(:first-child)), .sf-history li:where(:not(:first-child)), .sf-moves li:where(:not(:first-child)) { border-top: 1px solid var(--line); }
 .sf-groups a, .sf-history li, .sf-moves li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 10px; overflow-wrap: anywhere; }
 .sf-groups a { color: var(--ink); }
 .sf-groups a:hover strong { text-decoration: underline; }

@@ -203,6 +203,7 @@ function chatPaintSoft() {
 // Both a session refresh and a workspace pull can see a new clock, draft or streamed text.
 // Compare only what requires a new layout. Leave the live rows and composer in place.
 const CHAT_SOFT_SIDE = [".chat-side-list", ".chat-side-foot", ".chat-side.rail"];
+const CHAT_SOFT_MAIN = [".chat-where", ".chat-ctl"];   // the heading and the pickers of each window, unless they are in use
 function chatPatchView(view, html, previous) {
   if (!$(".chat-layout", view)) return false;
   const parse = (h) => {
@@ -215,8 +216,17 @@ function chatPatchView(view, html, previous) {
   for (const input of next.querySelectorAll(".chat-input")) {
     if (chatTa(input.dataset.pane)?.value !== input.value) return false;
   }
+  const main = [];
+  for (const s of CHAT_SOFT_MAIN) {
+    const [now, was, is] = [view, old, next].map(root => $$(".chat-main " + s, root));
+    if (is.length !== now.length || is.length !== was.length) return false;
+    is.forEach((el, k) => {
+      if (el.innerHTML !== was[k].innerHTML) main.push({ el: now[k], html: el.innerHTML });
+    });
+  }
+  if (main.some(({ el }) => el.contains(document.activeElement) || el.querySelector(":popover-open, details[open]"))) return false;
   const layout = (root) => {
-    root.querySelectorAll([...CHAT_SOFT_SIDE, ".chat-log", ".chat-status", ".chat-apps", ".chat-input"].join(",")).forEach(el => el.replaceChildren());
+    root.querySelectorAll([...CHAT_SOFT_SIDE, ...CHAT_SOFT_MAIN, ".chat-log", ".chat-status", ".chat-apps", ".chat-input"].join(",")).forEach(el => el.replaceChildren());
     return root.innerHTML;
   };
   if (layout(next) !== layout(old)) return false;
@@ -227,9 +237,14 @@ function chatPatchView(view, html, previous) {
     el.innerHTML = parts[k];
     el.scrollTop = top;
   });
+  main.forEach(({ el, html }) => { el.innerHTML = html; });
   CH.panes.forEach((_, i) => chatPaintLog(i));
   chatStatusPaint();
   chatApps.paint();
+  if (main.length) {
+    if (typeof chatTools !== "undefined") chatTools.mount();
+    if (typeof chatAttention !== "undefined") chatAttention?.place();
+  }
   return true;
 }
 // After a reload, a running conversation returns only to the window that sent it.
@@ -378,7 +393,17 @@ async function chatOpen(sid, inNew = false, refreshHistory = false) {
   const P = CH.panes[CH.ap]; chatStash(P); aiAutoSwitch.reset(P); delete P.allowAllConfirmation; P.cur = sid; P.msgs = []; chatUnstash(P);
   if (sid) Object.assign(P, chatSetOf(sid));
   chatSavePanes();
-  const run = runOfSid(sid); if (run) { P.msgs = run.msgs; if (chatVisible()) { render(false); chatScroll(); } return; }
+  const run = runOfSid(sid); if (run) {
+    P.msgs = run.msgs;
+    if (chatVisible()) {
+      P.opening = true;
+      render(false);
+      chatPaintLog(CH.ap);
+      delete P.opening;
+      chatScroll();
+    }
+    return;
+  }
   const ss = sid && chatSess(sid); if (ss && ss.running) toast(tr("この会話はデスクトップアプリなどで開いたまま動いています（読むだけ。続きはそちらで）"), "warn");
   if (sid) await chatReadHistory(P, sid, true);
   else if (chatVisible()) { render(false); chatScroll(CH.ap); }
@@ -398,7 +423,7 @@ async function chatOpenNotice(sid) {
   if (route() !== "chat") return;
   await chatOpen(sid, false, true);
   if (route() !== "chat" || CH.cur !== sid) return;
-  const log = $(`.chat-log[data-pane="${CH.ap}"]`);
+  const log = chatLater.whole($(`.chat-log[data-pane="${CH.ap}"]`));
   if (!log) return;
   const items = [...log.children];
   const latest = items.slice(items.findLastIndex((el) => el.matches(".chat-msg.user")) + 1);
@@ -1089,7 +1114,7 @@ function chatOpenAIKeyFormHtml(m) {
   return m._formHtml;
 }
 
-function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
+function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices, mark) {
   if (m.role === "compaction") return `<div class="chat-meta">${tr("会話を圧縮しました")}</div>`;
   if (m.role === "handoff") return m.text ? `<details class="chat-handoff"><summary>${esc(chatHandoffTitle(m))}<small>${tr("伝えた流れを見る")}</small></summary><pre>${esc(m.text)}</pre></details>`
     : `<div class="chat-handoff"><b>${esc(chatHandoffTitle(m))}</b>${m.pending ? "<small>引き継ぎ中…</small>" : ""}</div>`;
@@ -1116,9 +1141,11 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
   if (m.role === "meta") return m.text ? `<div class="chat-meta">${esc(m.text)}</div>` : "";
   // A checklist is shown as the plan card, so only the words around it are left here.
   const typing = chatTyping(m), words = (text) => keepPlan ? text : chatSteps.strip(text, m.live || typing);
-  const full = words(m.text || "");
+  const visible = chatReveal.textOf(m);
+  if (!visible && m.text && !m.live) return "<div hidden></div>";
+  const full = words(visible);
   const wl = !m.live && !typing && full && full.match(WL_RE);
-  const body = m.live || typing ? chatReveal.source(typing ? words(m.text.slice(0, m.shown)) : full, m)
+  const body = m.live || typing ? chatReveal.source(typing ? words(visible.slice(0, m.shown)) : full, m)
     : wl ? full.replace(WL_RE, "").trim() : full;
   let html = "";
   if (body) {   // 出し終えた返事は、整えた HTML を覚えておく（流している返事の描き直しのたびに、全部を整え直さないように）
@@ -1133,7 +1160,7 @@ function chatMsgHtml(m, cwd, agent, index, keepPlan = false, choices) {
     if (m._md && !html && !wl) return "<div hidden></div>";
     if (!complete) html = chatCaret(html);
   }
-  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing" role="status" aria-label="${esc(tr("返信を作成中…"))}">${aiOrb(true)}</span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full ? launchWork.proposal(full) : ""}${!typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
+  return `<div class="chat-msg ai${m.live || typing ? " live" : ""}${mark ? " note" : ""}" data-ct-msg="${index}"><article class="md-body chat-md">${html || (full ? "" : `<span class="chat-typing" role="status" aria-label="${esc(tr("返信を作成中…"))}">${aiOrb(true)}</span>`)}</article>${wl ? worklogCard(wl[1]) : ""}${!typing && !m.live && full ? launchWork.proposal(full) : ""}${!mark && !typing && !m.live && full && typeof chatTools !== "undefined" ? chatTools.actions() : ""}</div>`;
 }
 // Reveal text in reading order and catch up as the buffer grows (chat-stream.js).
 const chatTypeOn = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1141,7 +1168,8 @@ const chatTyping = (m) => m.role === "assistant" && m.shown != null && m.shown <
 // 流している最中は、最後の段落の末尾にカーソル（点滅する縦棒）を置く
 const chatCaret = (html) => { const c = `<span class="chat-caret" aria-hidden="true"></span>`; const k = html.search(/<\/(p|li|h[1-6]|blockquote)>\s*(<\/(ul|ol|tr|tbody|table|blockquote)>\s*)*$/); return k >= 0 ? html.slice(0, k) + c + html.slice(k) : html + c; };
 let chatTypeT = 0;
-function chatTypeKick() { if (!chatTypeT) chatTypeT = setTimeout(chatTypeTick, 30); }
+// Every second frame: a plain 30 ms timer falls between frames, so the text would move in uneven steps. No frames come while hidden.
+function chatTypeKick() { if (!chatTypeT) chatTypeT = setTimeout(() => document.hidden ? chatTypeTick() : requestAnimationFrame(chatTypeTick), 18); }
 function chatTypeTick() {
   chatTypeT = 0; let more = false;
   CH.panes.forEach((P, i) => {
@@ -1162,8 +1190,10 @@ function chatTypeTick() {
 // ログの表示単位: 連続するツールの行は「ツール n回」の1つにまとめる（開くと一覧）
 // 返事ごとに（次の自分の発言まで）、AI が作った・直したファイルをカードにまとめて、返事の最後に出す。押すと資料のビューアで開く
 const CHAT_DOC_RE = /\.(md|markdown|html?|pdf|pptx|docx|drawio(?:\.svg)?|svg|png|jpe?g|gif|webp|tf|hcl|tftpl|tfvars|tfstate|sh|bash|ps1|bicep|py|ya?ml|json|[mc]?js|jsx|tsx?|s?css|go|java|kt|rb|rs|sql|xml|toml|ini|cfg|txt|vue|svelte|cs|c|h|cpp|php|csv)$/i;
-function chatFilesHtml(files, key) {
-  if (!files.size) return "";
+const chatFilesOf = new WeakMap();   // msgs → turn → its changed files, as of the last paint
+function chatFileRows(msgs, turn) {
+  const files = chatFilesOf.get(msgs)?.get(turn);
+  if (!files) return null;
   const rows = [...files.values()].map((f) => {
     const name = f.path.split("/").pop(), dir = f.path.replace(/\/[^/]*$/, "").replace(/^\/home\/[^/]+\/(projects\/)?/, "");
     const ext = (name.match(/\.([^.]+)$/) || [])[1] || "";
@@ -1171,18 +1201,35 @@ function chatFilesHtml(files, key) {
     return `<div class="chat-file-row"><button type="button" class="chat-file${open ? "" : " na"}" ${open ? `data-doc="${esc(f.path)}"` : `data-copy="${esc(winPath(fileUrl(f.path)))}" data-copy-msg="${tr("パスをコピーしました")}"`} title="${esc(f.path)}${open ? "" : tr("（ここでは開けない形式。押すとパスをコピー）")}">
       <span class="chat-file-ic">${esc(ext.slice(0, 4).toUpperCase() || "FILE")}</span><span class="chat-file-t"><b>${esc(name)}</b><small>${esc(dir)}</small></span><span class="chat-file-k ${f.made ? "made" : ""}">${f.made ? tr("作成") : tr("編集")}</span>${open ? `<span class="chat-file-go">${I.expand}${tr("開く")}</span>` : ""}</button><button type="button" class="chat-file-diff" data-chat-diff="${esc(f.path)}" title="${tr("この会話で直す前 → 今の差分（1回ごとにも切り替えられる）")}">±<span>${tr("差分")}</span></button></div>`;
   });
-  return `<details class="chat-files" data-detail-key="${esc(key)}"><summary class="chat-files-h">${I.file}<b>${tr("変更ファイル")}</b><span class="count">${files.size}</span><span class="chat-files-chevron">${I.right}</span></summary><div class="chat-files-list">${rows.join("")}</div></details>`;
+  return `<div class="chat-files-list">${rows.join("")}</div>`;
 }
-function chatItems(msgs, cwd, agent, sid) {
-  const out = []; let files = new Map(), turn = 0;
+const chatFilesHtml = (files, key, turn) => `<details class="chat-files" data-detail-key="${esc(key)}" data-chat-rows="files:${turn}"><summary class="chat-files-h">${I.file}<b>${tr("変更ファイル")}</b><span class="count">${files.size}</span><span class="chat-files-chevron">${I.right}</span></summary></details>`;
+const chatToolGroup = (msgs, first) => { let k = first; while (msgs[k]?.role === "tool" && !isChatBrowserTool(msgs[k])) k++; return msgs.slice(first, k); };
+// The rows of the tool calls that start at message `first`. While they run (cur), the last one is marked.
+function chatToolRows(msgs, first, cur = false) {
+  const grp = chatToolGroup(msgs, first);
+  return grp.map((m, i) => {
+    const now = cur && i === grp.length - 1 ? " cur" : "", sub = m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : "";
+    if (m.say) return toolSayHtml(m, `chat-tool${now}`, sub);
+    // ファイルを直したツールは「+増えた行 −減った行」を出し、押すとその場で小さな差分（chat-doc.js の chatMiniDiff）
+    if (m.hunks?.length) return `<details class="chat-tool chat-edit" data-chat-rows="diff:${first + i}"><summary>${sub}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span>${chatLnHtml(m.add, m.del)}</summary></details>`;
+    return `<div class="chat-tool${now}">${sub}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`;
+  }).join("");
+}
+function chatItems(msgs, cwd, agent, sid, before = 0) {   // before: older messages only get their place (chat-later.js)
+  const out = [], put = (html, k = -1, more) => out.push({ html, k, mark: marks[k], ...more });   // rows, folded at the end (chat-progress.js)
+  const marks = chatProgress.marks(msgs, !!chatRunOfMsgs(msgs), (m) => chatSteps.strip(chatReveal.textOf(m), m.live).replace(WL_RE, ""));
+  let files = new Map(), turn = 0;
+  const changed = new Map();
+  chatFilesOf.set(msgs, changed);
   const choices = new Set();
   let owner = -1, slot = -1, plan;
   const finishPlan = (running, end = msgs.length) => {
-    if (plan?.length && owner >= 0) out.splice(slot, 0, chatSteps.card(plan, running, msgs[owner], owner, chatSteps.untracked(msgs.slice(owner + 1, end))));
+    if (plan?.length && owner >= 0) out.splice(slot, 0, { html: chatSteps.card(plan, running, msgs[owner], owner, chatSteps.untracked(msgs.slice(owner + 1, end))) });
     plan = null;
   };
   const tail = chatRunOfMsgs(msgs) ? msgs.length - (msgs[msgs.length - 1]?.live && !msgs[msgs.length - 1].text ? 1 : 0) : -1;  // 応答中なら、末尾のツールのまとまりは開いて、最後の1件を「実行中」に
-  const flush = () => { if (files.size) out.push(chatFilesHtml(files, `files:${sid || ""}:${turn}`)); files = new Map(); };
+  const flush = () => { if (files.size) { changed.set(turn, files); put(chatFilesHtml(files, `files:${sid || ""}:${turn}`, turn)); } files = new Map(); };
   for (let k = 0; k < msgs.length; k++) {
     if (msgs[k].role === "user" || msgs[k].role === "handoff") { flush(); choices.clear(); turn = k + 1; }
     if (msgs[k].role === "user") {
@@ -1199,17 +1246,17 @@ function chatItems(msgs, cwd, agent, sid) {
     if (msgs[k].role === "steps") continue;
     const browser = chatBrowserRow(msgs, k, tail, I.globe, "chat-tools", "chat-tool");
     if (browser) {
-      if (browser.html) out.push(browser.html);
+      if (browser.html) put(browser.html, k, { n: msgs.slice(k, browser.next).filter(isChatBrowserTool).length });
       k = browser.next - 1;
       continue;
     }
     if (msgs[k].role !== "tool") {
-      const html = chatMsgHtml(msgs[k], cwd, agent, k, owner < 0, choices);
-      if (html) out.push(html);   // 空の所要時間など、DOM に出ない項目は数えない
+      const html = k < before && chatLater.words(msgs[k]) ? chatLater.EMPTY : chatMsgHtml(msgs[k], cwd, agent, k, owner < 0, choices, marks[k]);
+      if (html) put(html, k, { note: msgs[k].role === "assistant" });   // 空の所要時間など、DOM に出ない項目は数えない
       continue;
     }
-    const grp = [];
-    while (msgs[k]?.role === "tool" && !isChatBrowserTool(msgs[k])) grp.push(msgs[k++]);
+    const first = k, grp = chatToolGroup(msgs, first);
+    k += grp.length;
     const cur = k === tail; k--;
     for (const m of grp) {
       const p = m.path;
@@ -1218,21 +1265,18 @@ function chatItems(msgs, cwd, agent, sid) {
       const f = files.get(p) || { path: p, made: false }; f.made ||= m.name === "Write" && !files.has(p); files.set(p, f);
     }
     const cnt = {}; grp.forEach((m) => (cnt[m.name] = (cnt[m.name] || 0) + 1));
-    // ファイルを直したツールは「+増えた行 −減った行」を出し、押すとその場で小さな差分（chat-doc.js の chatMiniDiff）
+    // Only a running group is open from the start. The rows of the others are made when they open (chat-folds.js).
     const sumA = grp.reduce((x, m) => x + (m.add || 0), 0), sumD = grp.reduce((x, m) => x + (m.del || 0), 0);
-    out.push(`<details class="chat-tools${cur ? " live" : ""}"${cur ? " open" : ""}><summary>${I.target}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: grp.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("・"))}</small>${chatLnHtml(sumA, sumD)}</summary>${grp.map((m) => m.say
-      ? toolSayHtml(m, `chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}`, m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : "")
-      : m.hunks?.length
-      ? `<details class="chat-tool chat-edit"><summary>${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(m.name)}</b> <span>${esc(m.text || "")}</span>${chatLnHtml(m.add, m.del)}</summary>${chatMiniDiff(m.hunks)}</details>`
-      : `<div class="chat-tool${cur && m === grp[grp.length - 1] ? " cur" : ""}">${m.sub ? `<em class="chat-tool-ag" title="${tr("サブエージェント")}">${esc(m.sub)}</em>` : ""}<b>${esc(toolLabel(m.name))}</b> <span>${esc(m.text || "")}</span></div>`).join("")}</details>`);
+    put(`<details class="chat-tools${cur ? " live" : ""}"${cur ? " open" : ` data-chat-rows="tools:${first}"`}><summary>${I.target}<span>${tr("{0} {1}回", { 0: tr("ツール"), 1: grp.length })}</span><small>${esc(Object.entries(cnt).map(([n, c]) => c > 1 ? `${toolLabel(n)}×${c}` : toolLabel(n)).join("・"))}</small>${chatLnHtml(sumA, sumD)}</summary>${cur ? chatToolRows(msgs, first, true) : ""}</details>`, first, { n: grp.length });
   }
   flush();
   finishPlan(tail >= 0);
-  return out;
+  return chatProgress.fold(out, { key: sid || "", cls: "chat-tools", icon: I.target });
 }
-const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pane.cur)?.agent || pane.agent, pane.cur);
+const chatPaneItems = (pane) => chatItems(pane.msgs, chatCwd(pane), chatSess(pane.cur)?.agent || pane.agent, pane.cur, chatLater.held(pane));
 function chatLogHtml(pane) {
   if (typeof chpLoadVisual === "function") chpLoadVisual();
+  if (pane.opening) { pane.renderedItems = []; return chatLater.EMPTY; }   // chatPaintLog draws the rows, the last ones first
   // A new log element starts from renderedItems, so rows that did not change are not repainted.
   // This HTML may never be mounted (chatPaintSoft only compares it), so first pin what the current log really shows.
   const log = $(`.chat-log[data-pane="${CH.panes.indexOf(pane)}"]`);
@@ -1269,45 +1313,52 @@ function chatPaintLog(i) {
   }
   b._placeholder = null;
   const steps = chatSteps.capture(b);   // plan cards before this paint, to animate what changed
-  const items = chatPaneItems(pane), prev = b._items || pane.renderedItems || [];   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
-  const openFiles = new Set($$(".chat-files[open]", b).map(detailKey));
+  const prev = b._items || pane.renderedItems || [];
+  if (!prev.length) chatLater.hold(pane);
+  const items = chatPaneItems(pane);   // ツールのまとまりは、実行中は開き、終わったら畳む（それ以外は開閉を保つ）
+  const openFiles = new Set($$(".chat-files[open], .chat-progress[open]", b).map(detailKey));
   const live = !!chatRunOfMsgs(m);   // rise in only what a running reply appends, not history loads or session switches
   let entering = 0;
   const chatEnter = (el) => { el.classList.add("chat-enter"); el.style.setProperty("--i", entering++); el.addEventListener("animationend", () => el.classList.remove("chat-enter"), { once: true }); };
-  if (b.children.length !== prev.length) {
+  if (b.children.length !== prev.length || items.length < prev.length) {   // fewer rows: a finished reply folded its progress
+    const reading = items.length < prev.length && chatReadingMessage(b);
     // ログ全体を描き直すときは、開いていた履歴を先に戻してからスクロール位置を戻す。
     const top = b.scrollTop;
-    const open = $$("details", b).map((d) => d.open && (!d.classList.contains("live") || d.matches(".chat-browser-activity")) ? detailKey(d) : null);
-    chatPaintWithVideo(b, items.join(""));
-    $$("details", b).forEach((d, k) => {
-      const key = detailKey(d);
-      if (openFiles.has(key) || (open[k] != null && open[k] === key)) d.open = true;
-    });
+    const kept = chatFolds.capture(b);
+    const later = prev.length ? 0 : chatLater.from(items);   // opening a conversation
+    chatPaintWithVideo(b, chatLater.html(items, later));
+    $$(".chat-files, .chat-progress", b).forEach((d) => { if (openFiles.has(detailKey(d))) d.open = true; });
+    chatFolds.restore(b, kept);
+    chatFolds.fillOpen(b);
     b.scrollTop = top;
-    if (live && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
+    if (reading) chatKeepReading(b, reading);
+    if (live && !pane.opening && items.length > prev.length && prev.slice(0, -1).every((h, k) => h === items[k])) [...b.children].slice(prev.length).forEach(chatEnter);
     b._items = items;
+    chatLater.start(b, later);
+    chatLiveRow.mark(b);
     chatSteps.animate(b, steps);
     return;
   }
   items.forEach((h, k) => {
-    if (h === prev[k]) return;
+    if (h === prev[k] || k < chatLater.left(b)) return;
     const tpl = document.createElement("template"); tpl.innerHTML = h; const node = tpl.content.firstElementChild;
     const old = b.children[k];
     if (!node) return;
-    if (node.classList.contains("chat-files")) node.open = openFiles.has(detailKey(node));
+    if (chatLiveRow.patch(old, node)) { motionTextTail(b._tail ||= {}, k, old.querySelector(".chat-md")); return; }
+    if (node.matches(".chat-files, .chat-progress")) node.open = openFiles.has(detailKey(node));
     else if (node.matches(".chat-browser-activity")) node.open = !!old?.matches(".chat-browser-activity[open]");
-    else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.classList.contains("chat-files"))
+    else if (old?.tagName === "DETAILS" && node.tagName === "DETAILS" && !old.matches(".chat-files, .chat-progress"))
       node.open = node.classList.contains("live") || (!old.classList.contains("live") && old.open);
-    if (old?.matches(".chat-tools") && node.matches(".chat-tools")) {   // rows are only appended, so an opened one keeps its place
-      const rows = $$("details", old);
-      $$("details", node).forEach((d, i) => { if (rows[i]?.open && detailKey(rows[i]) === detailKey(d)) d.open = true; });
-    }
+    const kept = old?.matches(".chat-tools") && node.matches(".chat-tools") ? chatFolds.capture(old) : [];   // rows are only appended, so an opened one keeps its place
     const orb = old?.querySelector(".chat-typing .ai-orb");
     if (orb && !node.querySelector(".chat-typing")) chatOrbFlash(orb, b);   // the reply has arrived
     if (old) chatReplaceRow(old, node); else { b.appendChild(node); cpvRestore(node); if (live) chatEnter(node); }
+    if (node.matches("details")) chatFolds.restore(node, kept);
     if (node.matches(".chat-msg.ai.live")) motionTextTail(b._tail ||= {}, k, node.querySelector(".chat-md"));   // newly typed characters fade in (motion.js)
   });
+  chatFolds.fillOpen(b);
   b._items = items;
+  chatLiveRow.mark(b);
   chatSteps.animate(b, steps);
 }
 const CHAT_EMPTY_NOTE = {
@@ -1445,7 +1496,8 @@ function chatCodexFolder(key) {
         if (settings.models?.length) entry.retryAt = Date.now() + 5 * 60_000;
         if (settings.models?.length || settings.folder_error || settings.auth === "signed_out" ||
             settings.auth === "unavailable" || !entry.settings?.models?.length) entry.settings = settings;
-        if (chatVisible() || (route() === "settings" && setTab() === "ai")) render(false);
+        if (chatVisible()) chatPaintSoft();   // a new list of models must not draw the whole conversation again
+        else if (route() === "settings" && setTab() === "ai") render(false);
         if (route() === "bots") botPaintChatControls(botsCur());
       })
       .catch(() => {})

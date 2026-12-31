@@ -11,6 +11,7 @@ import code_tests
 import chat_media
 import chat_quota
 import chat_subagents
+import chat_transcripts
 import codex_chat
 import chat_steps
 import chat_watch
@@ -47,7 +48,10 @@ CHAT_SYSTEM = ("あなたは DayShirube（AI 秘書と回す業務コックピ�
                "Mac のターミナルへの引き継ぎ（会話上部の［…］→［Mac のターミナルで続けるコマンドをコピー］）は、"
                "パスワードの入力など画面では答えられない対話が要るときだけ案内する。"
                "コマンドを実行するツールの description は、作業中の行と許可カードで本人が読む。"
-               "返答と同じ言語で、何のために何をするかをコードの言葉を使わない短い一文で書き、秘密の値は入れない。")
+               "返答と同じ言語で、何のために何をするかをコードの言葉を使わない短い一文で書き、秘密の値は入れない。"
+               "作業の途中に書く文も本人が読む。何をしているか・何で止まったかを普段の言葉で1〜2文にし、英語のエラー文・コマンド・オプション名をそのまま貼らない"
+               "（例:「記録用のフォルダに書き込めず止まりました。許可をもらって続けます」）。"
+               "途中の文は返事が終わると畳まれるので、結果・本人への質問・大事な注意は最後の返事にまとめて書く。")
 CHAT_CHOICES = ("【続きの提案】本人の質問や相談に答えたあと、その続きとして今のツールで実際にできる作業（予定に入れる・下書きを作る・やることに足すなど）があるときだけ、"
                 "返事の末尾に `offers` のコードブロックを1つ書く。1〜3行で、各行は「- 頼むこと | 何がどう変わるか」。返事と同じ言語の普段の言葉で書き、専門用語やコードの言葉は使わない。"
                 "右側には日時・件数など、変わる内容を具体的に書く。本人が確認して［お願いする］を押すと依頼として届くので、先に実行しない。"
@@ -321,21 +325,31 @@ def _chat_transcript(sid: str, agent: str, *, compactions: bool = False) -> list
         raise ValueError("session id が不正")
     if not is_claude_agent(agent):
         from agents import Codex, codex_command_words
-        history = _chat_log_read(sid, compactions=compactions)
-        if isinstance(chat_agent_adapter(agent), Codex):
-            for entry in history:
-                if isinstance(entry, dict) and entry.get("role") == "tool" and entry.get("name") == "Bash" and not entry.get("say"):
-                    entry.update(codex_command_words({"command": entry.get("text")}))
-        return history
+
+        def words(entry: dict) -> None:
+            if entry.get("role") == "tool" and entry.get("name") == "Bash" and not entry.get("say"):
+                entry.update(codex_command_words({"command": entry.get("text")}))
+        return _chat_log_read(sid, compactions=compactions, dress=words if isinstance(chat_agent_adapter(agent), Codex) else None)
     f = next((claude_home_of(agent) / "projects").glob(f"*/{sid}.jsonl"), None)
-    out = []
     if not f:
-        return out
+        return []
+    return chat_transcripts.read(f, ("claude", str(ROOT), str(CHAT_LOGS), compactions),
+                                 lambda log, fp: _claude_entries(sid, log, fp, compactions=compactions))
+
+
+_CLAUDE_LINE = re.compile(rb'\{"type":"(?!user"|assistant"|system")')   # request copies and other notes: up to a third of the file
+
+
+def _claude_entries(sid: str, log, fp, *, compactions: bool) -> list[dict]:
+    import json
     from secrets_vault import redact_record
-    looking: dict = {}   # tool call id → what it looked at
-    for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+    out: list[dict] = []
+    looking: dict = dict(log.state or {})   # tool call id → what it looked at
+    for number, place, line in log.lines(fp):
+        if _CLAUDE_LINE.match(line):
+            continue
         try:
-            j = json.loads(line)
+            j = json.loads(line.decode("utf-8", "replace"))
         except Exception:
             continue
         if j.get("isSidechain"):
@@ -346,11 +360,13 @@ def _chat_transcript(sid: str, agent: str, *, compactions: bool = False) -> list
             continue
         m = j.get("message") or {}
         if j.get("type") == "user" and not j.get("isMeta"):
+            before = len(out)
             for block in chat_media.claude_tool_results(m):
                 about = {**looking.pop(block.get("tool_use_id"), {}), **_chat_time_ms(j.get("timestamp"))}
                 if not block.get("is_error") and (images := _chat_tool_image(block.get("tool_use_id"), block.get("content"), save=False, about=about)):
                     out.append(images)
             c = m.get("content")
+            said = len(out)
             if isinstance(c, str) and not c.lstrip().startswith("<"):
                 out.append({"role": "user", "text": c})
             elif isinstance(c, list) and c and not any(isinstance(x, dict) and x.get("type") == "tool_result" for x in c):
@@ -358,6 +374,9 @@ def _chat_transcript(sid: str, agent: str, *, compactions: bool = False) -> list
                 nimg = sum(1 for x in c if isinstance(x, dict) and x.get("type") == "image")
                 if (txt.strip() and not txt.lstrip().startswith("<")) or nimg:
                     out.append({"role": "user", "text": txt, "nimg": nimg, **({"img_paths": p} if nimg and (p := _chat_user_images(c)) else {})})
+            if len(out) > said == before:   # what came before a message of the person no longer changes
+                log.keep(fp, place, number, redact_record(out[:said]), dict(looking))
+                del out[:said]
         elif j.get("type") == "assistant":
             for i, c in enumerate(m.get("content") or []):
                 if c.get("type") == "text" and c.get("text", "").strip():
@@ -542,22 +561,38 @@ def _chat_log_add(sid: str, rec: dict) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-def _chat_log_read(sid: str, *, compactions: bool = False) -> list[dict]:
+def _chat_log_read(sid: str, *, compactions: bool = False, dress=None) -> list[dict]:
+    """dress: what the screen of this AI needs besides what was written (changes the entry)."""
     import json
     from secrets_vault import redact_record
     f = CHAT_LOGS / f"{sid}.jsonl"
-    out = []
-    for i, line in enumerate(f.read_text(encoding="utf-8").splitlines() if f.exists() else []):
-        try:
-            rec = redact_record(json.loads(line))
-        except ValueError:
-            continue
-        if not compactions and isinstance(rec, dict) and rec.get("role") == "compaction":
-            continue
-        if isinstance(rec, dict) and rec.get("role") == "assistant" and isinstance(rec.get("text"), str):
-            rec["text"] = chat_media.keep_reply_images(rec["text"], CHAT_LOGS / "images", f"history:{sid}:{i}")
-        out.append(rec)
-    return out
+
+    def entries(log, fp) -> list[dict]:
+        out, place, number = [], log.place, log.count
+        for i, at, line in log.lines(fp):
+            if line.endswith(b"\n"):
+                place, number = at + len(line), i + 1
+            try:
+                rec = redact_record(json.loads(line.decode("utf-8")))
+            except ValueError:
+                continue
+            if not isinstance(rec, dict) or not compactions and rec.get("role") == "compaction":
+                continue
+            if rec.get("role") == "assistant" and isinstance(rec.get("text"), str):
+                rec["text"] = chat_media.keep_reply_images(rec["text"], CHAT_LOGS / "images", f"history:{sid}:{i}")
+            if dress:
+                dress(rec)
+            if line.endswith(b"\n"):
+                out.append(rec)
+            else:   # still being written: read it again next time
+                log.keep(fp, place, number, out)
+                return [rec]
+        log.keep(fp, place, number, out)
+        return []
+    try:
+        return chat_transcripts.read(f, ("log", compactions, dress is not None), entries)
+    except FileNotFoundError:
+        return []
 
 
 def bridge_ai_enabled(prof: dict | None = None) -> bool:

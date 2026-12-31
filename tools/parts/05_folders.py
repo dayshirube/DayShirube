@@ -123,6 +123,32 @@ def work_folders() -> list[dict]:
     return [f for f in load_folders() if not is_doc_folder(f)]
 
 
+def project_links(project: dict, folders: list[dict]) -> list[dict]:
+    """Keep saved link indices stable and append missing work folders in registration order."""
+    pending = {}
+    for folder in folders:
+        if folder.get("project") == project["id"] and not is_doc_folder(folder):
+            path = Path(folder["path"])
+            pending[path] = folder.get("name") or path.name
+    links = []
+    for saved in project.get("links") or []:
+        link = dict(saved)
+        link.pop("work_folder", None)
+        links.append(link)
+        url = str(link.get("url") or "")
+        if pending and url.startswith("file:") and "#" not in url and "?" not in url:
+            try:
+                path = Path(local_path(to_linux_path(url)))
+            except (ValueError, OSError, RuntimeError):
+                continue  # A malformed saved link must not prevent loading other projects.
+            if path in pending:
+                pending.pop(path)
+                link.update(url=_file_url(path), work_folder=str(path))
+    for path, name in pending.items():
+        links.append({"title": name, "url": _file_url(path), "work_folder": str(path)})
+    return links
+
+
 # STATUS.yaml に必ず置く項目（共通スキーマ。progress は数えられる進捗があるときだけ）。new-folder のひな形と同じ
 STATUS_KEYS = ["schema", "updated", "summary", "artifacts", "blockers", "next", "sources", "extra"]
 FOLDER_CORE = [("README.md", "README"), ("CHANGELOG.md", "CHANGELOG"), ("CLAUDE.md", "CLAUDE"), ("AGENTS.md", "AGENTS"), ("STATUS.yaml", "STATUS")]
@@ -520,15 +546,6 @@ tasks: []
         made.append(str(f))
     if folder:
         made += new_folder(folder, pid, name, git=git)
-        d = Path(folder).expanduser().resolve()
-        txt = f.read_text(encoding="utf-8")
-        url = _file_url(d)   # WSL なら wsl.localhost 経由、Mac などはそのまま file://
-        if url not in txt:  # 大枠のリンクに作業フォルダを足す
-            if re.search(r"^links: \[\]", txt, flags=re.M):
-                txt = re.sub(r"^links: \[\]", f'links:\n  - {{title: "作業フォルダ", url: "{url}"}}', txt, count=1, flags=re.M)
-            else:
-                txt = re.sub(r"^links:\n", f'links:\n  - {{title: "作業フォルダ", url: "{url}"}}\n', txt, count=1, flags=re.M)
-            f.write_text(txt, encoding="utf-8")
     return made
 
 

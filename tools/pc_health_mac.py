@@ -31,7 +31,7 @@ def _summarize(cores: int, cpu_total: float, procs: list[tuple[int, float, float
         if mb is not None:
             memory[name] += mb
             counts[name] += 1
-        rows.append({"pid": pid, "cpu": cpu / cores, "mem": mb or 0.0})
+        rows.append({"pid": pid, "cpu": cpu / cores, "mem": mb or 0.0, "n": name})
     return {"cpu": round(cpu_total, 1),
             "top_cpu": [{"n": n, "v": round(v, 1)} for n, v in usage.most_common(10) if v >= 0.05],
             "top_mem": [{"n": n, "v": round(v), "c": counts[n]} for n, v in memory.most_common(10) if v >= 0.5],

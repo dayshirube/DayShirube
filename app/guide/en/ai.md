@@ -110,13 +110,14 @@ Buttons and text in a reply can go straight into your next request.
 | Learn where to click | Press **Start the guide on screen** on the guide card in the reply. The screen opens on the right, the place is outlined and marked **Press here**, and the instruction appears next to it. Press the outlined button to go on, or **Next** when there is only something to read or fill in. The card shows the step you are on, and **Stop the guide** ends it |
 | Correct and resend your message | Point at the message and choose **Edit and send** |
 | See how far it is | The **ToDo** list under your request, or **Progress** above the message box |
+| Reread what AI wrote while working | Open **Progress** above the reply. These notes appear in lighter text while AI works, then fold into one row when it finishes |
 | See the app or browser AI is looking at | **AI’s screen** above the message box. It updates each time AI looks at a screen (on a computer) |
 | See which files changed | **Changed files** under the reply |
 | Move around a long reply | A long reply with several headings has [Contents] at the top. Open it and press a heading |
 | Copy a reply or command | The copy icon. On Windows, you can also choose the format (bash, PowerShell or cmd) |
 | Use a video or file from a reply elsewhere | Press an icon next to its name. **Show in Finder** (**Show in folder** on Windows) opens the folder with the file selected. **Copy file** lets you paste it with ⌘V (Ctrl+V on Windows) where files can be pasted. For a picture, press it to enlarge it first |
 | Reread a long chat | The contents icon above the chat |
-| See what happened in the browser | Read the result next to **Browser activity**. Open the row to see how many calls it took |
+| See what happened in the browser | Read the result next to **Browser activity**. If you don’t see it, open **Progress** above the reply. Open the row to see how many calls it took |
 
 Select text in a reply for more.
 
@@ -134,6 +135,8 @@ Use the same `diagram` block in Notepad, documents and learning notebook lessons
 ## Run several chats at once
 
 Start another chat without waiting for a reply.
+
+On desktop, tasks and calendar events update quietly while chat is open. Replies in other chats still appear as notices above the message box.
 
 - **Find one**: press a count above the list on the left to show only chats that are replying, need approval or have something new.
 - **Read the icons** A glowing orb beside a chat means it needs your approval. If you see a spinner and “Open to let AI use the screen”, open that chat so the AI can continue.
@@ -475,6 +478,13 @@ Skills are written instructions for AI. In [Settings → AI](#/settings?tab=ai),
 - **Choose automatically**: available when connected to DayShirube Cloud (uses your allowance). Otherwise, register your own OpenAI API key. Don’t paste the key into a chat.
 - **Add a new skill**: when AI asks whether to make a skill, say yes. You can also get weekly ideas based on what you often ask for.
 - **Check improvements**: they’re listed in AI Agents → Skills → **Improve skills**. If small fixes are adopted automatically, a risky change may go unnoticed. Turn that off to check everything yourself.
+
+Generate a proposal to group related feedback by topic. Regenerate older drafts to group them. Expand a topic to read the original notes and see the edits.
+
+- **Compare without applying** uses Claude Code to simulate three requests. Compare scores with no skill, the current version and the proposed edit. The trial does not publish anything or send messages.
+- **Adopt** applies one passing proposal. Compare the remaining edits again against the updated instructions. For an instruction already in the skill, check the excerpt and choose **Mark as covered**.
+- **Deferred** items can be resumed. Dismissing a proposal closes only its own notes.
+- **Skill outcomes** shows rework before and after a change when usage records are available.
 
 ### Health check and automatic optimization
 

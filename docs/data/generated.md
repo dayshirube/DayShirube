@@ -8,7 +8,7 @@
 |---|---|
 | `.bridge/data.js` | Webアプリ用データ。`tasks.py html` で作り直す |
 | `.bridge/skill_picks.jsonl` | スキル自動選択の記録（依頼の先頭120字を含む）。30日を過ぎた行は毎日整理する。Mac・Linux では追記と整理の前に既存ファイルも所有者だけが読み書きできる権限（0600）にする。設定できなければその依頼は記録せず、チャットを続ける。Windows 版は保存先のアクセス権に従う。 |
-| `.bridge/pc-monitor.sqlite3` | Mac の負荷監視のオン・オフ、直近24時間の CPU・メモリプレッシャー・スワップ使用量、検知時のプロセス名と数値。この PC だけに置く |
+| `.bridge/pc-monitor.sqlite3` | Mac の負荷監視のオン・オフ、直近24時間の CPU・メモリプレッシャー・スワップ使用量と、アプリごとのメモリ・CPU（30秒ごと。アプリ名と中の処理名）、検知時のプロセス名と数値。この PC だけに置く |
 | `.bridge/pc-monitor-windows.sqlite3` | Windows 単体版の負荷監視のオン・オフ、直近24時間の CPU と物理メモリの使用率、高負荷検知時のプロセス名と数値。この PC だけに置く |
 | `.bridge/icons/` | ランチャーのアイコン（アプリは Windows のシェル・Mac の .app から、Web サイトは favicon）。`tasks.py icons`（全部取り直しは `--force`） |
 | `.bridge/pc-disk.json` | 画面の「PC → ディスク」の測定結果（50 MB 以上のフォルダのパスと大きさ、比べる前回分）。この PC だけに置く |

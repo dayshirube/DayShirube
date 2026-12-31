@@ -111,8 +111,8 @@
 .wdc-status label { display: inline-block; position: relative; cursor: pointer; }
 .wdc-status input { position: absolute; opacity: 0; }
 .wdc-status label span { display: inline-block; border: 1px solid var(--wdc-rule); border-radius: 6px; padding: 6px 12px; font-size: calc(12px * var(--fs, 1)); margin-right: 3px; }
-.wdc-status input:checked + span { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.wdc-status input:focus-visible + span { outline: 2px solid var(--wdc-olive); outline-offset: 2px; }
+.wdc-status input:where([type]):checked + span { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.wdc-status input:where([type]):focus-visible + span { outline: 2px solid var(--wdc-olive); outline-offset: 2px; }
 .wdc-colors > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .wdc-color-chip { padding: 0; width: 22px; height: 22px; background: var(--swatch); border: 1px solid #26281f2b; border-radius: 50%; }
 .wdc-color-chip[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px; }
