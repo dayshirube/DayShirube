@@ -212,6 +212,14 @@ def device_of(ws: Path, token: str | None) -> dict | None:
     return None
 
 
+def computer_os() -> str:
+    """Which kind of computer this is, for the phone's chat header. WSL counts as Windows: that is the PC the user sees."""
+    import wsl_env
+    if sys.platform == "darwin":
+        return "Mac"
+    return "Windows" if sys.platform == "win32" or wsl_env.is_wsl() else "Linux"
+
+
 def mobile_connection(device: dict | None = None, *, ws: Path | None = None) -> dict:
     """スマホの設定に出す接続情報と Cloud の入口。"""
     import account
@@ -223,7 +231,7 @@ def mobile_connection(device: dict | None = None, *, ws: Path | None = None) -> 
             cloud_url = None
     except ValueError:
         cloud_url = None
-    return {"computer": socket.gethostname(), "registered": device is not None,
+    return {"computer": socket.gethostname(), "os": computer_os(), "registered": device is not None,
             "device": device.get("name", "") if device else "", "version": version(), "cloud_url": cloud_url,
             "trial_open": bool(ws is not None and cloud_url and account.trial_open(ws))}
 

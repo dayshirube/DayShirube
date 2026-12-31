@@ -91,7 +91,7 @@ class RemoteStaticCacheTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(headers["Cache-Control"], "no-store")
             self.assertEqual(json.loads(body), {
-                "computer": remote.socket.gethostname(), "registered": True, "device": "試験端末",
+                "computer": remote.socket.gethostname(), "os": remote.computer_os(), "registered": True, "device": "試験端末",
                 "version": version(), "cloud_url": "https://app.dayshirube.com",
                 "trial_open": False,
             })

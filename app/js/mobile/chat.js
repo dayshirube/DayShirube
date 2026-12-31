@@ -244,6 +244,17 @@ function paintReviewCount() {
   el.innerHTML = reviewInner();
   el.setAttribute("aria-label", tr("判断待ち {0}件（PC の AI管制塔で確認）", { 0: REVIEW.count }));
 }
+// Which AI and which computer this chat runs on. Not cached: the same address can lead to another PC next time.
+const pcLabel = () => M.pc?.os || M.pc?.computer || "";
+const agentLabel = () => (curAgent() || (M.agents || []).find((a) => a.id === M.chat.agent))?.label || "";
+const whereLabel = () => [agentLabel(), pcLabel()].filter(Boolean).join("・");
+async function loadPc() {
+  try { M.pc = await api("/api/mobile-connection"); } catch { return; }   // unknown: keep showing the AI only
+  const pc = $("#m-agent-pc"), where = $("#m-chat-where");
+  if (pc) { pc.textContent = pcLabel(); pc.title = M.pc.computer || ""; pc.hidden = !pcLabel(); }
+  if (where) { where.textContent = whereLabel(); where.hidden = !whereLabel(); }
+  $("#m-agent")?.setAttribute("aria-label", `${tr("話す AI")}: ${whereLabel()}`);
+}
 function viewChat() {
   if (!M.agents) loadChat();
   mWaitSeenChat(M.chat.sid);
@@ -252,8 +263,8 @@ function viewChat() {
   const ok = (M.agents || []).filter((a) => a.ok), cur = curAgent();
   const unavailable = !cur && mobileManagedCodex(M.chat.agent)
     ? (M.agents || []).find((a) => a.id === M.chat.agent)?.label || "Codex" : "";
-  const sel = ok.length || unavailable ? `<label class="m-agent"><i class="m-agent-mark">${IC.spark}</i><span>${esc(cur?.label || unavailable || "AI")}</span>${IC.down}
-      <select id="m-agent" aria-label="${tr("話す AI")}" ${M.run ? "disabled" : ""}>${unavailable ? `<option selected disabled>${esc(unavailable)} · ${tr("未ログイン")}</option>` : ""}${ok.map((a) => `<option value="${esc(a.id)}" ${a.id === M.chat.agent ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</select></label>` : "";
+  const sel = ok.length || unavailable ? `<label class="m-agent"><i class="m-agent-mark">${IC.spark}</i><span class="m-agent-name"><b>${esc(cur?.label || unavailable || "AI")}</b><small id="m-agent-pc" title="${esc(M.pc?.computer || "")}" ${pcLabel() ? "" : "hidden"}>${esc(pcLabel())}</small></span>${IC.down}
+      <select id="m-agent" aria-label="${esc(`${tr("話す AI")}: ${whereLabel()}`)}" ${M.run ? "disabled" : ""}>${unavailable ? `<option selected disabled>${esc(unavailable)} · ${tr("未ログイン")}</option>` : ""}${ok.map((a) => `<option value="${esc(a.id)}" ${a.id === M.chat.agent ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</select></label>` : "";
   // モデル・深さはアイコンだけ。押すと選ぶ（既定以外を選んでいるときは色を付ける）
   const pick = (id, icon, name, val, opts) => { const curL = (opts.find(([v]) => v === val) || opts[0])[1];
     return `<label class="m-icon m-pick ${val ? "on" : ""}" title="${esc(`${name}: ${curL}`)}">${icon}<select id="${id}" aria-label="${esc(`${name}: ${curL}`)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`; };
@@ -273,6 +284,7 @@ function viewChat() {
   return `<div class="m-chat-head"><button class="m-icon" data-sheet aria-label="${tr("会話の一覧")}">${IC_LIST}</button>${sel}${eff}<span class="m-sp"></span>
       <button class="m-review" id="m-review" data-review-open aria-label="${tr("判断待ち {0}件（PC の AI管制塔で確認）", { 0: REVIEW.count })}" ${REVIEW.count ? "" : "hidden"}>${reviewInner()}</button>
       ${M.chat.sid ? `<button class="m-icon" data-chat-new aria-label="${tr("新しい会話")}">${IC_NEW}</button>` : ""}</div>
+    <div class="m-chat-where" id="m-chat-where" aria-hidden="true" ${whereLabel() ? "" : "hidden"}>${esc(whereLabel())}</div>
     <div class="m-chat" id="m-chat-log" data-chat-video-log="${esc(M.chat.sid || "")}" aria-live="polite">${log}</div>
     <div id="m-recap-slot"></div>
     <div class="m-chat-status" id="m-chat-status" ${M.run ? "" : "hidden"}>${statusHtml()}</div>
@@ -285,6 +297,7 @@ function viewChat() {
 // ================= 読み込み・送る =================
 // 一覧（AI・会話・動いている返事）を取り直す。開いている会話の返事が動いていれば、途中から拾い直す
 async function loadChat() {
+  loadPc();
   if (!M.agents) {   // 開いて最初: 前回の控えをすぐ出す（cache.js。下で最新に差し替える）
     const c = mcache.get("chatlist") || {};
     M.agents = c.agents || []; M.sessions = c.sessions || [];
