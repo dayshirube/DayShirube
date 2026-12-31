@@ -8,7 +8,7 @@ WebSocket と依頼の受け渡しの部品は relay_link.py のものを使う�
   1. 入口に POST /link/start → 8桁の確認コードと、受け取り用の合言葉と、コード入りの URL（/link?code=…）
   2. その URL をブラウザで開き、メールのコードでログインして［この PC をつなぐ］を押す
   3. POST /link/poll で待つと PC 用の鍵が返る → 入口の URL と一緒に秘密の保管庫（SECRET）に入れる
-つなぐ（スマホから開く。設定の「スマホ」）: wss://<入口>/link/ws に Authorization: Bearer <PC 用の鍵>。切れたらつなぎ直す。
+Mobile link: retry transient failures on /link/ws, but stop on a rejected PC key (401).
 プラン: GET /me（PC 用の鍵で）・GET /plans（だれでも）。有料かどうかの判定は入口だけで行い、PC は表示するだけ。
 """
 from __future__ import annotations
@@ -241,7 +241,6 @@ class CloudLink(relay_link.Link):
         super().__init__(gate_port, log)
         self.conf = conf
         self.url = conf["url"] + "/m.html"
-        self.key_rejected = False
 
     def _handle(self, req: dict, body: bytes, ws=None) -> None:
         try:   # answer on the link the request came in on (it may be draining while a new link is open)
