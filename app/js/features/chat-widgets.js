@@ -13,7 +13,7 @@
  * 部品からの操作は「次の発言を返す」だけ（設計: ワークスペースの design/02_設計_部品から操作する生成UI.md）。
  *   - 比較のカードの「これにする」→ send の文（無ければ「〈name〉で進めて」）を送る。選択肢（chat-choices.js）と同じ扱い
  *   - 枠の中の DayShirube.draft(文) → 入力欄に下書きとして入れる（送信は本人）。押した直後だけ・1秒に1回・500字まで
- *   - 押せるのはいちばん新しい返事の部品だけ（styles.css・mobile.css の :has(~ 本人の発言)）。資料・書き出しには出さない
+ *   - 押せるのはいちばん新しい返事の部品だけ（styles.css の .answered・mobile.css の :has(~ 本人の発言)）。資料・書き出しには出さない
  * PC とスマホで違うところ（ボタンの形・入力欄への入れ方）は CW_HOST で差し替える（スマホは js/mobile/inline.js）。
  * 書き方は tools/parts/16_chat.py の CHAT_REPLY_FORMATS で AI に伝えている。 */
 "use strict";
@@ -74,20 +74,30 @@ function chatPlainChoices(root) {
 }
 
 // A background completion can produce a second reply with the same choices in a single turn.
+const chatChoiceKeys = new Map();   // reply HTML → its choices: the whole conversation passes here for every few letters of a reply
 function chatDistinctChoices(html, seen) {
   if (!seen || !/class="(?:chat|m)-choices"/.test(html)) return html;
+  const known = chatChoiceKeys.get(html);
+  if (known && new Set(known).size === known.length && !known.some(key => seen.has(key))) {
+    known.forEach(key => seen.add(key));
+    return html;
+  }
   const template = document.createElement("template");
   template.innerHTML = html;
   let changed = false;
+  const keys = [];
   for (const card of template.content.querySelectorAll(".chat-choices, .m-choices")) {
     const options = [...card.querySelectorAll("button.chat-choice, button.m-choice")].map(button => button.textContent);
     if (!options.length || card.closest("blockquote")) continue;
     const key = JSON.stringify([card.querySelector("p")?.textContent || "", options]);
+    keys.push(key);
     if (seen.has(key)) {
       card.remove();
       changed = true;
     } else seen.add(key);
   }
+  if (chatChoiceKeys.size >= 400) chatChoiceKeys.clear();
+  chatChoiceKeys.set(html, keys);
   return changed ? template.innerHTML.trim() : html;
 }
 

@@ -108,7 +108,7 @@ a[data-ref]:hover { text-decoration: underline; }
 .tw-chip.keep::before { content: none; } .tw-chip.keep .ds-x { margin: -3px -7px -3px 0; }
 .tw-ask { display: block; width: 100%; text-align: left; padding: 9px 12px; border-radius: 10px; background: var(--surface-2); font-size: calc(13px * var(--fs, 1)); line-height: 1.55; transition: background .15s; }
 .tw-ask + .tw-ask { margin-top: 6px; } .tw-ask:hover { background: var(--accent-soft); }
-.tw-sources li + li { margin-top: 9px; } .tw-sources a { font-size: calc(13px * var(--fs, 1)); line-height: 1.5; display: block; } .tw-sources small { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
+.tw-sources li:where(:not(:first-child)) { margin-top: 9px; } .tw-sources a { font-size: calc(13px * var(--fs, 1)); line-height: 1.5; display: block; } .tw-sources small { font-size: calc(12px * var(--fs, 1)); color: var(--ink-3); }
 
 
 .tw-learn { flex: none; font-size: calc(11px * var(--fs, 1)); font-weight: 600; padding: 1px 8px; border-radius: 999px; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; transition: background .15s, color .15s; }
@@ -204,7 +204,7 @@ html:has(.tc-list) { background: var(--page); }
 .tc-more:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px;
   margin: 0 18px 18px; padding: 16px; border-radius: var(--r-sm); background: var(--surface-2); }
 .tc-more h3 { margin-bottom: 5px; }
-.tc-more li + li { margin-top: 5px; }
+.tc-more li:where(:not(:first-child)) { margin-top: 5px; }
 .tc-more time { display: inline-block; margin-right: 9px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 @media (max-width: 940px) {
   .tc-head { display: none; }

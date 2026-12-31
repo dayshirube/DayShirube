@@ -770,7 +770,7 @@ def serve(port: int = 8765) -> None:
                         f = doc_safe_path(raw, DOC_EXT | CODE_VIEW_EXT)
                         editable = doc_editable(f)
                     except PermissionError:
-                        f = installed_skill_path(raw)
+                        f = installed_skill_path(raw) or (doc_outside_path(raw) if self._term_ok() else None)
                         if f is None:
                             raise
                         editable = False
@@ -1190,6 +1190,9 @@ def serve(port: int = 8765) -> None:
                     event_at = float(query["event"][0]) if "event" in query else None
                     if event_at is not None and not 0 < event_at < float("inf"):
                         raise ValueError("Invalid event time")
+                    if "apps" in query and self.command == "GET":   # one sample at a time, as the reader moves over the graph
+                        self._json(200, monitor.apps(float(query["apps"][0])))
+                        return True
                     if self.command == "POST":
                         size = int(self.headers.get("Content-Length") or 0)
                         if not 0 < size <= 1024:
@@ -1465,7 +1468,7 @@ def serve(port: int = 8765) -> None:
                     req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                     import launcher_home
                     if req.get("project") is not None:
-                        done = launch_project_link(str(req["project"]), int(req.get("link", -1)))
+                        done = launch_project_link(str(req["project"]), int(req.get("link", -1)), req.get("folder"))
                         launcher_home.record(GEN, f"link:{req['project']}:{int(req.get('link', -1))}")
                         return self._json(200, {"launched": done})
                     done = launch(str(req.get("id") or ""))

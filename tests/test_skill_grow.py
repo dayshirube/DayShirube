@@ -40,6 +40,9 @@ class SkillGrow(unittest.TestCase):
     def setUp(self):
         storage = tempfile.TemporaryDirectory()
         self.addCleanup(storage.cleanup)
+        comparison = patch("skill_trials.compare", return_value=dict(passed=True, before=2, after=3, baseline=0))
+        self.compare = comparison.start()
+        self.addCleanup(comparison.stop)
         self.root = Path(storage.name).resolve()
         self.ws = self.root / "workspace"
         self.skill = self.ws / "skills" / "sample" / "SKILL.md"
@@ -310,6 +313,7 @@ class SkillGrow(unittest.TestCase):
         today = dt.date(2026, 11, 30)
         self.note()
         grow.auto(self.ws, [], auto_on, today=today, ask=answer)   # 気づき1件でも作って採用する
+        self.compare.assert_called_once()
         self.assertEqual(self.skill.read_text(encoding="utf-8"), AFTER)
         self.assertEqual(grow.overview(self.ws, []), [])   # 気づきも閉じ、確認待ちは残らない
         adopted = grow.auto_history(self.ws)

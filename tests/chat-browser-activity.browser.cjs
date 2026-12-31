@@ -79,6 +79,7 @@ const launchChromium = require("./browser-launch.cjs");
       { k: "tool", name: "Bash", text: "ls" },
       { k: "text", id: "reply", text: "確認画面まで進みました。" }, { k: "done", ok: true });
     done = true;
+    await log.locator(".chat-progress > summary").click();   // the finished reply folds its browser and tool rows together
     await live.getByText(liveTitle, { exact: true }).waitFor();
     await log.getByText("確認画面まで進みました。").waitFor();
     assert.equal(await groups.count(), 2);

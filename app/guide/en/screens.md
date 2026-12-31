@@ -25,6 +25,8 @@ If you can’t find a screen, turn it on with the slider icon at the bottom of t
 
 In [Settings → Project](#/settings?tab=projects), enter a name and register it. Use the pencil icon to change its name or color later. To use an existing folder for documents and chats, register it under **Work folders** for that project.
 
+Registered folders appear in the conversation folder picker and the launcher. On desktop, open [Categories](#/projects) or a task’s details. Select a folder name to open it, or the speech bubble beside it to start a conversation there.
+
 ![Project settings](images/settings-projects.png)
 
 ## Home
@@ -138,11 +140,11 @@ Documents, apps and how your PC is doing.
 
 | Screen | What you can do |
 |---|---|
-| [Document library](#/docs) (pack: Document creation) | Read and edit documents in your registered folders. Export to HTML, PDF or Word |
+| [Document library](#/docs) (pack: Document creation) | Read and edit documents in your registered folders. Export to HTML, PDF or Word. On your PC, documents mentioned in a chat also open read-only when their folder is not registered |
 | [Launcher](#/launcher) (pack: PC and integrations) | Open the apps and sites you use. Sets open several at once |
 | [PC](#/pc) | How busy your PC is, what’s running, updates for installed apps, and what fills the disk |
 
-On Mac and in the Windows app, press **Monitoring off** on the PC screen to turn monitoring on. DayShirube records load while it runs. Windows shows CPU and physical memory usage. When load stays high, you receive a notification. Open it to see the graph and the processes at that time.
+On Mac and in the Windows app, press **Monitoring off** on the PC screen to turn monitoring on. DayShirube records load while it runs. Windows shows CPU and physical memory usage. When load stays high, you receive a notification. Open it to see the graph and the processes at that time. On Mac, **Usage by app** below the graph lists memory and CPU per app at the selected time.
 
 ![Document library, showing a document in a registered folder](images/docs.png)
 

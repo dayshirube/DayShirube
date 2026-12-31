@@ -55,8 +55,15 @@ def doc_in_roots(f: Path) -> bool:
     return any(r == f or r in f.parents for r, _ in doc_roots())
 
 
+DOC_OUTSIDE = "登録フォルダの外です（data/folders.yaml に登録すると読めます）"
+DOC_HIDDEN = "隠しフォルダ（名前が . で始まるフォルダ）の中のファイルは開けません"
+
+
 def doc_safe_path(raw: str, exts: set) -> Path:
-    """許可フォルダの中にある、指定拡張子のファイルだけを返す。隠しフォルダ（.git など）は不可"""
+    """Return the file when it is inside an allowed folder and has one of the suffixes. Hidden folders (.git and so on)
+    are refused, except git worktrees of a registered folder (tools/doc_reach.py)."""
+    import doc_reach
+    inside = False
     q = Path(raw).resolve()
     if q.suffix.lower() not in exts or not q.is_file():
         raise FileNotFoundError("対象外のファイル")
@@ -64,20 +71,31 @@ def doc_safe_path(raw: str, exts: set) -> Path:
         raise PermissionError("このファイルは出せません")
     for r, _ in doc_roots():
         if r == q or r in q.parents:
-            parts = q.relative_to(r).parts
+            inside = True
+            parts = doc_reach.without_worktree(q.relative_to(r).parts)
             if q.suffix.lower() in DOC_EXT and parts[:1] == (".claude",) and len(parts) > 2 and parts[1] in ("skills", "agents"):
                 return q  # スキル・エージェントの手順書（AI エージェントタブから中身を見る）
-            if any(part.startswith(".") for part in parts):
+            if doc_reach.hidden(parts):
                 break
             return q
     if _ai_made(q):
         return q
-    raise PermissionError("登録フォルダの外です（data/folders.yaml に登録すると読めます）")
+    raise PermissionError(DOC_HIDDEN if inside else DOC_OUTSIDE)
+
+
+def doc_outside_path(raw: str) -> Path | None:
+    """A document or code file outside the registered folders, for reading on the screen of this PC (tools/doc_reach.py)."""
+    import doc_reach
+    q = Path(raw).resolve()
+    ok = q.suffix.lower() in DOC_EXT | CODE_VIEW_EXT and q.is_file() and not doc_in_roots(q)
+    return q if ok and doc_reach.readable_outside(q, Path.home().resolve()) else None
 
 
 def doc_safe_any(raw: str, must_exist: bool = True) -> Path:
     """許可フォルダの中のファイルかフォルダ（コードの履歴・差分で使う）。隠しフォルダ・.env は不可。
     must_exist=False は、コミットの中で消えたファイルの差分を見るとき"""
+    import doc_reach
+    inside = False
     q = Path(raw).resolve()
     if must_exist and not q.exists():
         raise FileNotFoundError("見つかりません")
@@ -85,12 +103,13 @@ def doc_safe_any(raw: str, must_exist: bool = True) -> Path:
         raise PermissionError("このファイルは出せません")
     for r, _ in doc_roots():
         if r == q or r in q.parents:
-            if any(part.startswith(".") for part in q.relative_to(r).parts):
+            inside = True
+            if doc_reach.hidden(q.relative_to(r).parts):
                 break
             return q
     if _ai_made(q):
         return q
-    raise PermissionError("登録フォルダの外です（data/folders.yaml に登録すると読めます）")
+    raise PermissionError(DOC_HIDDEN if inside else DOC_OUTSIDE)
 
 
 CODE_NO_EDIT = {".tfstate"}   # Terraform が書くファイル。画面からは直さない（壊すと状態がずれる）
@@ -127,6 +146,7 @@ def doc_save_drawio(raw: str, rev: str, xml: str, svg: str = "") -> dict:
 
 def doc_editable(f: Path, *, folders=None) -> bool:
     """Limit edits to writable roots and code edits to work folders. Reuse folder rules when listing documents."""
+    import doc_reach
     if folders is None:
         if not doc_in_roots(f):
             return False
@@ -135,7 +155,8 @@ def doc_editable(f: Path, *, folders=None) -> bool:
     for fo in folders:
         r = Path(fo["path"]).resolve()
         if r == f or r in f.parents:
-            if is_doc_folder(fo) or any(f.is_relative_to(r / name) for name in (fo.get("read_only") or [])):
+            twin = r.joinpath(*doc_reach.without_worktree(f.relative_to(r).parts))   # read_only also covers worktree copies
+            if is_doc_folder(fo) or any(twin.is_relative_to(r / name) for name in (fo.get("read_only") or [])):
                 return False
             work = True
     if not work and not f.is_relative_to(ROOT.resolve()):

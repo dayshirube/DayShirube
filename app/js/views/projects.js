@@ -26,7 +26,7 @@ function viewProjects() {
         ${p.goal ? `<p class="goal">${I.target}<span>${esc(p.goal)}</span></p>` : ""}
         <div class="pcard-stats">${cnt("doing") ? `<span class="badge st-doing">${tr("{0}進行中 {1}", { 0: I.play, 1: cnt("doing") })}</span>` : ""}${cnt("waiting") ? `<span class="badge st-waiting">${tr("{0}待ち {1}", { 0: I.pause, 1: cnt("waiting") })}</span>` : ""}${cnt("todo") ? `<span class="badge">${tr("未着手 {0}", { 0: cnt("todo") })}</span>` : ""}${(p.members || []).length ? `<span class="badge">${tr("{0}{1}人", { 0: I.users, 1: p.members.length })}</span>` : ""}</div>
         ${repoBlock(p, "compact")}
-        ${(p.links || []).length ? `<div class="links">${p.links.map(linkChip).join("")}</div>` : ""}
+        ${(p.links || []).length ? `<div class="links">${projectLinkChips(p)}</div>` : ""}
         <div class="tasks">${list.length ? list.slice(0, PCARD_MAX).map((t, j) => taskCard(t, j, { compact: true, rank: true })).join("") : `<div class="ds-empty-line">${tr("タスクなし — Claude に「〇〇のタスク追加」と伝えてください")}</div>`}</div>
         <button class="pcard-more" data-open-proj="${esc(p.id)}">${list.length > PCARD_MAX ? tr("他 {0} 件を含む詳細を開く", { 0: list.length - PCARD_MAX }) : tr("詳細を開く")}${I.arrow}</button>
       </article>`;
@@ -100,7 +100,7 @@ function openProject(id, from) {
       ${p.goal ? `<p class="goal" style="margin:12px 0 0">${I.target}<span>${esc(p.goal)}</span></p>` : ""}
       <div class="pcard-stats">${cnt("doing") ? `<span class="badge st-doing">${tr("{0}進行中 {1}", { 0: I.play, 1: cnt("doing") })}</span>` : ""}${cnt("waiting") ? `<span class="badge st-waiting">${tr("{0}待ち {1}", { 0: I.pause, 1: cnt("waiting") })}</span>` : ""}${cnt("todo") ? `<span class="badge">${tr("未着手 {0}", { 0: cnt("todo") })}</span>` : ""}${(p.members || []).length ? `<span class="badge">${I.users}${p.members.map(esc).join("・")}</span>` : ""}</div>
       ${repoBlock(p, true)}
-      ${(p.links || []).length ? `<div class="links" style="margin:10px 0">${p.links.map(linkChip).join("")}</div>` : ""}
+      ${(p.links || []).length ? `<div class="links" style="margin:10px 0">${projectLinkChips(p)}</div>` : ""}
       ${p.notes ? `<div class="d-sec"><h4>${tr("{0}メモ", { 0: I.note })}</h4><div class="d-resume">${md(String(p.notes))}</div></div>` : ""}
       <div class="d-sec"><h4>${tr("{0}タスク（{1}件）", { 0: I.list, 1: act.length })}</h4>${priGroups(act) || `<div class="ds-empty-line">${tr("進行中・未着手のタスクなし")}</div>`}</div>
       ${fin.length ? `<details class="d-sec"><summary class="sub" style="cursor:pointer">${tr("完了 {0}件", { 0: fin.length })}</summary><div class="pmodal-tasks" style="margin-top:10px">${fin.map((t, j) => taskCard(t, j, { compact: true })).join("")}</div></details>` : ""}

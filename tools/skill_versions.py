@@ -46,6 +46,8 @@ def adoption(ws, proposal, old, automatic, copied):
     ctx = _context(ws)
     row = {key: proposal[key] for key in ("id", "skill", "scope", "summary", "diff", "new")}
     row.update(direct=bool(proposal.get("direct")), old=old, at=dt.datetime.now().astimezone().isoformat(), copied=copied)
+    if proposal.get("trial"):
+        row.update(trial=proposal["trial"], notes=proposal["notes"])
     if proposal.get("optimized"):
         row["optimized"] = True
     if proposal.get("detail"):

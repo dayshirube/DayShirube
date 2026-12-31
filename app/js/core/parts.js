@@ -35,6 +35,20 @@ const linkChip = (l) => {
   const copy = l.url?.startsWith("file:") ? `<button class="copy" data-copy="${esc(winPath(l.url))}" title="${tr("パスをコピー")}">${I.copy}</button>` : "";
   return `<span class="link-wrap"><a class="link" href="${esc(l.url)}" target="_blank" rel="noopener" title="${esc(kind)}: ${esc(l.url)}">${I[ic]}<span>${esc(l.title || kind)}</span></a>${copy}</span>`;
 };
+function projectLinkChips(project) {
+  return project.links.map((link, index) => {
+    if (!SERVED || !link.work_folder) return linkChip(link);
+    const path = esc(link.work_folder), title = esc(link.title || link.work_folder);
+    const copyPath = wslDistro() ? winPath(fileUrl(link.work_folder)) : link.work_folder;
+    const folder = (D.folders || []).find(f => f.project === project.id && f.path === link.work_folder);
+    const label = tr("{0} で新しい会話", { 0: folder ? folderLabel(folder) : project.name });
+    return `<span class="link-wrap">
+      <button type="button" class="link" data-launch-link="${esc(project.id)}" data-idx="${index}" data-work-folder="${path}" data-title="${title}" title="${path}">${I.folder}<span>${title}</span></button>
+      ${iconBtn(I.chat, label, `data-project-chat="${esc(project.id)}" data-work-folder="${path}"`)}
+      <button type="button" class="copy" data-copy="${esc(copyPath)}" title="${tr("パスをコピー")}">${I.copy}</button>
+    </span>`;
+  }).join("");
+}
 const projTag = (p) => `<span class="proj" style="--pc:${p.color}"><span class="dot"></span>${esc(p.name)}</span>`;
 const statusBadge = (t) => t.status && t.status !== "todo" ? `<span class="badge st-${t.status}">${t.status === "doing" ? I.play : t.status === "waiting" ? I.pause : t.status === "done" ? I.check : ""}${tr(STATUS[t.status] || t.status)}</span>` : `<span class="badge">${tr("未着手")}</span>`;
 const copyBtn = (text, msg, label = "") => `<button class="copy ${label ? "copy-lbl" : ""}" data-copy="${esc(text)}" data-copy-msg="${esc(msg)}" title="${esc(msg.replace(/しました$/, "する"))}">${I.copy}${label ? `<span>${esc(label)}</span>` : ""}</button>`;

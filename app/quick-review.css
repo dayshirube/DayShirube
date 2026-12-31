@@ -42,12 +42,12 @@
   border-radius: 10px;
   background: var(--surface);
 }
-.qr-picks input:checked + span, .qr-picks .qr-done {
+.qr-picks input:where([type]):checked + span, .qr-picks .qr-done {
   background: var(--accent-soft);
   border-color: var(--accent);
   font-weight: 700;
 }
-.qr-picks input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qr-picks input:where([type]):focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .qr-note { display: grid; gap: 5px; color: var(--ink-2); }
 .qr-note input {
   box-sizing: border-box;

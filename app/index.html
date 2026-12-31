@@ -48,6 +48,7 @@
   <link rel="stylesheet" href="chat-panel.css">
   <link rel="stylesheet" href="chat-markdown.css">
   <link rel="stylesheet" href="chat-offers.css">
+  <link rel="stylesheet" href="chat-progress.css">
   <link rel="stylesheet" href="math.css">
   <link rel="stylesheet" href="code-highlight.css">
   <link rel="stylesheet" href="chat-dictation.css">
@@ -97,7 +98,7 @@
   </script>
 </head>
 <body>
-  <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="bg-orbs" aria-hidden="true"><span class="bg-orb"></span><span class="bg-orb"></span><span class="bg-orb"></span></div>
   <div class="startup" id="startup" role="status" aria-label="DayShirube">
     <svg class="startup-mark" viewBox="0 0 120 92" aria-hidden="true">
       <defs><linearGradient id="startupArc" gradientUnits="userSpaceOnUse" x1="12" y1="0" x2="108" y2="0"><stop stop-color="#2a78d6"/><stop offset=".5" stop-color="#22b8e6"/><stop offset="1" stop-color="#7c62f0"/></linearGradient></defs>
@@ -358,6 +359,7 @@
   <script defer src="js/core/chat-options.js"></script>
   <script defer src="js/core/chat-choice.js"></script>
   <script defer src="js/core/chat-recap-turns.js"></script>
+  <script defer src="js/core/chat-progress.js"></script>
   <script defer src="js/core/chat-title-suggestion.js"></script>
   <script defer src="js/features/chat-content.js"></script>
   <script defer src="js/core/chat-offers.js"></script>
@@ -373,6 +375,9 @@
   <script defer src="js/features/voice-whisper.js"></script>
   <script defer src="js/features/chat-dictation.js"></script>
   <script defer src="js/features/chat-outbox.js"></script>
+  <script defer src="js/features/chat-folds.js"></script>
+  <script defer src="js/features/chat-live-row.js"></script>
+  <script defer src="js/features/chat-later.js"></script>
   <script defer src="js/features/chat.js"></script>
   <script defer src="js/features/chat-requests.js"></script>
   <script defer src="js/features/chat-delegate.js"></script>
@@ -460,6 +465,7 @@
   <script defer src="js/features/settings-developer.js"></script>
   <script defer src="js/features/apps.js"></script>
   <script defer src="js/features/pc-monitor.js"></script>
+  <script defer src="js/features/pc-monitor-apps.js"></script>
   <script defer src="js/features/pc.js"></script>
   <script defer src="js/features/pc-disk.js"></script>
   <script defer src="js/features/keys.js"></script>

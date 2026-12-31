@@ -1,4 +1,5 @@
-const { basename } = require('node:path');
+const { spawn } = require('node:child_process');
+const { basename, join } = require('node:path');
 const { startPipe, hookBrowser, isPiped, PIPE_MODE } = require('./pipe-fixture.cjs');
 const watchBrowser = require('./browser-watch.cjs');
 
@@ -38,7 +39,25 @@ function patientBrowser(browser) {
   return browser;
 }
 
+// A test started by hand waits here for its turn; verify.py has already taken one for the tests it starts. The helper
+// keeps the slot until this process ends, and never keeps this process alive.
+function browserSlot() {
+  if (process.env.DAYSHIRUBE_TEST_SLOT) return null;
+  process.env.DAYSHIRUBE_TEST_SLOT = '1';   // also for a second browser, and for tests this one starts
+  return new Promise((resolve) => {
+    const helper = spawn('python3', [join(__dirname, 'browser_slot.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
+    helper.once('error', resolve);
+    helper.once('exit', resolve);
+    helper.stdin.on('error', () => {});
+    helper.stdout.once('data', () => {
+      for (const handle of [helper, helper.stdin, helper.stdout]) handle.unref();
+      resolve();
+    });
+  });
+}
+
 async function launchChromium(args = []) {
+  await browserSlot();
   const { chromium } = require(process.argv[2]);
   const executablePath = process.argv[3] === '-' ? undefined : process.argv[3];
   const usesHeadlessShell = !executablePath || basename(executablePath) === 'chrome-headless-shell';

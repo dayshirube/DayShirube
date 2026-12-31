@@ -1,6 +1,28 @@
-// Shared presentation of incoming replies. Never change the saved text or the final Markdown.
+// Shared presentation of incoming replies. Keep the original text for the server.
 "use strict";
 const chatReveal = (() => {
+  // tools/advisory_review.py reads the final line from the original reply.
+  // Hold a partial line while streaming, but keep prose and code examples.
+  const prefix = "告知の判定: ";
+  function textOf(m) {
+    const text = m?.text || "";
+    if ((m?.role !== "assistant" && m?.role !== "ai") || !text.includes(prefix[0])) return text;
+    const end = text.trimEnd(), start = end.lastIndexOf("\n") + 1;
+    const line = end.slice(start).trimStart();
+    const partial = m.live && line && prefix.startsWith(line);
+    if (!partial && !line.startsWith(prefix)) return text;
+    const data = line.slice(prefix.length).trimStart();
+    if (data && !data.startsWith("[")) return text;
+    if (!m.live) {
+      let rows;
+      try { rows = JSON.parse(data); } catch { return text; }
+      if (!Array.isArray(rows) || !rows.length || !rows.every(row => Number.isInteger(row?.n)
+        && ["none", "affected", "unsure"].includes(row.verdict))) return text;
+    }
+    const body = end.slice(0, start);
+    return cwFenceOpen(body) ? text : body.trimEnd();
+  }
+
   const words = typeof Intl.Segmenter === "function" && new Intl.Segmenter(undefined, { granularity: "word" });
   const glyphs = words && new Intl.Segmenter(undefined, { granularity: "grapheme" });
   // Do not spend typing time on invisible source that is already buffered.
@@ -110,5 +132,5 @@ const chatReveal = (() => {
       for (let j = count; j < rows.length; ++j) rows[j].classList.add("chat-row-in");
     });
   }
-  return { next, source, tables, captureTables, restoreTables };
+  return { textOf, next, source, tables, captureTables, restoreTables };
 })();

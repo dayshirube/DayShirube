@@ -35,7 +35,8 @@ const launchChromium = require('./browser-launch.cjs');
 
     const edit = { name: 'Edit', path, add: 1, del: 1, hunks: [{ old: '前の文章', new: '新しい文章' }] };
     events.push({ k: 'tool', ...edit, pending: true });
-    await page.locator('.chat-tool').filter({ hasText: '新しい文章' }).waitFor({ state: 'attached' });
+    // The diff itself is only made when its row opens (chat-folds.js), so wait for the row.
+    await page.locator('.chat-tool.chat-edit').filter({ hasText: 'Edit' }).waitFor({ state: 'attached' });
     assert.equal(await dock.count(), 0);
 
     events.push({ k: 'edit', ...edit });

@@ -60,7 +60,7 @@
 }
 .rl-aw-book-title p { font-size: calc(13px * var(--fs, 1)); color: var(--ink-2); }
 .rl-aw-stats { gap: 4px 10px; margin-top: 12px; color: var(--ink-2); font-size: calc(11px * var(--fs, 1)); }
-.rl-aw-stats span + span { border-left: 1px solid var(--aw-rule); padding-left: 10px; }
+.rl-aw-stats span:where(:not(:first-of-type)) { border-left: 1px solid var(--aw-rule); padding-left: 10px; }
 .rl-aw-page { padding: clamp(18px, 3.6vw, 32px); }
 .rl-aw-with-memory { display: grid; grid-template-columns: minmax(0, .83fr) minmax(0, 1.5fr); gap: clamp(18px, 3vw, 30px); align-items: start; }
 .rl-aw-memories { padding-inline-end: 18px; border-inline-end: 1px solid var(--aw-rule); }
@@ -80,7 +80,7 @@
 .rl-aw-earlier > summary, .rl-aw-full summary > small { color: var(--aw-forest); font-weight: 650; font-size: calc(12px * var(--fs, 1)); }
 .rl-aw-earlier > summary, .rl-aw-full summary { cursor: pointer; }
 .rl-aw-earlier[open] > summary { margin-bottom: 9px; }
-.rl-aw-earlier blockquote + blockquote { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--aw-rule); }
+.rl-aw-earlier blockquote:where(:not(:first-of-type)) { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--aw-rule); }
 .rl-aw-full summary { list-style: none; }
 .rl-aw-full summary::-webkit-details-marker { display: none; }
 .rl-aw-full summary > small { display: block; text-decoration: underline; text-underline-offset: 3px; }

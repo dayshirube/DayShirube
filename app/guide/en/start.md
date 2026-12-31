@@ -67,7 +67,7 @@ Use **Open** in the history to copy an accepted draft. **Undo decision** returns
 
 ### Find documents that no longer match a decision
 
-AI can check whether a document you hand out still shows an old date or price. In **Prepare work ahead**, choose **Add**, then **Find records that disagree**. Write what should be true. Choose 2 to 5 records in total: what was decided and the documents in use now. You can also include the decisions recorded for the project.
+AI can check whether a document you hand out still shows an old date or price. In **Prepare work ahead**, choose **Add**, then **Find records that disagree**. Write what should be true. Choose 2 to 5 records in total: what was decided and the documents in use now. You can also include the decisions recorded for the project. Change **Where the documents are** to choose from a work folder.
 
 ![Choosing the records to compare](images/work-compare-pick.png)
 
@@ -75,7 +75,7 @@ AI can check whether a document you hand out still shows an old date or price. I
 
 ![A decision next to the record that says otherwise](images/work-compare.png)
 
-In the development version with a supported AI plan, choose **Add** again and approve a different project. You can set up one comparison per project and stop each separately. While the plan cannot be verified, only the oldest remaining comparison runs.
+In the development version with a supported AI plan, choose **Add** again and approve a different project. DayShirube AI checks every project after the first and uses your plan’s AI allowance. You can set up one comparison per project and stop each separately. While the plan cannot be verified, only the first comparison runs, if it uses your own AI.
 
 Today shows one finding. Open **AI drafts** for the others. Compare both quotes and choose **Add task** if a correction is needed. DayShirube does not edit the document. **Already handled**, **Not needed this time** and **This is wrong** hide the mismatch until the text changes. Take a choice back under **Reviewed mismatches** in the list.
 

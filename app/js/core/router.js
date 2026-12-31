@@ -116,6 +116,7 @@ function render(animate = true, opts = {}) {
     y: window.scrollY,
     sc: $$(SCROLLERS, view).map((el) => [el.className + "|" + (el.dataset.pane || ""), el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight < 120]),
     open: $$("details[open]:not(.doc-dir)", view).map(detailKey),
+    chatFolds: chatFolds.keep(view),   // also what is open inside a closed one
     budget: r === "settings" ? $(".usage-budget details[open] input[name=quota]:enabled", view) : null,
     modelMenu: r === "settings" ? settingsChatModelMenuState(view) : null,
     act: document.activeElement,
@@ -130,6 +131,7 @@ function render(animate = true, opts = {}) {
     view.dataset.route = r;
     const h = html ?? viewHtml(r); LAST_VIEW = { r, html: h };
     if (!aside || !screenChat.repaint(h)) chatPaintWithVideo(view, h);
+    if (keep) quietly(view, r);   // before anything below measures the screen, or every style is worked out twice
     if (fromSetup) window.scrollTo({ top: 0, behavior: "instant" });
     if (r === "today") tlScrollInit($(".tl-scroll", view), timelineScroll);
     if (chatVisible()) {
@@ -138,10 +140,15 @@ function render(animate = true, opts = {}) {
     $$("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === (NAV_ALIAS[r] || r)));
     moveIndicator();
     if (keep) {
-      view.classList.add("quiet"); requestAnimationFrame(() => requestAnimationFrame(() => view.classList.remove("quiet")));
       afterPaint(true);
       // Expanded history contributes to the scroll range, so restore it first.
-      $$("details:not(.doc-dir)", view).forEach((d) => { if (keep.open.includes(detailKey(d))) d.open = true; });
+      const reopen = (el) => $$("details:not(.doc-dir)", el).forEach((d) => {
+        if (!keep.open.includes(detailKey(d))) return;
+        d.open = true;
+        if (chatFolds.fill(d)) reopen(d);   // its rows are only made now (chat-folds.js)
+      });
+      reopen(view);
+      keep.chatFolds();
       $$(SCROLLERS, view).forEach((el) => { const k = keep.sc.find((x) => x[0] === el.className + "|" + (el.dataset.pane || "")); if (el.classList.contains("support-log")) { el.scrollTop = !k || k[2] ? el.scrollHeight : k[1]; return; } if (k) el.scrollTop = el.classList.contains("chat-log") && chatPinned(el.dataset.pane) ? el.scrollHeight : k[1]; });
       window.scrollTo(0, keep.y);
       const a = keep.act;
@@ -188,6 +195,15 @@ function render(animate = true, opts = {}) {
   else paint();
 }
 
+// Nothing moves for two frames after a quiet repaint. The rows of a conversation are left out: they start no motion of
+// their own, and taking the mark off again would restyle all of them.
+function quietly(view, r) {
+  const parts = r === "chat" ? $$(".chat-side, .chat-where, .chat-box", view) : [view];
+  const name = r === "chat" ? "quiet-part" : "quiet";
+  parts.forEach((el) => el.classList.add(name));
+  requestAnimationFrame(() => requestAnimationFrame(() => parts.forEach((el) => el.classList.remove(name))));
+}
+
 function startScreenTransition(paint) {
   const transition = document.startViewTransition(paint);
   // Only the animation is skipped: a quick second action supersedes it, a busy PC does not draw in time, or the window is
@@ -207,6 +223,7 @@ function afterPaint(quiet = false) {
   listKeys.prepare($("#view"));
   $$(".chat-input").forEach(chatGrow);
   chatDraftObserve();
+  $$(".chat-log").forEach((b) => { chatLiveRow.mark(b); chatLater.resume(b); });
   if (typeof chatTools !== "undefined") chatTools.mount();
   if (typeof chatAttention !== "undefined") chatAttention?.place();
   if (quiet) { $$("[data-count]").forEach((el, k) => { const small = el.querySelector("small")?.outerHTML || "", key = countKey(el, k), was = COUNT_SEEN.get(key); el.innerHTML = el.dataset.count + small; COUNT_SEEN.set(key, el.dataset.count); if (was != null && was !== el.dataset.count && typeof motionRoll === "function") motionRoll(el.firstChild, was); }); $$(".reveal", $("#view")).forEach((el) => el.classList.remove("reveal")); $$(".ring .fg").forEach((c) => (c.style.strokeDashoffset = c.dataset.offset)); tickClock(); return; }

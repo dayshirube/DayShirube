@@ -123,7 +123,41 @@ class CodeDocuments(unittest.TestCase):
                 self.assertNotEqual(read(docs / 'large.ts')[0], 200)
                 self.assertNotEqual(read(docs / '.env')[0], 200)
                 self.assertEqual(read(docs / '.hidden/file.ts')[0], 403)
+                home = root / 'home'
+                self.enterContext(patch.object(Path, 'home', return_value=home))
                 self.assertEqual(read(CORE / 'app/js/features/docs.js')[0], 403)
+
+                # A git worktree inside a registered folder follows the rules of the place it copies
+                def write(path, text='# Fixture\n'):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+                    return path
+                for base in (work / '.worktrees/fix', work / '.claude/worktrees/fix'):
+                    status, copy = read(write(base / 'out/report.md'))
+                    self.assertEqual((status, copy['editable']), (200, True))
+                    status, copy = read(write(base / 'docs/guide.md'))
+                    self.assertEqual((status, copy['editable']), (200, False))
+                    self.assertEqual(app.doc_safe_any(str(base / 'out')), base / 'out')
+                    status, refused = read(write(base / '.cache/report.md'))
+                    self.assertEqual(status, 403)
+                    self.assertIn('隠しフォルダ', refused['error'])
+                self.assertEqual(read(write(work / '.worktrees/loose.md'))[0], 403)
+
+                # Outside the registered folders: read-only, and only on the screen of this PC
+                note = write(home / 'other/note.md')
+                status, outside = read(note)
+                self.assertEqual((status, outside['editable']), (200, False))
+                with self.assertRaises(PermissionError):
+                    app.doc_save_text(str(note), outside['text'], 'changed')
+                for name in ('.hidden/note.md', 'Library/App/note.md', 'other/.hidden/note.md', 'other/private-list.txt'):
+                    self.assertEqual(read(write(home / name))[0], 403, name)
+                self.assertEqual(read(write(root / 'elsewhere/note.md'))[0], 403)
+                (home / 'other/link.md').symlink_to(root / 'elsewhere/note.md')
+                self.assertEqual(read(home / 'other/link.md')[0], 403)
+                for remote in ('1', 'limited'):
+                    request.headers = _headers({'Host': '127.0.0.1', 'X-Focus': '1', 'X-Bridge-Remote': remote})
+                    self.assertEqual(read(note)[0], 403)
+                request.headers = _headers({'Host': '127.0.0.1', 'X-Focus': '1'})
                 app.CLAUDE_HOME = root / '.claude'
                 skill = app.CLAUDE_HOME / 'skills' / 'repeatable' / 'SKILL.md'
                 skill.parent.mkdir(parents=True)

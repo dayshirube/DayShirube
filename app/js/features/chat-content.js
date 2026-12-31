@@ -95,6 +95,25 @@ function chatReplyImages(root, cwd) {
       if (web) chatImageFigure(zoom, img, src, cite);
     }
   }
+  chatImageLines(root);
+}
+
+// A picture written right after a sentence starts on its own line. Inline, the last words of the sentence would sit
+// beside it. Pictures written side by side stay so, and so does a picture with its name in a table cell.
+function chatImageLines(root) {
+  const beside = (from, step) => {
+    for (let node = from[step]; node; node = node[step]) {
+      if (node.nodeName === "BR" || node.querySelector?.("img")) return false;
+      if (/[\p{L}\p{N}]/u.test(node.textContent)) return true;
+    }
+    return false;
+  };
+  for (const zoom of root.querySelectorAll("button.chat-inline-image")) {
+    if (zoom.closest("td, th, .cpv, .cw")) continue;
+    const box = zoom.closest(".chat-fig") || zoom;
+    if (beside(box, "previousSibling")) box.before(document.createElement("br"));
+    if (beside(box, "nextSibling")) box.after(document.createElement("br"));
+  }
 }
 
 // A picture from the web always shows where it came from: the source the reply gave (a title, or an
