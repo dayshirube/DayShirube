@@ -6,6 +6,7 @@ from pathlib import Path
 
 NATIVE = sys.platform == "win32"
 WINDOWS = Path(os.environ.get("SystemRoot", r"C:\Windows")) if NATIVE else Path("/mnt/c/Windows")
+STORE = NATIVE and os.environ.get("BRIDGE_WINDOWS_STORE") == "1"   # the Microsoft Store package (set by DayShirube.exe)
 SYSTEM32 = WINDOWS / "System32"
 POWERSHELL = str(SYSTEM32 / "WindowsPowerShell" / "v1.0" / "powershell.exe")
 EXPLORER = str(WINDOWS / "explorer.exe")

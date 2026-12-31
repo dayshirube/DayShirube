@@ -19,7 +19,7 @@ Windows 11 x64 では、NSIS で作る **DayShirube-Setup.exe** を使います�
 | NSIS | OSS のライセンスで導入できます。圧縮された単一 EXE、ユーザー単位のインストール、日英のウィザードに対応します。入れ替え失敗時の復旧はスクリプトで扱います | 採用。[NSIS のライセンス](https://nsis.sourceforge.io/License) · [NSIS スクリプト参照](https://nsis.sourceforge.io/Docs/Chapter4.html) |
 | Inno Setup | ユーザー単位のインストールとウィザードを少ない記述で作れます。開発元は商用ユーザーにライセンス購入を求めています | 購入前の相談が必要です。[非管理者インストール](https://jrsoftware.org/inno-setup/documentation/topic_admininstallmode.htm) · [商用ライセンス](https://jrsoftware.org/inno-setup/purchase) |
 | WiX と Burn | MSI の企業配布と前提部品を扱うブートストラッパーに適します。今回のユーザー単位の EXE では MSI と EXE の定義を管理します | 企業配布が必要になったときに再評価します。[WiX 公式資料](https://docs.firegiant.com/wix/using-wix/) |
-| MSIX | Windows のアプリパッケージとして配布・更新できます。直販では署名と信頼の配布、既存のローカル構成の互換性確認が必要です | Store 配布が必要になったときに再評価します。[Microsoft の配布方式比較](https://learn.microsoft.com/windows/apps/package-and-deploy/choose-distribution-path) |
+| MSIX | Windows のアプリパッケージとして配布・更新できます。直販では署名と信頼の配布、既存のローカル構成の互換性確認が必要です | Microsoft Store 用に使います（下の「Microsoft Store 版」）。直接配る版は NSIS のままです。[Microsoft の配布方式比較](https://learn.microsoft.com/windows/apps/package-and-deploy/choose-distribution-path) |
 
 WebView2 は Evergreen を使います。インストーラーは Microsoft の公式ブートストラッパーを同梱し、ランタイムが欠けている PC だけで実行します。その場合はインターネット接続が必要です。[WebView2 Runtime の配布](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)
 
@@ -80,6 +80,41 @@ powershell.exe -NoProfile -File tests/windows-setup-smoke.ps1 -Setup dist/window
 - 初期 CI はタグの Windows ビルドと成果物を作ります。明示的に `attach_draft` を選んだタグの実行は `windows-release-review` の下で草稿を作ります。別途その GitHub Environment に承認者を設定してください。
 - 公式サイトの日本語・英語の「Windows 11 x64」ボタンには、公開承認後に `dayshirube/DayShirube` の `releases/latest/download/DayShirube-Setup.exe` を設定します。最新安定版を切り替える前に、同じリリースに Windows の EXE と SHA-256 が揃っていることを確かめます。[公開リリースの一覧](https://github.com/dayshirube/DayShirube/releases)
 - 版と SHA-256 はビルドのソースに、第三者ライセンスは `THIRD_PARTY_NOTICES.md` と添付文書に記録します。SBOM は Python に組み込まれたネイティブ部品と画面の依存物も対象に含める必要があるため、CycloneDX の生成と実体照合を別途行います。
+
+## Microsoft Store 版（MSIX）
+
+`tools/windows_store.py` が、NSIS 版と同じ中身にマニフェスト（`tools/windows_desktop/AppxManifest.xml`）とアイコンを足し、Windows SDK の MakeAppx で包みます。署名は審査のあとに Store が付けます。[Store のパッケージ要件](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/app-package-requirements)
+
+~~~powershell
+# 試験用の識別情報で作り、使い捨ての証明書で署名して、導入・起動・削除を試す（試験用 Windows ユーザーの管理者 PowerShell）
+python tools/windows_store.py --test
+powershell.exe -NoProfile -File tests/windows-store-smoke.ps1 -Package dist/windows-store-test/DayShirube.msix
+
+# 提出用。Partner Center の「製品 ID」の値をそのまま入れる
+$env:DAYSHIRUBE_STORE_NAME = '…'
+$env:DAYSHIRUBE_STORE_PUBLISHER = 'CN=…'
+$env:DAYSHIRUBE_STORE_PUBLISHER_DISPLAY_NAME = '…'
+python tools/windows_store.py
+~~~
+
+CI では GitHub の変数に同じ名前の値を入れると、タグのビルドで提出用のパッケージもできます。
+
+| 項目 | NSIS 版との違い |
+|---|---|
+| ワークスペース | `%USERPROFILE%\DayShirube`。AppData に新しく作ったファイルは、[Windows がアプリ専用の場所に分け、アンインストールで消します](https://learn.microsoft.com/windows/msix/desktop/flexible-virtualization) |
+| AppData にある既存のワークスペース | 開かずに、`%USERPROFILE%\DayShirube` へ移す案内を出します。移したあとは NSIS 版からも同じデータを開けます |
+| 更新 | Store が行います。アプリの更新確認とメニューの項目は出しません |
+| 通知 | 同梱の通知プログラムを直接起動します。PowerShell は使わず、通知センターに残すリンク付きの控えは出しません |
+| ログイン時の自動起動 | 未対応です。「はじめに」に項目を出しません |
+| 本体のフォルダ | 読み取り専用です。Python のバイトコードは組み立て時に作ります |
+
+提出前に Windows 11 の実機で確認すること:
+
+- 通知の表示とクリック、Windows Hello、通知領域のアイコン、チャット内ターミナル
+- アプリの中から入れた AI CLI が、アプリの外でも使えるか（AppData への書き込みが分かれるため）
+- パックの追加と、Node.js を使うパックの動作
+- Windows App Certification Kit の結果
+- S モード相当の制限で止まる機能。Store は [S モードで動くこと](https://learn.microsoft.com/windows/msix/desktop/desktop-to-uwp-test-windows-s)を求めますが、S モードは PowerShell を止めます。チャット内ターミナルやフォルダの選択などが対象です
 
 ## Windows 単体版で確認する機能
 

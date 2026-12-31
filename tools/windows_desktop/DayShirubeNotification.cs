@@ -139,9 +139,11 @@ internal sealed class DayShirubeNotification : NativeWindow, IDisposable
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length != 2)
+        bool packaged = args.Length == 3 && args[2] == "--packaged";
+        if (args.Length != 2 && !packaged)
             return 1;
-        SetCurrentProcessExplicitAppUserModelID("DayShirube");
+        if (!packaged)   // a packaged process keeps the ID that Windows gave it
+            SetCurrentProcessExplicitAppUserModelID("DayShirube");
         string title = ReadValue();
         string body = ReadValue();
         string link = ReadValue();

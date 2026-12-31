@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 
 import mac_update
 from core_edits import HASHES
+from windows_host import STORE
 
 LOG = logging.getLogger(__name__)
 SETUP = "DayShirube-Setup.exe"
@@ -58,8 +59,11 @@ class Notice:
 
     @classmethod
     def for_server(cls, core: Path, cache: Path | None = None):
-        """None for the Mac app (mac_update) and for a copy that is neither a release nor a git checkout."""
+        """None for the Mac app (mac_update), the Microsoft Store app (the Store updates it) and for a copy that is neither a release nor a git checkout."""
         from first_run import APP_CORE
+
+        if STORE:
+            return None
 
         git = (core / ".git").exists()
         if not git and (not (core / HASHES).is_file() or (sys.platform == "darwin" and core == APP_CORE)):
