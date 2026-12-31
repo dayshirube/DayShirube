@@ -154,6 +154,7 @@ class Link:
         self.stop = threading.Event()
         self.connected = False   # 設定の画面に出す状態
         self.error = ""
+        self.key_rejected = False
         self.url = ""
         self.reconnect_now = False   # the far end asked us to move to a new link at once (gateway drain)
 
@@ -204,6 +205,10 @@ class Link:
                 if self.stop.is_set():
                     break
                 self.error = str(ex)[:200]
+                if self.key_rejected:
+                    # Keep the rejected link visible to remote.ensure until pairing replaces it.
+                    self.log("[link] PC key rejected (401). Automatic reconnect paused.")
+                    return
                 self.log(f"[link] 切れました（{ex}）。{wait} 秒後につなぎ直します")
             if self.reconnect_now:   # a planned handover, not a failure: no backoff
                 self.reconnect_now = False
