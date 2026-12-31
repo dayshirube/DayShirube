@@ -3,7 +3,7 @@
 
   python3 tools/release.py version             今の版を表示
   python3 tools/release.py bump <x.y.z>        VERSION を書き換え、CHANGELOG.md の先頭に版の見出しを作り、changelog.d/ の変更を取り込む
-  python3 tools/release.py notes               changelog.d/ の変更を、今の版の見出しの下に取り込む（bump のあとに足した分）
+  python3 tools/release.py notes               changelog.d/ の変更を、今の版の見出しの下に取り込む（bump のあとに足した分。今の版を公開済みなら「## 次の版（未公開）」の下）
   python3 tools/release.py article [<版>]        リリースノートの記事（app/releases/）を点検し、GitHub のリリース文（英語・日本語）にして表示
   python3 tools/release.py prepush [--no-tests] [--push] push の前の仕上げ（--push は通ったらそのまま push）: changelog.d/ をまとめてコミットし、個人の情報・構文・テストを二重チェック（tools/prepush.py）
   python3 tools/release.py check-packs --previous <bridge> [--built <bridge>]  同梱パックをまとめて比較する（公開しない）
@@ -78,9 +78,31 @@ def pending() -> list[Path]:
     return sorted((f for f in FRAGMENTS.glob("*.md") if f.name != "README.md"), key=lambda f: f.name, reverse=True)
 
 
+# After the current version has been released (its v<x.y.z> tag exists), new entries go under this heading instead of
+# the released one; bump renames it to the new version's heading.
+UNRELEASED = "次の版（未公開）"
+
+
+def released(v: str) -> bool:
+    """True when the tag v<v> exists in this clone (the version has been published)."""
+    r = subprocess.run(["git", "-C", str(APP), "rev-parse", "-q", "--verify", f"refs/tags/v{v}"], capture_output=True, text=True)
+    return r.returncode == 0
+
+
+def notes_heading(v: str | None = None) -> str:
+    """The heading (after "## ") that changelog.d/ is folded under: the given version, or the current one until it has
+    been released, then UNRELEASED."""
+    if v:
+        return v
+    if f"\n## {UNRELEASED}\n" in "\n" + CHANGELOG.read_text(encoding="utf-8") or released(version()):
+        return UNRELEASED
+    return version()
+
+
 def notes(v: str | None = None, files: list[Path] | None = None) -> int:
-    """changelog.d/ の行を CHANGELOG.md の「## v」の見出しのすぐ下へ移し、取り込んだファイルを消す。取り込んだ行の数を返す。"""
-    v = v or version()
+    """changelog.d/ の行を CHANGELOG.md の「## v」の見出しのすぐ下へ移し、取り込んだファイルを消す。取り込んだ行の数を返す。
+    v を書かないときは今の版。今の版を公開したあと（v<版> の印がある）は「## 次の版（未公開）」の下（無ければ先頭に作る）。"""
+    v = notes_heading(v)
     files = pending() if files is None else sorted(files, key=lambda f: f.name, reverse=True)
     if not files:
         return 0
@@ -91,7 +113,10 @@ def notes(v: str | None = None, files: list[Path] | None = None) -> int:
             if line.strip():
                 lines.append(line if line.lstrip().startswith("- ") else "- " + line.strip())
     t = CHANGELOG.read_text(encoding="utf-8")
-    m = re.search(rf"^## {re.escape(v)}\b.*\n", t, re.M)
+    if v == UNRELEASED and not re.search(rf"^## {re.escape(UNRELEASED)}\n", t, re.M):
+        top = re.search(r"^## ", t, re.M)
+        t = t[:top.start()] + f"## {UNRELEASED}\n\n" + t[top.start():] if top else t.rstrip() + f"\n\n## {UNRELEASED}\n"
+    m = re.search(rf"^## {re.escape(v)}(?![\w.]).*\n", t, re.M)
     if not m:
         raise ValueError(f"CHANGELOG.md に「## {v}」の見出しがありません（release.py bump {v} で作れます）")
     if lines:
@@ -110,6 +135,9 @@ def bump(new: str) -> str:
     VERSION_FILE.write_text(new + "\n", encoding="utf-8")
     t = CHANGELOG.read_text(encoding="utf-8")
     head = f"## {new}（{dt.date.today().isoformat()}）"
+    if re.search(rf"^## {re.escape(UNRELEASED)}\n", t, re.M) and f"## {new}" not in t:   # the entries since the last release become this version's
+        t = re.sub(rf"^## {re.escape(UNRELEASED)}\n", head + "\n", t, count=1, flags=re.M)
+        CHANGELOG.write_text(t, encoding="utf-8")
     if f"## {new}" not in t:
         m = re.search(r"^## ", t, re.M)
         t = t[:m.start()] + head + "\n\n" + t[m.start():] if m else t.rstrip() + "\n\n" + head + "\n"

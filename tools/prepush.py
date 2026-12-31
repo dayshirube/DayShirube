@@ -56,7 +56,7 @@ def fragment_problems(files: list[Path]) -> list[str]:
     seen: dict[str, str] = {}
     top = ""
     t = release.CHANGELOG.read_text(encoding="utf-8")
-    m = re.search(rf"^## {re.escape(release.version())}\b.*\n", t, re.M)
+    m = re.search(rf"^## {re.escape(release.notes_heading())}(?![\w.]).*\n", t, re.M)
     if m:
         nxt = re.search(r"^## ", t[m.end():], re.M)
         top = t[m.end():m.end() + nxt.start()] if nxt else t[m.end():]
