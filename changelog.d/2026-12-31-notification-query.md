@@ -1,0 +1,1 @@
+- Reduce repeated SQLite work when refreshing notification history.
