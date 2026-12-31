@@ -1,0 +1,30 @@
+name: Feature or initiative proposal (Dots)
+description: Propose a feature or a revenue idea from the business and product side (including Dots)
+title: "[Proposal] "
+labels: ["from:dots", "status:proposal", "type:feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything here is public. Do not write unreleased numbers, customer or personal information, or secrets. Report security problems privately from the Security tab, not as an issue.
+        A proposal starts as `status:proposal`. After a technical review and approval it becomes `status:approved`. Nothing is fully built before approval.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should get better, and why now
+    validations:
+      required: true
+  - type: textarea
+    id: users
+    attributes:
+      label: Who uses it, and when
+  - type: textarea
+    id: revenue
+    attributes:
+      label: Business impact
+      description: Could it be a paid feature, or help retention or acquisition
+  - type: input
+    id: deadline
+    attributes:
+      label: Wanted by

@@ -1,0 +1,32 @@
+name: Research note
+description: Record what a technical investigation or prototype found (kept apart from production code)
+title: "[Research] "
+labels: ["type:research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything here is public. Do not write unreleased numbers, customer or personal information, or secrets.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What was tried
+      description: Branch (claude/exp-...) or where the prototype lives
+  - type: textarea
+    id: result
+    attributes:
+      label: Result
+  - type: dropdown
+    id: next
+    attributes:
+      label: Next
+      options:
+        - Continue (turn into a proposal)
+        - Try a bit more
+        - Stop

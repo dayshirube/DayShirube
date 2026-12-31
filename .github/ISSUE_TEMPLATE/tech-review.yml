@@ -1,0 +1,40 @@
+name: Technical review
+description: Review a proposal or a technical problem for approach, size, cost and risk
+title: "[Review] "
+labels: ["status:proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everything here is public. Do not write unreleased numbers, customer or personal information, or secrets.
+  - type: input
+    id: target
+    attributes:
+      label: Proposal or issue
+      description: "Example: #123"
+  - type: textarea
+    id: approach
+    attributes:
+      label: Approach
+    validations:
+      required: true
+  - type: textarea
+    id: size
+    attributes:
+      label: Size of the work
+      description: Which parts change, and roughly how much work
+  - type: textarea
+    id: cost
+    attributes:
+      label: Running cost estimate
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks and open questions
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: Go, try small, or drop, and why
+    validations:
+      required: true
