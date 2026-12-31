@@ -36,22 +36,7 @@ function packCatalogSection() {
     <div role="status">${messages}</div>
     <button class="pk-action" type="button" data-pkcat-retry ${PACK_CAT.pending ? "disabled" : ""}>${tr(d?.held ? "最新の一覧を読み込む" : "再試行")}</button>
   </div>` : "";
-  const cards = (d?.packs || []).filter((item) => !item.official).map((item) => {
-    let actions = `<button type="button" class="pk-action primary" data-pkcat-add="${esc(item.id)}">${I.plus}${tr("追加")}</button>`;
-    if (item.update) actions = `<button type="button" class="pk-action primary" data-pkcat-update="${esc(item.id)}">${tr("更新（{0} → {1}）", { 0: esc(item.installed_version || "?"), 1: esc(item.version) })}</button>`;
-    else if (item.installed) actions = `<a class="pk-action" href="${PACK_MANAGE_URL}">${tr("追加済み")}${I.right}</a>`;
-    else if (item.revoked) actions = `<span class="pk-status is-conflict" title="${esc(item.revoked.note || "")}">${tr("置き場が取り下げ")}</span>`;
-    else if (item.id_in_use) {   // usually the author's own copy; another pack that happens to share the ID says so
-      const same = (D.packs || []).some((p) => p.id === item.id && p.name === item.name);
-      actions = `<span class="pk-status is-here" title="${esc(tr("手元に同じ ID のパックがあるため、追加できません"))}">${tr(same ? "手元にあります" : "手元に同じ ID あり")}</span>`;
-    }
-    return packCard({
-      item, icon: item.id, controls: actions,
-      meta: [item.version && "v" + item.version, item.catalog, item.based_on?.mode === "remix" && packBasedOnText(item.based_on)]
-        .filter(Boolean).map(esc).join(" · "),
-      kind: "catalog",
-    });
-  });
+  const cards = (d?.packs || []).filter((item) => !item.official).map(packCatalogCard);
   const status = messages ? ""
     : !d ? loadingShape("list")
     : `<p class="sub">${tr("配布元を登録すると、ほかの人が作ったパックがここに並びます。")}</p>`;
@@ -62,6 +47,24 @@ function packCatalogSection() {
       <button class="pk-action" type="submit">${tr("足す")}</button>
     </form></div>`;
   return packSection("みんなのパック", cards, { titleControls, panel: panel + feedback, empty: status });
+}
+
+// One card of a catalog pack (みんなのパック, and the new-packs strip in pack-new.js)
+function packCatalogCard(item) {
+  let actions = `<button type="button" class="pk-action primary" data-pkcat-add="${esc(item.id)}">${I.plus}${tr("追加")}</button>`;
+  if (item.update) actions = `<button type="button" class="pk-action primary" data-pkcat-update="${esc(item.id)}">${tr("更新（{0} → {1}）", { 0: esc(item.installed_version || "?"), 1: esc(item.version) })}</button>`;
+  else if (item.installed) actions = `<a class="pk-action" href="${PACK_MANAGE_URL}">${tr("追加済み")}${I.right}</a>`;
+  else if (item.revoked) actions = `<span class="pk-status is-conflict" title="${esc(item.revoked.note || "")}">${tr("置き場が取り下げ")}</span>`;
+  else if (item.id_in_use) {   // usually the author's own copy; another pack that happens to share the ID says so
+    const same = (D.packs || []).some((p) => p.id === item.id && p.name === item.name);
+    actions = `<span class="pk-status is-here" title="${esc(tr("手元に同じ ID のパックがあるため、追加できません"))}">${tr(same ? "手元にあります" : "手元に同じ ID あり")}</span>`;
+  }
+  return packCard({
+    item, icon: item.id, controls: actions,
+    meta: [typeof packIsFresh === "function" && packIsFresh(item) && tr("新着"), item.version && "v" + item.version, item.catalog, item.based_on?.mode === "remix" && packBasedOnText(item.based_on)]
+      .filter(Boolean).map(esc).join(" · "),
+    kind: "catalog",
+  });
 }
 
 async function packCatalogPost(body, msg) {

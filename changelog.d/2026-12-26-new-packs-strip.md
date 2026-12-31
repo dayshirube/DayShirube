@@ -1,0 +1,1 @@
+- Packs: a New packs strip at the top of Discover lists catalog packs from the last two weeks (prototype)
