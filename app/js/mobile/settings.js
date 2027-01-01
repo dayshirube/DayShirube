@@ -44,6 +44,7 @@ function viewMobileSettings() {
           <div class="m-settings-summary-text" role="status">
             <b>${esc(mConnection?.computer || tr("接続先 PC"))}</b>
             <small class="badge${badge}">${esc(tr(mConnectionState))}</small>
+            ${mConnection?.cloud_key_rejected ? `<small class="m-cloud-rejected">${esc(tr("外出先からこの PC を開けなくなっています。PC の「設定 → アカウント」で、もう一度つないでください。"))}</small>` : ""}
           </div>
           <button type="button" class="m-icon" data-check-connection aria-label="${esc(tr("接続を確認"))}" ${checking ? "disabled" : ""}>${IC.refresh}</button>
         </div>
