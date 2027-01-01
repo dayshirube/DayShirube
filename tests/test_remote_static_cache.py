@@ -5,6 +5,7 @@ from functools import partial
 from pathlib import Path
 import sys
 import json
+from types import SimpleNamespace
 import re
 import tempfile
 import threading
@@ -93,8 +94,10 @@ class RemoteStaticCacheTest(unittest.TestCase):
             self.assertEqual(json.loads(body), {
                 "computer": remote.socket.gethostname(), "os": remote.computer_os(), "registered": True, "device": "試験端末",
                 "version": version(), "cloud_url": "https://app.dayshirube.com",
-                "trial_open": False,
+                "trial_open": False, "cloud_key_rejected": False,
             })
+            with patch.dict(remote._BG, cloud=SimpleNamespace(key_rejected=True)):
+                self.assertTrue(json.loads(self.get("/api/mobile-connection")[2])["cloud_key_rejected"])
             self.assertEqual(self.get("/api/mobile-connection?device=other")[0], 400)
             with patch("cloud_link.load", return_value={"url": "https://cloud.example.test", "token": "private"}), \
                     patch("account.trial_open", return_value=True):

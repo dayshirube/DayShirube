@@ -2165,6 +2165,7 @@ const UI_MESSAGES_EN = {
   "登録済み": "Registered",
   "{name}（登録済み）": "{name} (registered)",
   "ローカル接続（登録不要）": "Local connection (no registration required)",
+  "外出先からこの PC を開けなくなっています。PC の「設定 → アカウント」で、もう一度つないでください。": "This PC can no longer be opened from outside. On the PC, open Settings → Account and connect it again.",
   "接続を確認": "Check connection",
   "アカウント管理": "Manage account",
   "ログアウト": "Sign out",

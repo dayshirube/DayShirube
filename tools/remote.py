@@ -233,7 +233,9 @@ def mobile_connection(device: dict | None = None, *, ws: Path | None = None) -> 
         cloud_url = None
     return {"computer": socket.gethostname(), "os": computer_os(), "registered": device is not None,
             "device": device.get("name", "") if device else "", "version": version(), "cloud_url": cloud_url,
-            "trial_open": bool(ws is not None and cloud_url and account.trial_open(ws))}
+            "trial_open": bool(ws is not None and cloud_url and account.trial_open(ws)),
+            # DayShirube Cloud stopped taking this PC's key: the phone can still be told here (same network) to reconnect on the PC.
+            "cloud_key_rejected": bool(ws is not None and _BG["cloud"] and _BG["cloud"].key_rejected)}
 
 
 def touch(ws: Path, dev_id: str) -> None:
