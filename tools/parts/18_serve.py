@@ -2173,6 +2173,18 @@ def serve(port: int = 8765) -> None:
                     return self._json(200, github_watch.handle(ROOT, req))
                 except (ValueError, OSError, TypeError, KeyError, RecursionError):
                     return self._json(400, {"error": "github_watch_unavailable"})
+            if self.path == "/api/pack-github":  # GitHub pulse reads GitHub with the person's token; the pack never sees it (tools/pack_github_token.py)
+                if not self._term_ok():
+                    return self._json(403, {"error": "forbidden"})
+                try:
+                    import pack_github_token
+                    size = int(self.headers.get("Content-Length") or 0)
+                    req = json.loads(self.rfile.read(size)) if 0 < size <= 4096 else None
+                    return self._json(200, pack_github_token.handle(ROOT, req))
+                except pack_github_token.Refused as ex:
+                    return self._json(400, {"error": str(ex)})
+                except Exception as ex:   # the vault is locked, GitHub cannot be reached, and so on
+                    return self._json(400, {"error": str(ex) or "GitHub から読めませんでした"})
             if self.path == "/api/push/schedule":  # PC の画面のパックから、スマホへの知らせを予約する（窓口 notify.at。js/features/pack-notify.js・tools/webpush.py）
                 if not self._local_ok() or self.headers.get("X-Bridge-Remote"):   # 外からは入口（tools/remote.py）が受ける
                     return self._json(403, {"error": "forbidden"})

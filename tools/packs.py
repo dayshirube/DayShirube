@@ -85,6 +85,7 @@ PERMISSIONS = {   # pack.yaml の permissions に書く権限（画面の確認�
     "records": "記録をグループ・件名ごとに保存する",
     "github-watch": "このPCで承認したリポジトリのDependabotと、追加したCodeQLのアラートを定期取得する",
     "osv-watch": "セキュリティ確認に登録した公開部品を、画面を閉じていてもOSVに定期照会する",
+    "github-token": "秘密の保管庫に入れた GitHub のトークンで、公開リポジトリの検索・版・話題を読む（トークンはパックに渡さない）",
     "network": "インターネットに接続する（pack.yaml の network に書いた宛先だけ）",
 }
 # 本体の外のパックに無いもの: サーバーで動くコード（server.py は読み込まない）・秘密の保管庫・ファイルの読み書き。
