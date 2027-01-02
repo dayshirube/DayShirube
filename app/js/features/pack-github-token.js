@@ -4,7 +4,7 @@
 PACK_PERM["github-token"] = "秘密の保管庫に入れた GitHub のトークンで、公開リポジトリの検索・版・話題を読む（トークンはパックに渡さない）";
 const GITHUB_TOKEN_PACK = "github-pulse";
 const githubTokenUsable = (id) => SERVED && id === GITHUB_TOKEN_PACK && packPerm(id, "github-token") && packPerm(id, "network") &&
-  (D.packs || []).some(p => p.id === id && (p.network || []).includes("https://api.github.com"));
+  (D.packs || []).some(p => p.id === id && Array.isArray(p.network) && p.network.some(origin => origin === "https://api.github.com"));
 const githubTokenApi = (id, body) => {
   if (!githubTokenUsable(id)) throw Error("unavailable");
   return api("/api/pack-github", {id, ...body});
